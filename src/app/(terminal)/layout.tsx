@@ -1,0 +1,15 @@
+import { headers } from "next/headers";
+import type { ReactNode } from "react";
+import { TerminalShell } from "@/components/TerminalShell";
+import { TerminalProvider } from "@/lib/store";
+
+export default async function TerminalLayout({ children }: { children: ReactNode }) {
+  // Proxy sudah memverifikasi sesi dan menaruh emailnya di header ini.
+  const raw = (await headers()).get("x-aqta-user");
+  const email = raw ? decodeURIComponent(raw) : null;
+  return (
+    <TerminalProvider>
+      <TerminalShell email={email}>{children}</TerminalShell>
+    </TerminalProvider>
+  );
+}

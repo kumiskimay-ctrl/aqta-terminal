@@ -38,7 +38,7 @@ export interface TerminalState {
 // Fase 4 memindahkan penyimpanan ini ke SQLite; bentuk state tetap sama.
 const STORAGE_KEY = "aqta:context:v2";
 const MAX_RECENTS = 8;
-const COINS_KEY = "aqta:crypto200:v1";
+const COINS_KEY = "aqta:crypto300:v1";
 const COINS_TTL_MS = 6 * 60 * 60 * 1000;
 
 const INITIAL: TerminalState = {
@@ -143,7 +143,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     }
   }, [state, hydrated]);
 
-  // Katalog 200 kripto teratas: pakai salinan lokal dulu, segarkan dari /api bila lebih tua dari 6 jam.
+  // Katalog 300 kripto teratas: pakai salinan lokal dulu, segarkan dari /api bila lebih tua dari 6 jam.
   useEffect(() => {
     const apply = (rows: CoinRow[]) => {
       registerAssets(coinsToAssets(rows));
@@ -227,6 +227,10 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
         setMessage("Wallet aktif dihapus");
         return;
       }
+      case "navigate":
+        // Ditangani CommandBar; di sini cukup ganti ticker bila ada.
+        if (action.symbol) dispatch({ type: "setTicker", symbol: normalizeSymbol(action.symbol) });
+        return;
       case "open": {
         const tool = toolById(action.toolId);
         if (!tool) return;

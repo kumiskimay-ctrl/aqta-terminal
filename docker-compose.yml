@@ -1,0 +1,22 @@
+# Jalankan di server: docker compose up -d --build
+# Isi .env (salin dari .env.example) sebelum menjalankan.
+services:
+  aqta:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000" # hanya lokal; publik lewat Caddy
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - aqta
+volumes:
+  caddy_data:

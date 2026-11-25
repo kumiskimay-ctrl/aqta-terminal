@@ -18,9 +18,11 @@ export type Action =
   | { type: "setWallet"; address: string }
   | { type: "clearWallet" }
   /** Buka tool. `symbol` / `wallet` ikut menjadi konteks aktif bila diisi. */
-  | { type: "open"; toolId: string; symbol?: string; wallet?: string };
+  | { type: "open"; toolId: string; symbol?: string; wallet?: string }
+  /** Pindah halaman di dalam terminal; ditangani oleh CommandBar (butuh router). */
+  | { type: "navigate"; href: string; symbol?: string; coin?: { id: string; symbol: string; name: string } };
 
-export type ResultKind = "ticker" | "tool" | "wallet" | "action";
+export type ResultKind = "ticker" | "tool" | "wallet" | "action" | "coin" | "page";
 
 export interface Result {
   id: string;

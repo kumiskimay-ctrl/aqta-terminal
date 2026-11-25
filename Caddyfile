@@ -1,0 +1,5 @@
+# Ganti dengan domain Anda (mis. aqta-kamu.duckdns.org). Caddy otomatis memasang HTTPS gratis (Let's Encrypt).
+aqta-kamu.duckdns.org {
+	encode zstd gzip
+	reverse_proxy aqta:3000
+}

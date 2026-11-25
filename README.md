@@ -1,49 +1,144 @@
-# aqta terminal
+# AQTA Terminal
 
-Terminal riset pribadi untuk kripto, saham IDX, dan makro. Data diambil dari API publik gratis lewat route `/api` dengan cache di memori.
+Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API publik **gratis**. Hanya bisa dibuka dengan **login Google** dan hanya untuk email yang Anda izinkan. Bisa dipakai di laptop, tablet, dan HP.
 
-## Jalankan
+---
+
+## Isi terminal
+
+| # | Modul | Pengganti situs | Fitur |
+| --- | --- | --- | --- |
+| 1 | **Launchpad** | – | Harga koin utama + sparkline, chart aktif, watchlist, penggerak 24 jam, whale live, radar memecoin, berita |
+| 2 | **Supercharts** | TradingView | 1, 2, atau 4 chart TradingView sekaligus, semua indikator & alat gambar, layout tersimpan |
+| 3 | **Pasar** | CoinMarketCap, CoinGecko, IDX | Screener 300 koin teratas, heatmap treemap, top gainers/losers, trending, sektor, **semua ±840 saham IDX**, halaman detail koin. Pencarian `Ctrl K` menjangkau semua koin di CoinGecko |
+| 4 | **Bitcoin** | Bitbo, Glassnode, CryptoQuant | 16 model: Rainbow, Stock-to-Flow, Power Law, MVRV & MVRV-Z, NUPL, Realized Price, Puell, Mayer, 200W MA heatmap, Pi Cycle, Hash Ribbons, arus & saldo bursa, dll. Hitung mundur halving, Fear & Greed, mempool |
+| 5 | **Derivatif** | CoinGlass | Open interest, funding lintas bursa, long/short ratio, taker volume, premium Coinbase, likuidasi, opsi (max pain, DVOL, put/call) |
+| 6 | **Whale & Alert** | Arkham, Whale Alert | Feed whale live (posisi besar Hyperliquid, trade besar OKX/Coinbase, transfer stablecoin & ETH/BTC on-chain), posisi long/short whale, radar memecoin dengan skor, buzz influencer (Elon, Trump, CZ, Saylor, dll), notifikasi browser |
+| 7 | **DEX** | Uniswap, fomo, DexScreener | Pool trending, pool baru, volume teratas per chain (12 chain), pencarian pair, halaman pool: candle, statistik beli/jual, transaksi live + sorotan whale, tombol swap resmi |
+| 8 | **DeFi** | DefiLlama, Token Terminal | TVL per chain (treemap), protokol, fees/revenue/P-F/P-S, detail protokol, yield 800 pool, stablecoin, volume DEX |
+| 9 | **Wallet & Explorer** | DeBank, Etherscan, BscScan | Portofolio semua token di Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain; explorer tx & alamat dengan label; daftar pantau wallet whale |
+| 0 | **Makro** | Trading Economics | Pasar global (indeks, valas, komoditas termasuk batu bara & CPO, obligasi, kripto), indikator ekonomi 23 negara, kurva yield 6 negara, kalender ekonomi |
+
+**Yang tidak bisa gratis (dibatasi):**
+- Membaca tweet X/Twitter langsung: API X tidak lagi gratis. Diganti "Buzz influencer" yang memindai berita tentang tweet tokoh-tokoh tersebut.
+- Metrik on-chain premium Glassnode/CryptoQuant (mis. SOPR per kohort, saldo bursa per bursa): diganti data gratis Coin Metrics Community.
+- Label wallet Arkham lengkap: diganti label publik Blockscout + daftar bursa/entitas yang dikenal.
+
+Bukan saran investasi. Memecoin dan pool baru sangat berisiko.
+
+---
+
+## Langkah 1: Buat login Google (sekali saja, ±10 menit)
+
+1. Buka <https://console.cloud.google.com/>, login, lalu buat project baru (mis. "AQTA").
+2. Menu **APIs & Services → OAuth consent screen** (di tampilan baru: **Google Auth Platform → Branding**):
+   - User type: **External**.
+   - Isi nama aplikasi "AQTA Terminal" dan email Anda.
+   - Di **Audience / Test users**, tambahkan semua email yang boleh login. Selama status "Testing", hanya email ini yang bisa masuk (maks. 100), dan itu sudah cukup untuk pemakaian pribadi.
+3. Menu **Credentials → Create credentials → OAuth client ID** (atau **Clients → Create client**):
+   - Application type: **Web application**.
+   - **Authorized redirect URIs**, tambahkan:
+     - `http://localhost:3000/api/auth/callback` (untuk coba di komputer)
+     - `https://DOMAIN-ANDA/api/auth/callback` (setelah online, lihat Langkah 3)
+4. Salin **Client ID** dan **Client secret**.
+
+## Langkah 2: Coba di komputer
+
+Butuh Node.js 20.9+ (<https://nodejs.org>).
 
 ```bash
+cp .env.example .env.local
+# isi GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALLOWED_EMAILS, AUTH_SECRET di .env.local
 npm install
-npm run dev        # http://localhost:3000
+npm run build && npm start      # buka http://localhost:3000
 ```
 
-Butuh Node 20.9+. Kunci API opsional: lihat `.env.example`.
+Membuat `AUTH_SECRET`:
 
-## Modul (tombol angka)
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-| # | Modul | Isi | Sumber data |
-| --- | --- | --- | --- |
-| 1 | Launchpad | Watchlist, chart TradingView, launcher deep-link, berita | TradingView widget, 9 feed RSS |
-| 2 | Pasar | Screener 200 kripto teratas, saring dan urutkan | CoinGecko |
-| 3 | Derivatif | Funding, open interest, long/short, papan funding semua perp | Binance Futures |
-| 4 | DeFi & on-chain | TVL, fees/revenue, DEX, stablecoin, pool trending, jaringan BTC | DefiLlama, GeckoTerminal, mempool.space, alternative.me |
-| 5 | Wallet | Saldo 5 chain EVM, riwayat transaksi | RPC publik, Etherscan (opsional) |
-| 6 | Makro | Kalender ekonomi, kuotasi lintas aset, heatmap kripto | TradingView widget |
+`ALLOWED_EMAILS` berisi email yang boleh masuk, pisahkan dengan koma: `kamu@gmail.com,teman@gmail.com`. Email lain ditolak walau berhasil login Google. Daftar ini diperiksa ulang setiap kali halaman dibuka, jadi menghapus email langsung memutus akses orang itu.
+
+## Langkah 3: Online supaya bisa dibuka dari HP mana pun
+
+Terminal ini punya pemantau whale yang terus berjalan di server, dan beberapa bursa (Binance, Bybit) memblokir server di Amerika. Karena itu pilih **server yang selalu menyala di Asia**.
+
+### Pilihan A (disarankan, gratis): Oracle Cloud Always Free + Docker
+
+1. Daftar di <https://www.oracle.com/cloud/free/> dan pilih **home region Singapore** (atau Tokyo/Seoul). Region tidak bisa diganti setelah daftar.
+2. Buat instance **VM.Standard.A1.Flex** (ARM, Always Free), misalnya 2 OCPU / 8 GB, image Ubuntu 24.04. Simpan kunci SSH.
+3. Di **Virtual Cloud Network → Security List**, buka port **80** dan **443** (TCP, sumber 0.0.0.0/0). Di VM juga buka firewall:
+   ```bash
+   sudo iptables -I INPUT -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT -p tcp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+4. Domain gratis: daftar di <https://www.duckdns.org>, buat subdomain (mis. `aqta-kamu.duckdns.org`) dan arahkan ke IP publik VM.
+5. Pasang Docker di VM:
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   sudo usermod -aG docker $USER   # lalu logout/login lagi
+   ```
+6. Unggah folder proyek ini ke VM (mis. `scp -r aqta ubuntu@IP:~`), lalu:
+   ```bash
+   cd ~/aqta
+   cp .env.example .env
+   nano .env            # isi semua nilai; APP_URL=https://aqta-kamu.duckdns.org
+   nano Caddyfile       # ganti aqta-kamu.duckdns.org dengan domain Anda
+   docker compose up -d --build
+   ```
+7. Tambahkan `https://aqta-kamu.duckdns.org/api/auth/callback` di Redirect URI Google (Langkah 1.3).
+8. Buka domain itu di HP atau laptop dan login. Selesai. HTTPS dipasang otomatis oleh Caddy.
+
+Memperbarui versi: unggah file baru lalu `docker compose up -d --build`.
+
+### Pilihan B (berbayar, paling praktis): Google Cloud Run region Jakarta
+
+```bash
+gcloud run deploy aqta --source . --region asia-southeast2 \
+  --min-instances 1 --max-instances 1 --no-cpu-throttling --memory 1Gi \
+  --set-env-vars "GOOGLE_CLIENT_ID=...,GOOGLE_CLIENT_SECRET=...,ALLOWED_EMAILS=...,AUTH_SECRET=...,APP_URL=https://URL-DARI-CLOUD-RUN"
+```
+
+`--min-instances 1 --no-cpu-throttling` membuat pemantau whale tetap jalan, tetapi ini dikenai biaya bulanan karena server selalu menyala. `--max-instances 1` penting karena cache dan feed whale disimpan di memori satu server.
+
+### Pilihan C (gratis, dengan batasan): Vercel
+
+Bisa (impor repo di <https://vercel.com>, isi Environment Variables, atur Function Region ke Singapore `sin1`). Batasannya: feed whale hanya terisi saat halaman dibuka dan sering mulai dari kosong, karena server Vercel tidak berjalan terus.
+
+---
+
+## Variabel lingkungan
+
+| Nama | Wajib | Isi |
+| --- | --- | --- |
+| `GOOGLE_CLIENT_ID` | ya | Dari Langkah 1 |
+| `GOOGLE_CLIENT_SECRET` | ya | Dari Langkah 1 |
+| `ALLOWED_EMAILS` | ya | Email yang boleh masuk, dipisah koma |
+| `AUTH_SECRET` | ya | String acak ≥ 32 karakter |
+| `APP_URL` | ya | Alamat publik tanpa `/` di akhir |
+| `SESSION_HOURS` | tidak | Lama login dalam jam (bawaan 168 = 7 hari) |
+| `COINGECKO_API_KEY` | tidak | Demo key gratis CoinGecko, batas permintaan lebih longgar |
+| `ETHERSCAN_API_KEY` | tidak | Kunci gratis Etherscan v2 untuk riwayat transaksi tambahan |
+
+## Keamanan
+
+- Semua halaman dan semua `/api` tertutup tanpa login (kecuali halaman login itu sendiri).
+- Login memakai OAuth Google resmi (PKCE, state, nonce, verifikasi token Google).
+- Cookie sesi `httpOnly`, `Secure` di HTTPS, `SameSite=Lax`, ditandatangani `AUTH_SECRET`.
+- Halaman tidak diindeks mesin pencari.
+- Terminal tidak pernah meminta private key atau seed phrase. Tombol swap hanya membuka situs DEX resmi.
 
 ## Keyboard
 
 | Tombol | Aksi |
 | --- | --- |
-| `Ctrl/⌘ K` atau `/` | Fokus command bar |
-| `1` sampai `6` | Pindah modul |
-| `g` lalu huruf | Buka tool eksternal untuk konteks aktif |
-| `[` `]` | Putar ticker di watchlist |
+| `Ctrl/⌘ K` atau `/` | Cari koin, saham IDX, alamat 0x, atau modul |
+| `1`–`9`, `0` | Pindah modul |
+| `[` `]` | Ticker sebelumnya/berikutnya di watchlist |
 
-Command bar: `eth`, `goto`, `telkom` ganti ticker; `tv`, `cg`, `ark`, `db`, `dl` buka tool; `sol cg` ganti ticker lalu buka tool; `0x…` pasang wallet; `pin` tambah ke watchlist.
+## Sumber data (semua gratis)
 
-## Struktur
-
-```
-src/app/<modul>/page.tsx        halaman tiap modul
-src/app/api/<sumber>/route.ts   proxy + cache ke API publik
-src/server/cache.ts             cache memori, fetch dengan batas waktu
-src/components/ui.tsx           Panel, Stat, DataTable, Spark, useApi
-src/lib/                        assets, tools, commands, store, news, format, types
-src/data/idx.ts                 951 emiten IDX
-```
-
-## Belum ada
-
-Portofolio dan catatan riset di SQLite (Fase 4).
+CoinGecko, Coin Metrics Community, mempool.space, blockchain.info, alternative.me, OKX, Hyperliquid, Deribit, Coinbase, Binance & Bybit (bila tidak diblokir di region server), DefiLlama, DexScreener, GeckoTerminal, Blockscout, RPC publik PublicNode, TradingView (widget & scanner publik), Google News RSS, dan feed RSS media kripto/Indonesia.

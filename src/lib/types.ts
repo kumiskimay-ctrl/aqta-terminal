@@ -16,6 +16,16 @@ export interface MarketRow {
   ch7d: number | null;
   volume: number | null;
   mcap: number | null;
+  image?: string;
+  ch30d?: number | null;
+  ch1y?: number | null;
+  fdv?: number | null;
+  circulating?: number | null;
+  maxSupply?: number | null;
+  ath?: number | null;
+  athChange?: number | null;
+  /** Harga 7 hari terakhir per jam, untuk sparkline */
+  spark?: number[];
 }
 export interface MarketsData extends Envelope {
   coins: MarketRow[];

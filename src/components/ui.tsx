@@ -18,6 +18,11 @@ export function useApi<T>(url: string | null, refreshMs = 60_000) {
       setLoading(true);
       try {
         const res = await fetch(url);
+        if (res.status === 401) {
+          // Sesi login habis: kembali ke halaman login.
+          window.location.href = "/login";
+          return;
+        }
         const body = (await res.json()) as T & { error?: string };
         if (!alive) return;
         if (!res.ok || body.error) setError(body.error ?? `Permintaan gagal (${res.status})`);
@@ -26,7 +31,7 @@ export function useApi<T>(url: string | null, refreshMs = 60_000) {
           setError(null);
         }
       } catch {
-        if (alive) setError("Server terminal tidak menjawab. Pastikan npm run dev masih berjalan.");
+        if (alive) setError("Server terminal tidak menjawab. Coba muat ulang halaman.");
       } finally {
         if (alive) setLoading(false);
       }
@@ -61,7 +66,7 @@ export function Panel({
 }) {
   return (
     <section aria-label={title} className={`panel flex min-h-0 flex-col ${className}`}>
-      <h2 className="panel-title">
+      <h2 className="panel-title border-b border-line/70">
         <span>{title}</span>
         {meta != null && <span className="panel-meta">{meta}</span>}
       </h2>
@@ -72,7 +77,7 @@ export function Panel({
 
 /** Pesan pengganti isi panel: memuat, gagal, atau kosong. */
 export function Notice({ error, children }: { error?: boolean; children: ReactNode }) {
-  return <p className={`px-2.5 py-3 ${error ? "text-down" : "text-fg-dim"}`}>{children}</p>;
+  return <p className={`px-4 py-4 ${error ? "text-down" : "text-fg-dim"}`}>{children}</p>;
 }
 
 export function Stat({
@@ -87,10 +92,10 @@ export function Stat({
   valueClass?: string;
 }) {
   return (
-    <div className="min-w-0 px-2.5 py-2">
-      <p className="truncate text-[11px] text-fg-dim">{label}</p>
-      <p className={`truncate font-mono text-[15px] font-semibold leading-tight ${valueClass}`}>{value}</p>
-      {sub != null && <p className="truncate text-[11px] text-fg-dim">{sub}</p>}
+    <div className="min-w-0 px-4 py-3">
+      <p className="truncate text-[11.5px] text-fg-dim">{label}</p>
+      <p className={`mt-0.5 truncate font-mono text-[17px] font-semibold leading-tight tracking-tight ${valueClass}`}>{value}</p>
+      {sub != null && <p className="mt-0.5 truncate text-[11.5px] text-fg-dim">{sub}</p>}
     </div>
   );
 }
@@ -119,6 +124,10 @@ export interface Column<T> {
   value: (row: T) => number | string | null;
   render?: (row: T) => ReactNode;
   className?: string;
+  /** Sembunyikan di layar sempit */
+  hideMobile?: boolean;
+  /** Kolom menempel di kiri saat tabel digeser (HP) */
+  sticky?: boolean;
 }
 
 /** Tabel padat: klik judul kolom untuk mengurutkan, klik baris untuk memilih. */
@@ -154,7 +163,7 @@ export function DataTable<T>({
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <table className="w-full border-collapse">
-        <thead className="sticky top-0 z-10 bg-panel">
+        <thead className="sticky top-0 z-10 bg-panel/95 backdrop-blur">
           <tr>
             {columns.map((c) => {
               const active = sort?.key === c.key;
@@ -163,12 +172,12 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
-                  className={`border-b border-line p-0 text-[11px] font-normal ${c.align === "right" ? "text-right" : "text-left"}`}
+                  className={`border-b border-line p-0 text-[11px] font-medium uppercase tracking-wide ${c.align === "right" ? "text-right" : "text-left"} ${c.hideMobile ? "hidden sm:table-cell" : ""} ${c.sticky ? "sticky left-0 z-[2] bg-panel" : ""}`}
                 >
                   <button
                     type="button"
                     onClick={() => setSort({ key: c.key, dir: active ? (sort.dir === 1 ? -1 : 1) : -1 })}
-                    className={`w-full whitespace-nowrap px-2 py-1 hover:text-fg ${c.align === "right" ? "text-right" : "text-left"} ${active ? "text-tick" : "text-fg-dim"}`}
+                    className={`w-full whitespace-nowrap px-3 py-2 hover:text-fg ${c.align === "right" ? "text-right" : "text-left"} ${active ? "text-tick" : "text-fg-dim"}`}
                   >
                     {c.label}
                     {active ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
@@ -185,12 +194,12 @@ export function DataTable<T>({
               tabIndex={onSelect ? 0 : undefined}
               onClick={onSelect ? () => onSelect(row) : undefined}
               onKeyDown={onSelect ? (e) => e.key === "Enter" && onSelect(row) : undefined}
-              className={`h-6 border-b border-line/60 ${onSelect ? "cursor-pointer hover:bg-raised focus-visible:bg-raised" : ""}`}
+              className={`h-10 border-b border-line/50 transition-colors ${onSelect ? "cursor-pointer hover:bg-raised/70 focus-visible:bg-raised" : ""}`}
             >
               {columns.map((c) => (
                 <td
                   key={c.key}
-                  className={`max-w-56 truncate whitespace-nowrap px-2 ${c.align === "right" ? "text-right font-mono text-[11.5px]" : ""} ${c.className ?? ""}`}
+                  className={`max-w-64 truncate whitespace-nowrap px-3 ${c.align === "right" ? "text-right font-mono text-[12px]" : ""} ${c.hideMobile ? "hidden sm:table-cell" : ""} ${c.sticky ? "sticky left-0 z-[1] bg-panel shadow-[1px_0_0_var(--color-line)] sm:shadow-none" : ""} ${c.className ?? ""}`}
                 >
                   {c.render ? c.render(row) : c.value(row)}
                 </td>
@@ -215,18 +224,143 @@ export function Pills<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
       {options.map(([id, label]) => (
         <button
           key={id}
           type="button"
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className="rounded-full px-2 py-px text-[11px] text-fg-dim hover:text-fg aria-pressed:bg-tick aria-pressed:font-semibold aria-pressed:text-canvas"
+          className="shrink-0 rounded-full px-3 py-1 text-[12px] whitespace-nowrap text-fg-dim transition hover:bg-raised hover:text-fg aria-pressed:bg-tick aria-pressed:font-semibold aria-pressed:text-canvas"
         >
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Tab bergaya segmented control untuk berpindah tampilan dalam satu modul. */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  className = "",
+}: {
+  tabs: [T, string][];
+  value: T;
+  onChange: (next: T) => void;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" className={`no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-line bg-panel/80 p-1 ${className}`}>
+      {tabs.map(([id, label]) => (
+        <button
+          key={id}
+          role="tab"
+          type="button"
+          aria-selected={value === id}
+          onClick={() => onChange(id)}
+          className="shrink-0 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-raised aria-selected:text-fg aria-selected:shadow-[inset_0_-2px_0_var(--color-tick)]"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Logo koin dengan cadangan huruf awal bila gambar tidak ada. */
+export function CoinIcon({ src, symbol, size = 20 }: { src?: string | null; symbol: string; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken)
+    return (
+      <span
+        className="grid shrink-0 place-items-center rounded-full bg-raised font-mono font-bold text-fg-dim"
+        style={{ width: size, height: size, fontSize: size * 0.42 }}
+      >
+        {symbol.slice(0, 2).toUpperCase()}
+      </span>
+    );
+  // eslint-disable-next-line @next/next/no-img-element
+  return (
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      loading="lazy"
+      onError={() => setBroken(true)}
+      className="shrink-0 rounded-full bg-raised"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+/** Persen dengan warna dan panah arah. */
+export function Delta({ value, digits = 2, className = "" }: { value: number | null | undefined; digits?: number; className?: string }) {
+  if (value == null || !Number.isFinite(value)) return <span className={`text-fg-faint ${className}`}>–</span>;
+  const up = value >= 0;
+  return (
+    <span className={`font-mono ${up ? "text-up" : "text-down"} ${className}`}>
+      {up ? "▲" : "▼"} {Math.abs(value).toFixed(digits)}%
+    </span>
+  );
+}
+
+/** Sparkline kecil berwarna sesuai arah (naik hijau, turun merah) dengan isian gradasi. */
+export function MiniSpark({ values, width = 100, height = 32 }: { values: number[] | undefined; width?: number; height?: number }) {
+  if (!values || values.length < 2) return <span className="inline-block" style={{ width, height }} />;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const up = values[values.length - 1] >= values[0];
+  const color = up ? "var(--color-up)" : "var(--color-down)";
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * width, height - 2 - ((v - min) / span) * (height - 4)]);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const id = `g${Math.round(values[0] * 1e6) % 100000}${values.length}${up ? "u" : "d"}`;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden className="inline-block align-middle">
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.3" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,${height} ${line} ${width},${height}`} fill={`url(#${id})`} />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Kerangka pemuatan berbentuk baris. */
+export function SkeletonRows({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className="space-y-2 p-4">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton h-6" style={{ opacity: 1 - i * 0.08 }} />
+      ))}
+    </div>
+  );
+}
+
+/** Kartu angka besar untuk baris KPI di atas modul. */
+export function Kpi({
+  label,
+  value,
+  sub,
+  accent,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  accent?: string;
+}) {
+  return (
+    <div className="panel min-w-0 px-4 py-3">
+      <p className="truncate text-[11.5px] text-fg-dim">{label}</p>
+      <p className={`mt-1 truncate font-mono text-[19px] font-semibold tracking-tight ${accent ?? ""}`}>{value}</p>
+      {sub != null && <div className="mt-0.5 truncate text-[11.5px] text-fg-dim">{sub}</div>}
     </div>
   );
 }

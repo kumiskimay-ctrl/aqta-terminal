@@ -8,11 +8,21 @@ export interface Cached<T> {
   stale: boolean;
 }
 
+const inflight = new Map<string, Promise<unknown>>();
+
 export async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<Cached<T>> {
   const hit = store.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return { value: hit.value as T, at: hit.at, stale: false };
   try {
-    const value = await load();
+    // Permintaan bersamaan untuk kunci yang sama berbagi satu pemuatan (hemat kuota API gratis).
+    let pending = inflight.get(key) as Promise<T> | undefined;
+    if (!pending) {
+      pending = load().finally(() => inflight.delete(key));
+      inflight.set(key, pending);
+    }
+    const value = await pending;
+    const fresh = store.get(key);
+    if (fresh && fresh.value === value) return { value, at: fresh.at, stale: false };
     const at = Date.now();
     store.set(key, { at, value });
     return { value, at, stale: false };

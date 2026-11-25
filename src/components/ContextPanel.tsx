@@ -18,7 +18,7 @@ const ICON_BUTTON =
   "grid size-[18px] place-items-center font-mono text-[11px] text-fg-dim hover:bg-line-strong hover:text-fg disabled:opacity-30";
 
 /** Watchlist milik pengguna: tambah, hapus, dan urutkan sendiri. Urutannya dipakai tombol [ dan ]. */
-function Watchlist() {
+export function Watchlist() {
   const { state, asset, run } = useTerminal();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);

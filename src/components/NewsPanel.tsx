@@ -65,7 +65,7 @@ export function NewsPanel() {
   let lastDay = "";
 
   return (
-    <section aria-label="Berita" className="panel flex min-h-0 flex-col">
+    <section aria-label="Berita" className="panel flex h-full min-h-0 flex-col">
       <h2 className="panel-title">
         <span>Berita</span>
         <span className="panel-meta">

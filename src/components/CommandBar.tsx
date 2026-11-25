@@ -1,6 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
+import type { SearchCoin } from "@/app/api/search/route";
+import { coinsToAssets, registerAssets } from "@/lib/assets";
+import { MODULES } from "@/lib/modules";
 import { IDX_STOCKS } from "@/data/idx";
 import { search, type Result, type ResultKind } from "@/lib/commands";
 import { useTerminal } from "@/lib/store";
@@ -10,6 +14,8 @@ const SECTION: Record<ResultKind, string> = {
   tool: "Tool",
   wallet: "Wallet",
   action: "Aksi",
+  coin: "Semua kripto (CoinGecko)",
+  page: "Modul",
 };
 
 const TITLE_STYLE: Record<ResultKind, string> = {
@@ -17,6 +23,8 @@ const TITLE_STYLE: Record<ResultKind, string> = {
   tool: "",
   wallet: "text-wallet",
   action: "",
+  coin: "font-semibold",
+  page: "",
 };
 
 interface Props {
@@ -35,12 +43,53 @@ export function CommandBar({ inputRef, mod }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
+  const router = useRouter();
+  const [remote, setRemote] = useState<SearchCoin[]>([]);
 
-  const results = useMemo(
-    () => search(query, { asset, wallet: state.wallet, pinned: state.pinned, recents: state.recents }),
+  // Cari di seluruh katalog CoinGecko (±17 ribu koin) setelah pengguna berhenti mengetik sebentar.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2 || q.startsWith("0x")) {
+      setRemote([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+        .then((r) => r.json() as Promise<{ coins?: SearchCoin[] }>)
+        .then((d) => setRemote(d.coins ?? []))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const results = useMemo(() => {
+    const local = search(query, { asset, wallet: state.wallet, pinned: state.pinned, recents: state.recents });
+    const q = query.trim().toLowerCase();
+    const pages: Result[] =
+      q.length >= 2
+        ? MODULES.filter((m) => m.name.toLowerCase().includes(q) || m.short.toLowerCase().includes(q)).map((m) => ({
+            id: `page:${m.href}`,
+            kind: "page" as const,
+            title: m.name,
+            detail: m.desc,
+            action: { type: "navigate" as const, href: m.href },
+          }))
+        : [];
+    const coinsFound: Result[] = remote.map((c) => ({
+      id: `coin:${c.id}`,
+      kind: "coin" as const,
+      title: c.symbol.toUpperCase(),
+      detail: `${c.name}${c.rank ? ` · rank #${c.rank}` : ""}`,
+      hint: "detail",
+      action: { type: "navigate" as const, href: `/coin/${c.id}`, symbol: c.symbol, coin: { id: c.id, symbol: c.symbol, name: c.name } },
+    }));
+    return [...local, ...pages, ...coinsFound];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `coins` menandai katalog bertambah
-    [query, asset, coins, state.wallet, state.pinned, state.recents],
-  );
+  }, [query, asset, coins, state.wallet, state.pinned, state.recents, remote]);
   const optionId = (i: number) => `${listId}-opt-${i}`;
 
   useEffect(() => {
@@ -55,7 +104,12 @@ export function CommandBar({ inputRef, mod }: Props) {
 
   const execute = (result: Result | undefined) => {
     if (!result) return;
-    run(result.action);
+    const action = result.action;
+    if (action.type === "navigate") {
+      if (action.coin) registerAssets(coinsToAssets([action.coin]));
+      run(action);
+      router.push(action.href);
+    } else run(action);
     close();
   };
 
@@ -84,13 +138,13 @@ export function CommandBar({ inputRef, mod }: Props) {
   return (
     <div className="relative max-w-3xl">
       <div
-        className={`flex h-7 items-center gap-2 rounded-md border bg-canvas px-2 ${
-          open ? "border-tick" : "border-line-strong"
+        className={`flex h-9 items-center gap-2 rounded-xl border bg-panel/80 px-3 transition ${
+          open ? "border-tick shadow-[0_0_0_3px_rgb(255_171_46/0.15)]" : "border-line-strong"
         }`}
       >
-        <span aria-hidden className="font-mono text-tick">
-          &gt;
-        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-fg-dim" aria-hidden>
+          <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3" />
+        </svg>
         <input
           ref={inputRef}
           value={query}
@@ -107,11 +161,11 @@ export function CommandBar({ inputRef, mod }: Props) {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && results.length ? optionId(active) : undefined}
-          placeholder="Cari ticker kripto atau saham IDX, tool, atau alamat 0x…"
+          placeholder="Cari koin, saham IDX, modul, atau alamat 0x…"
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent font-mono text-[12px] text-fg outline-none placeholder:text-fg-dim"
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-fg-faint"
         />
         <span aria-hidden className="hidden shrink-0 items-center gap-1 sm:flex">
           <kbd className="kbd">{mod}</kbd>
@@ -122,10 +176,10 @@ export function CommandBar({ inputRef, mod }: Props) {
       {open && (
         <>
           {/* Meredupkan area kerja; klik di sini menutup hasil karena input kehilangan fokus. */}
-          <div aria-hidden className="fixed inset-x-0 bottom-0 top-10 z-20 bg-canvas/75" />
+          <div aria-hidden className="fixed inset-x-0 bottom-0 top-14 z-20 bg-canvas/75 backdrop-blur-sm" />
 
           {/* Layar sempit: hasil memakai lebar penuh; layar lebar: menempel di bawah input. */}
-          <div className="fixed inset-x-2 top-11 z-40 overflow-hidden rounded-lg border border-line-strong bg-panel shadow-[0_20px_48px_rgb(3_8_14/0.65)] sm:absolute sm:inset-x-0 sm:top-full sm:mt-1.5">
+          <div className="fixed inset-x-2 top-16 z-40 overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-[0_20px_48px_rgb(3_8_14/0.65)] sm:absolute sm:inset-x-0 sm:top-full sm:mt-2">
             <ul
               id={listId}
               role="listbox"
@@ -141,7 +195,7 @@ export function CommandBar({ inputRef, mod }: Props) {
               {results.map((r, i) => (
                 <li key={r.id} role="presentation">
                   {r.kind !== results[i - 1]?.kind && (
-                    <div className="px-2.5 pb-0.5 pt-1.5 text-[11px] text-fg-dim">{SECTION[r.kind]}</div>
+                    <div className="px-3 pb-1 pt-2 text-[10.5px] font-medium uppercase tracking-wider text-fg-faint">{SECTION[r.kind]}</div>
                   )}
                   <div
                     id={optionId(i)}
@@ -150,7 +204,7 @@ export function CommandBar({ inputRef, mod }: Props) {
                     onMouseMove={() => setActive(i)}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => execute(r)}
-                    className={`grid cursor-pointer grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-baseline gap-3 px-2.5 py-[3px] sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] ${
+                    className={`grid cursor-pointer grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-baseline gap-3 px-3 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] ${
                       i === active ? "bg-raised shadow-[inset_2px_0_0_var(--color-tick)]" : ""
                     }`}
                   >
@@ -177,7 +231,7 @@ export function CommandBar({ inputRef, mod }: Props) {
               </span>
               <span className="hidden sm:ml-auto sm:inline">
                 Katalog: {coins > 0 ? `${coins} kripto teratas` : "kripto belum termuat"},{" "}
-                {IDX_STOCKS.length} saham IDX
+                {IDX_STOCKS.length} saham IDX, plus pencarian semua kripto
               </span>
             </p>
           </div>

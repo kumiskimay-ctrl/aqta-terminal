@@ -1,0 +1,69 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { FundingBoard } from "@/components/derivs/FundingBoard";
+import { Liquidations } from "@/components/derivs/Liquidations";
+import { Options } from "@/components/derivs/Options";
+import { Overview } from "@/components/derivs/Overview";
+import { Tabs } from "@/components/ui";
+import { useTerminal } from "@/lib/store";
+
+type Tab = "overview" | "funding" | "liq" | "options";
+const TABS: [Tab, string][] = [
+  ["overview", "Ringkasan koin"],
+  ["funding", "Funding & OI lintas bursa"],
+  ["liq", "Likuidasi"],
+  ["options", "Opsi (Deribit)"],
+];
+
+function Inner() {
+  const { asset, run } = useTerminal();
+  const params = useSearchParams();
+  const router = useRouter();
+  const tab = (TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "overview") as Tab;
+  const coin = asset.cls === "crypto" ? asset.base.replace(/USDT$/, "") : "BTC";
+  const [draft, setDraft] = useState("");
+
+  return (
+    <div className="flex flex-col gap-3 p-3 sm:p-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/derivs?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
+        {tab === "overview" && (
+          <form
+            className="flex items-center gap-2 md:ml-auto"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) run({ type: "setTicker", symbol: draft.trim() });
+              setDraft("");
+            }}
+          >
+            <span className="text-[12px] text-fg-dim">Koin:</span>
+            <span className="chip font-mono text-tick">{coin}</span>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ganti (SOL, PEPE…)" className="input h-8 w-40" />
+          </form>
+        )}
+      </div>
+      {tab === "overview" && <Overview coin={coin} />}
+      {tab === "funding" && (
+        <FundingBoard
+          onPick={(c) => {
+            run({ type: "setTicker", symbol: c });
+            router.replace("/derivs?tab=overview", { scroll: false });
+          }}
+        />
+      )}
+      {tab === "liq" && <Liquidations />}
+      {tab === "options" && <Options />}
+    </div>
+  );
+}
+
+/** Derivatif ala CoinGlass: OI & funding lintas bursa, long/short, taker, likuidasi, opsi. */
+export default function DerivsPage() {
+  return (
+    <Suspense>
+      <Inner />
+    </Suspense>
+  );
+}

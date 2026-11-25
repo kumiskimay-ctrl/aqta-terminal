@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/* Font dimuat lewat next/font di layout.tsx dan masuk sebagai variabel CSS. */
+@theme inline {
+  --font-sans: var(--font-ui), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-data), ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+@theme {
+  /* Permukaan: hitam hangat, panel sedikit terangkat */
+  --color-canvas: #050506;
+  --color-panel: #0e0e11;
+  --color-raised: #1b1b20;
+  --color-line: #222228;
+  --color-line-strong: #3a3a43;
+
+  /* Teks */
+  --color-fg: #ecebe6;
+  --color-fg-dim: #a09d96;
+  --color-fg-faint: #6c6a65;
+
+  /* Warna = jenis konteks: amber untuk ticker, sian untuk wallet */
+  --color-tick: #ffa028;
+  --color-wallet: #4cc9f0;
+
+  /* Arah harga dan penanda kelompok berita */
+  --color-up: #3ddc97;
+  --color-down: #ff5a52;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-ui), "Segoe UI", system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-tick);
+    outline-offset: -2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-tick) 32%, transparent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+@layer components {
+  /* Panel: kartu gelap bersudut halus; isi yang meluap dipotong mengikuti sudutnya */
+  .panel {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    padding: 0 0.625rem;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-fg);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .panel-meta {
+    overflow: hidden;
+    color: var(--color-fg-dim);
+    font-size: 11px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Tombol keyboard di legenda dan launcher */
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.05rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border: 1px solid var(--color-line-strong);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    background: var(--color-raised);
+    color: var(--color-fg);
+    font-family: var(--font-data), ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10px;
+    line-height: 1;
+  }
+}

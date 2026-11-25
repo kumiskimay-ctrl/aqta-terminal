@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+
+# SQLite lokal (Fase 4)
+/data/*.db
+/data/*.db-*

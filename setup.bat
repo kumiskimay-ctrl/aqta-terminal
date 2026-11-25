@@ -69,7 +69,7 @@ echo Selesai! AQTA dibuka di browser sebentar lagi.
 echo JANGAN tutup jendela hitam ini selama memakai AQTA.
 echo Lain kali cukup klik dua kali "jalankan.bat".
 echo.
-start "" cmd /c "timeout /t 6 >nul & start "" http://localhost:3000"
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 6; Start-Process 'http://localhost:3000'"
 call npm start
 pause
 exit /b 0

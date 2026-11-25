@@ -44,6 +44,10 @@ Bukan saran investasi. Memecoin dan pool baru sangat berisiko.
 
 ## Langkah 2: Coba di komputer
 
+**Windows (paling mudah):** klik dua kali `setup.bat`, tempel Client ID, Client secret, dan Gmail Anda, lalu tunggu browser terbuka. Lain kali cukup klik dua kali `jalankan.bat`.
+
+**Cara manual (Mac/Linux/Windows):**
+
 Butuh Node.js 20.9+ (<https://nodejs.org>).
 
 ```bash

@@ -108,7 +108,11 @@ gcloud run deploy aqta --source . --region asia-southeast2 \
 
 `--min-instances 1 --no-cpu-throttling` membuat pemantau whale tetap jalan, tetapi ini dikenai biaya bulanan karena server selalu menyala. `--max-instances 1` penting karena cache dan feed whale disimpan di memori satu server.
 
-### Pilihan C (gratis, dengan batasan): Vercel
+### Pilihan C (gratis, paling mudah untuk publik): Vercel
+
+Langkah klik demi klik ada di `DEPLOY-PUBLIK.md`.
+
+### Catatan Vercel
 
 Bisa (impor repo di <https://vercel.com>, isi Environment Variables, atur Function Region ke Singapore `sin1`). Batasannya: feed whale hanya terisi saat halaman dibuka dan sering mulai dari kosong, karena server Vercel tidak berjalan terus.
 
@@ -120,7 +124,7 @@ Bisa (impor repo di <https://vercel.com>, isi Environment Variables, atur Functi
 | --- | --- | --- |
 | `GOOGLE_CLIENT_ID` | ya | Dari Langkah 1 |
 | `GOOGLE_CLIENT_SECRET` | ya | Dari Langkah 1 |
-| `ALLOWED_EMAILS` | ya | Email yang boleh masuk, dipisah koma |
+| `ALLOWED_EMAILS` | ya | Email yang boleh masuk, dipisah koma. `*` = semua akun Google (publik). `@domain.com` = satu domain |
 | `AUTH_SECRET` | ya | String acak ≥ 32 karakter |
 | `APP_URL` | ya | Alamat publik tanpa `/` di akhir |
 | `SESSION_HOURS` | tidak | Lama login dalam jam (bawaan 168 = 7 hari) |

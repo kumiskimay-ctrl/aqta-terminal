@@ -2,6 +2,7 @@ import { ensureWhaleWatcher, whaleSnapshot, type WhaleEvent, type WhalePosition 
 
 /** Feed whale: posisi Hyperliquid, trade besar OKX/Coinbase, transfer on-chain besar. */
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export interface WhaleData {
   at: number;
@@ -14,6 +15,6 @@ export interface WhaleData {
 }
 
 export async function GET() {
-  ensureWhaleWatcher();
+  await ensureWhaleWatcher();
   return Response.json({ ...whaleSnapshot(), at: Date.now(), stale: false } satisfies WhaleData);
 }

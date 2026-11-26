@@ -36,8 +36,15 @@ export function allowedEmails(): Set<string> {
   );
 }
 
+/**
+ * ALLOWED_EMAILS: daftar email dipisah koma. "*" = semua akun Google boleh masuk (publik).
+ * "@domain.com" = semua email di domain itu.
+ */
 export function isAllowed(email: string | undefined): boolean {
-  return !!email && allowedEmails().has(email.toLowerCase());
+  if (!email) return false;
+  const e = email.toLowerCase();
+  const list = allowedEmails();
+  return list.has("*") || list.has(e) || list.has(e.slice(e.indexOf("@")));
 }
 
 /** Alamat publik aplikasi. Wajib di produksi agar redirect URI cocok dengan Google. */

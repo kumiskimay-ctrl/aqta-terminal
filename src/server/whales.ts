@@ -496,14 +496,36 @@ async function tick() {
   await Promise.all(tasks);
 }
 
-export function ensureWhaleWatcher() {
-  if (state.started) return;
-  state.started = true;
-  const loop = async () => {
-    await tick().catch(() => {});
-    setTimeout(loop, 15_000);
-  };
-  void loop();
+let lastTick = 0;
+let running: Promise<void> | null = null;
+
+function runTick(): Promise<void> {
+  running ??= tick()
+    .catch(() => {})
+    .finally(() => {
+      lastTick = Date.now();
+      running = null;
+    });
+  return running;
+}
+
+/**
+ * Server biasa (VM/Docker): loop tiap 15 detik di latar belakang.
+ * Serverless (Vercel): loop bisa dibekukan di antara permintaan, jadi permintaan yang datang saat data
+ * lebih tua dari 30 detik ikut menjalankan satu putaran (dibatasi `waitMs`).
+ */
+export async function ensureWhaleWatcher(waitMs = 20_000) {
+  if (!state.started) {
+    state.started = true;
+    const loop = async () => {
+      await runTick();
+      setTimeout(loop, 15_000);
+    };
+    void loop();
+  }
+  if (Date.now() - lastTick > 30_000) {
+    await Promise.race([runTick(), new Promise((r) => setTimeout(r, waitMs))]);
+  }
 }
 
 export function whaleSnapshot() {
@@ -512,6 +534,6 @@ export function whaleSnapshot() {
     positions: state.positions.slice(0, 200),
     whales: state.whales.length,
     errors: Object.fromEntries(state.errors),
-    warming: state.ticks < 2,
+    warming: state.ticks < 1 || (state.events.length === 0 && state.ticks < 3),
   };
 }

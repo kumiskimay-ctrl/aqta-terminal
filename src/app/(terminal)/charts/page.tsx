@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { DerivChart } from "@/components/derivs/DerivChart";
 import { LiqHeatmap } from "@/components/derivs/LiqHeatmap";
+import { Supercharts } from "@/components/prochart/Supercharts";
 import { advancedConfig } from "@/components/ChartPanel";
 import { TvWidget } from "@/components/TvWidget";
 import { Pills, Tabs } from "@/components/ui";
@@ -130,8 +131,9 @@ function TvCharts() {
   );
 }
 
-type Mode = "tv" | "derivs" | "heatmap";
+type Mode = "pro" | "tv" | "derivs" | "heatmap";
 const MODES: [Mode, string][] = [
+  ["pro", "Supercharts pro"],
   ["tv", "Chart TradingView"],
   ["derivs", "Chart derivatif (OI, funding, CVD)"],
   ["heatmap", "Heatmap likuidasi"],
@@ -141,7 +143,7 @@ function Inner() {
   const params = useSearchParams();
   const router = useRouter();
   const { asset } = useTerminal();
-  const mode = (MODES.find(([id]) => id === params.get("mode"))?.[0] ?? "tv") as Mode;
+  const mode = (MODES.find(([id]) => id === params.get("mode"))?.[0] ?? "pro") as Mode;
   const coin = asset.cls === "crypto" ? asset.base.replace(/USDT$/, "") : "BTC";
   const [derivCoin, setDerivCoin] = useState(coin);
   const [draft, setDraft] = useState(coin);
@@ -180,6 +182,7 @@ function Inner() {
           </form>
         )}
       </div>
+      {mode === "pro" && <Supercharts initialCoin={coin} />}
       {mode === "tv" && <TvCharts />}
       {mode === "derivs" && <DerivChart key={derivCoin} coin={derivCoin} />}
       {mode === "heatmap" && <LiqHeatmap initialCoin={coin} />}

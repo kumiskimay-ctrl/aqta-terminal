@@ -23,18 +23,14 @@ export interface Candle {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-let chain: Promise<unknown> = Promise.resolve();
-/** Antrian global untuk endpoint rubik: jeda 450 ms antar panggilan. */
-function rubik<T>(path: string): Promise<T> {
-  const run = chain.then(async () => {
-    try {
-      return await getJson<T>(`${OKX}${path}`);
-    } finally {
-      await sleep(450);
-    }
-  });
-  chain = run.catch(() => {});
-  return run;
+let nextSlot = 0;
+/** Antrian global untuk endpoint rubik: panggilan dimulai paling cepat tiap 420 ms (batas OKX 5 per 2 detik). */
+async function rubik<T>(path: string): Promise<T> {
+  const now = Date.now();
+  const at = Math.max(now, nextSlot);
+  nextSlot = at + 420;
+  if (at > now) await sleep(at - now);
+  return getJson<T>(`${OKX}${path}`);
 }
 
 /** Ambil beberapa halaman (terbaru → lama) dengan parameter `end`/`after` = waktu tertua sebelumnya. */
@@ -56,7 +52,7 @@ export function instId(coin: string) {
   return `${coin.toUpperCase().replace(/[^A-Z0-9]/g, "")}-USDT-SWAP`;
 }
 
-export async function okxCandles(coin: string, tf: Tf, maxPages = 3): Promise<Candle[]> {
+export async function okxCandles(coin: string, tf: Tf | "1m" | "30m" | "1W", maxPages = 3): Promise<Candle[]> {
   const id = instId(coin);
   const rows = await pages(
     (c) => getJson<{ data: string[][] }>(`${OKX}/market/history-candles?instId=${id}&bar=${tf}&limit=100${c ? `&after=${c}` : ""}`).then((d) => d.data),

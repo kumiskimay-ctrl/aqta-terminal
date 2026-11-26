@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/server/auth";
 
-/** Semua halaman dan /api terkunci kecuali halaman login dan alur OAuth. */
-const PUBLIC = ["/login", "/api/auth/"];
+/** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, dan alur OAuth. */
+const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

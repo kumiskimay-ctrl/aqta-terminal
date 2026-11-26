@@ -54,7 +54,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           Masuk dengan Google
         </a>
 
-        <p className="mt-5 text-center text-[11.5px] text-fg-faint">Akses dibatasi. Semua percobaan login dicatat.</p>
+        <p className="mt-5 text-center text-[11.5px] text-fg-faint">
+          Dengan masuk, Anda menyetujui{" "}
+          <a href="/terms" className="underline hover:text-fg">
+            ketentuan layanan
+          </a>{" "}
+          dan{" "}
+          <a href="/privacy" className="underline hover:text-fg">
+            kebijakan privasi
+          </a>
+          .
+        </p>
       </div>
     </main>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoFull } from "@/components/Logo";
 import type { ReactNode } from "react";
 
 /** Kerangka halaman publik (kebijakan privasi, ketentuan) yang bisa dibuka tanpa login. */
@@ -6,8 +7,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   return (
     <main className="mx-auto max-w-2xl px-5 py-12 leading-relaxed">
       <Link href="/login" className="inline-flex items-center gap-2.5">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-tick to-tick-2 font-mono text-[13px] font-bold text-canvas">A</span>
-        <span className="font-semibold">AQTA Terminal</span>
+        <LogoFull size={34} />
       </Link>
       <h1 className="mt-8 text-[26px] font-semibold tracking-tight">{title}</h1>
       <p className="mt-1 text-[12.5px] text-fg-dim">Terakhir diperbarui: {updated}</p>

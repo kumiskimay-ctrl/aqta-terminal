@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoMark } from "@/components/Logo";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { shortAddress } from "@/lib/assets";
@@ -150,12 +151,11 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
     <div className="flex h-dvh">
       {/* Sidebar desktop */}
       <aside className="hidden w-16 shrink-0 flex-col border-r border-line bg-panel/60 backdrop-blur lg:flex xl:w-56">
-        <Link href="/" className="flex h-14 items-center gap-2.5 px-4">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-tick to-tick-2 font-mono text-[13px] font-bold text-canvas shadow-[0_6px_20px_-6px_var(--color-tick)]">
-            A
-          </span>
-          <span className="hidden text-[15px] font-semibold tracking-tight xl:block">
-            AQTA <span className="font-normal text-fg-dim">Terminal</span>
+        <Link href="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="AQTA Terminal">
+          <LogoMark size={32} className="drop-shadow-[0_6px_16px_rgba(255,140,50,0.25)]" />
+          <span className="hidden leading-none xl:block">
+            <span className="block text-[15px] font-extrabold tracking-[0.14em]">AQTA</span>
+            <span className="mt-1 block font-mono text-[8px] font-semibold tracking-[0.5em] text-fg-dim">TERMINAL</span>
           </span>
         </Link>
         <nav aria-label="Modul" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
@@ -180,11 +180,8 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/70 px-3 backdrop-blur-xl sm:gap-3 sm:px-4">
-          <Link
-            href="/"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-tick to-tick-2 font-mono text-[13px] font-bold text-canvas lg:hidden"
-          >
-            A
+          <Link href="/" className="shrink-0 lg:hidden" aria-label="AQTA Terminal">
+            <LogoMark size={32} />
           </Link>
           <div className="hidden min-w-0 shrink-0 md:block lg:w-auto">
             <p className="text-[11px] leading-none text-fg-dim">{current.desc}</p>

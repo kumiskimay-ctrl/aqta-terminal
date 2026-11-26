@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LogoMark } from "@/components/Logo";
 
 export const metadata: Metadata = { title: "Masuk · AQTA Terminal" };
 
@@ -24,9 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
       <div className="panel relative w-full max-w-sm p-7 sm:p-8">
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-tick to-tick-2 font-mono text-[15px] font-bold text-canvas shadow-[0_8px_24px_-6px_var(--color-tick)]">
-            A
-          </span>
+          <LogoMark size={44} className="drop-shadow-[0_8px_24px_rgba(255,140,50,0.35)]" />
           <div>
             <h1 className="text-[18px] font-semibold tracking-tight">AQTA Terminal</h1>
             <p className="text-fg-dim">Kripto, saham IDX, on-chain, dan makro</p>

@@ -114,7 +114,7 @@ Langkah klik demi klik ada di `DEPLOY-PUBLIK.md`.
 
 ### Catatan Vercel
 
-Bisa (impor repo di <https://vercel.com>, isi Environment Variables, atur Function Region ke Singapore `sin1`). Batasannya: feed whale hanya terisi saat halaman dibuka dan sering mulai dari kosong, karena server Vercel tidak berjalan terus.
+Region sudah diatur ke Singapura (`vercel.json`). Feed whale diperbarui saat halaman dibuka (paling lambat setiap 30 detik), bukan terus-menerus di latar belakang.
 
 ---
 

@@ -16,7 +16,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 
-export type SeriesSpec =
+export type SeriesSpec = (
   | {
       kind: "line" | "area";
       data: { time: number; value: number; color?: string }[];
@@ -38,7 +38,11 @@ export type SeriesSpec =
       kind: "candles";
       data: { time: number; open: number; high: number; low: number; close: number }[];
       title?: string;
-    };
+    }
+) & {
+  /** Indeks pane (0 = utama). Pane bawah berbagi sumbu waktu & crosshair. */
+  pane?: number;
+};
 
 const UP = "#22d39a";
 
@@ -66,6 +70,7 @@ export function LwChart({
   percent = false,
   leftScale = false,
   fit = true,
+  paneWeights,
 }: {
   series: SeriesSpec[];
   log?: boolean;
@@ -73,6 +78,8 @@ export function LwChart({
   percent?: boolean;
   leftScale?: boolean;
   fit?: boolean;
+  /** Proporsi tinggi tiap pane, mis. [3, 1, 1] */
+  paneWeights?: number[];
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -88,6 +95,7 @@ export function LwChart({
         fontFamily: "var(--font-data), ui-monospace, monospace",
         fontSize: 11,
         attributionLogo: false,
+        panes: { separatorColor: "rgba(255,255,255,0.08)", separatorHoverColor: "rgba(255,171,46,0.35)" },
       },
       grid: {
         vertLines: { color: "rgba(255,255,255,0.03)" },
@@ -125,7 +133,7 @@ export function LwChart({
             priceScaleId: s.scale ?? "right",
             priceLineVisible: false,
             lastValueVisible: !!s.title,
-          });
+          }, s.pane ?? 0);
           api.setData(t(s.data));
           return api;
         }
@@ -140,7 +148,7 @@ export function LwChart({
             priceLineVisible: false,
             lastValueVisible: !s.quiet,
             crosshairMarkerVisible: !s.quiet,
-          });
+          }, s.pane ?? 0);
           api.setData(t(s.data));
           return api;
         }
@@ -151,7 +159,7 @@ export function LwChart({
             priceScaleId: s.scale ?? "right",
             priceLineVisible: false,
             lastValueVisible: !!s.title,
-          });
+          }, s.pane ?? 0);
           api.setData(t(s.data));
           return api;
         }
@@ -167,7 +175,7 @@ export function LwChart({
             title: s.title ?? "",
             priceScaleId: s.scale ?? "right",
             priceLineVisible: false,
-          });
+          }, s.pane ?? 0);
           api.setData(t(s.data));
           return api;
         }
@@ -181,7 +189,7 @@ export function LwChart({
             title: s.title ?? "",
             // Harga memecoin bisa 0.0000001: format & langkah harga mengikuti besarnya.
             priceFormat: { type: "custom", formatter: formatPrice, minMove: 1e-12 },
-          });
+          }, s.pane ?? 0);
           api.setData(t(s.data));
           return api;
         }
@@ -195,6 +203,7 @@ export function LwChart({
         if (series.some((x) => x.kind === "candles")) chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: 0.24 } });
       }
     }
+    if (paneWeights) chart.panes().forEach((p, i) => p.setStretchFactor(paneWeights[i] ?? 1));
     if (fit) chart.timeScale().fitContent();
     return () => {
       for (const api of made) {
@@ -205,7 +214,7 @@ export function LwChart({
         }
       }
     };
-  }, [series, fit, log, percent, leftScale]);
+  }, [series, fit, log, percent, leftScale, paneWeights]);
 
   return <div ref={host} className={`relative w-full ${className}`} />;
 }

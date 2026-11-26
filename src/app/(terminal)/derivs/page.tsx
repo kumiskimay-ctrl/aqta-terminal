@@ -3,15 +3,17 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { FundingBoard } from "@/components/derivs/FundingBoard";
+import { LiqHeatmap } from "@/components/derivs/LiqHeatmap";
 import { Liquidations } from "@/components/derivs/Liquidations";
 import { Options } from "@/components/derivs/Options";
 import { Overview } from "@/components/derivs/Overview";
 import { Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
 
-type Tab = "overview" | "funding" | "liq" | "options";
+type Tab = "overview" | "heatmap" | "funding" | "liq" | "options";
 const TABS: [Tab, string][] = [
   ["overview", "Ringkasan koin"],
+  ["heatmap", "🔥 Heatmap likuidasi"],
   ["funding", "Funding & OI lintas bursa"],
   ["liq", "Likuidasi"],
   ["options", "Opsi (Deribit)"],
@@ -53,6 +55,7 @@ function Inner() {
           }}
         />
       )}
+      {tab === "heatmap" && <LiqHeatmap initialCoin={coin} />}
       {tab === "liq" && <Liquidations />}
       {tab === "options" && <Options />}
     </div>

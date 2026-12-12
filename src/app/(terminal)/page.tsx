@@ -204,7 +204,7 @@ export default function LaunchpadPage() {
               <span className="min-w-0">
                 <span className="flex items-center gap-2 font-semibold">
                   {m.name}
-                  <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-fg-dim sm:inline">{(i + 2) % 10}</kbd>
+                  {i + 1 < 10 && <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-fg-dim sm:inline">{(i + 2) % 10}</kbd>}
                 </span>
                 <span className="mt-0.5 block text-[11.5px] leading-snug text-fg-dim">{m.desc}</span>
               </span>

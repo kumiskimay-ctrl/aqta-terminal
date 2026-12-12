@@ -169,7 +169,7 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
             >
               <Icon name={m.icon} className="shrink-0 group-aria-[current=page]:text-tick" />
               <span className="hidden min-w-0 flex-1 truncate xl:block">{m.name}</span>
-              <kbd className="kbd hidden xl:inline-flex">{(i + 1) % 10}</kbd>
+              {i < 10 && <kbd className="kbd hidden xl:inline-flex">{(i + 1) % 10}</kbd>}
             </Link>
           ))}
         </nav>

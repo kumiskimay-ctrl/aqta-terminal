@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { TerminalShell } from "@/components/TerminalShell";
+import { AlertWatcher } from "@/components/tools/AlertWatcher";
 import { TerminalProvider } from "@/lib/store";
 
 export default async function TerminalLayout({ children }: { children: ReactNode }) {
@@ -10,6 +11,7 @@ export default async function TerminalLayout({ children }: { children: ReactNode
   return (
     <TerminalProvider>
       <TerminalShell email={email}>{children}</TerminalShell>
+      <AlertWatcher />
     </TerminalProvider>
   );
 }

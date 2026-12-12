@@ -12,6 +12,8 @@ export const MODULES: { name: string; short: string; href: string; icon: IconNam
   { name: "DeFi", short: "DeFi", href: "/defi", icon: "layers", desc: "TVL, fees, revenue, yields, stablecoin" },
   { name: "Wallet & Explorer", short: "Wallet", href: "/wallet", icon: "wallet", desc: "Portofolio, tx, alamat, label" },
   { name: "Makro", short: "Makro", href: "/macro", icon: "globe", desc: "Kalender, indeks, yield, FX" },
+  { name: "AI Analyst", short: "AI", href: "/analyst", icon: "spark", desc: "LONG/SHORT, scanner semua pair, ringkasan AI" },
+  { name: "Tools Trading", short: "Tools", href: "/tools", icon: "tools", desc: "Kalkulator, paper trading, backtest, jurnal, alert" },
 ];
 
 export function moduleFor(pathname: string) {

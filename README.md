@@ -18,6 +18,8 @@ Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API p
 | 8 | **DeFi** | DefiLlama, Token Terminal | TVL per chain (treemap), protokol, fees/revenue/P-F/P-S, detail protokol, yield 800 pool, stablecoin, volume DEX |
 | 9 | **Wallet & Explorer** | DeBank, Etherscan, BscScan | Portofolio semua token di Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain; explorer tx & alamat dengan label; daftar pantau wallet whale |
 | 0 | **Makro** | Trading Economics | Pasar global (indeks, valas, komoditas termasuk batu bara & CPO, obligasi, kripto), indikator ekonomi 23 negara, kurva yield 6 negara, kalender ekonomi |
+| – | **AI Analyst** (`/analyst`) | – | **AI Trading Analyst**: rekomendasi LONG/SHORT/WAIT per koin dengan entry, TP1–TP3, stop loss, R/R, confidence, validitas, skenario bullish/bearish, invalidasi (analisis 15m/1h/4h/1d: EMA, RSI, MACD, market structure, BOS, liquidity sweep, FVG, taker-buy). **Scanner semua pair** Binance, Bybit, OKX, Hyperliquid (breakout, volume spike, sweep, funding, whale) dengan peringkat peluang. **Ringkasan AI**: kondisi pasar, peluang terbaik, arus whale, sentimen berita, risiko |
+| – | **Tools Trading** (`/tools`) | – | Kalkulator position size / likuidasi / PnL, **paper trading** (akun simulasi, tanpa order sungguhan), **backtest** strategi pada candle nyata, jurnal trading (ekspor CSV), alert harga dengan notifikasi |
 
 **Yang tidak bisa gratis (dibatasi):**
 - Membaca tweet X/Twitter langsung: API X tidak lagi gratis. Diganti "Buzz influencer" yang memindai berita tentang tweet tokoh-tokoh tersebut.
@@ -138,6 +140,13 @@ Region sudah diatur ke Singapura (`vercel.json`). Feed whale diperbarui saat hal
 - Cookie sesi `httpOnly`, `Secure` di HTTPS, `SameSite=Lax`, ditandatangani `AUTH_SECRET`.
 - Halaman tidak diindeks mesin pencari.
 - Terminal tidak pernah meminta private key atau seed phrase. Tombol swap hanya membuka situs DEX resmi.
+
+## Catatan AI Analyst & Tools
+
+- Semua angka dihitung dari data pasar publik (Binance Futures, OKX, Bybit, Hyperliquid, alternative.me, RSS berita). Jika satu sumber gagal, panel menampilkan status sumber dan keterbatasannya, tidak mengarang data.
+- Skor dan confidence adalah ringkasan konfluensi indikator, bukan prediksi atau peluang menang. Bukan saran investasi.
+- Paper trading, jurnal, dan alert tersimpan di browser (localStorage). Alert hanya dipantau selama terminal terbuka. Tidak ada eksekusi order ke bursa dan tidak ada API key bursa.
+- Tidak ada variabel lingkungan baru. Route yang memanggil Binance memakai region Singapura (`vercel.json`).
 
 ## Keyboard
 

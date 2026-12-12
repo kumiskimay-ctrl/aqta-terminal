@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       </p>
       <h2>Data yang tersimpan di perangkat Anda</h2>
       <p>
-        Watchlist, favorit, gambar di chart, tata letak, dan alamat wallet yang Anda pantau disimpan di penyimpanan lokal browser Anda sendiri (localStorage),
+        Watchlist, favorit, gambar di chart, tata letak, alamat wallet yang Anda pantau, jurnal trading, alert harga, dan akun paper trading simulasi disimpan di penyimpanan lokal browser Anda sendiri (localStorage),
         bukan di server kami. Anda bisa menghapusnya kapan saja dengan membersihkan data situs di browser.
       </p>
       <h2>Layanan pihak ketiga</h2>

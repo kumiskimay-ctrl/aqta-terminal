@@ -29,6 +29,11 @@ export interface WhaleEvent {
   from?: string | null;
   to?: string | null;
   link?: string;
+  /** Hanya posisi perp: aksi terstruktur (bukan ditebak dari judul) */
+  action?: "open" | "add" | "reduce" | "close" | "flip";
+  /** Hanya on-chain: arah aliran. "internal" = antar-alamat bursa (bukan beli/jual) */
+  flow?: "cex_in" | "cex_out" | "internal" | "mint" | "burn" | "transfer";
+  cex?: string;
 }
 
 export interface WhalePosition {
@@ -60,6 +65,7 @@ const state = {
   btcSeen: new Set<string>(),
   errors: new Map<string, string>(),
   ticks: 0,
+  startedAt: 0,
 };
 
 function push(e: WhaleEvent) {
@@ -160,6 +166,7 @@ async function pollPositions(marks: Map<string, number>) {
         if (p.usd >= 1e6)
           push({
             id: `hl:open:${key}:${Math.round(p.size)}`,
+            action: "open",
             kind: "position",
             t: now,
             coin: p.coin,
@@ -175,6 +182,7 @@ async function pollPositions(marks: Map<string, number>) {
       } else if (prev.side !== p.side && Math.max(p.usd, prev.usd) >= 1e6) {
         push({
           id: `hl:flip:${key}:${now}`,
+          action: "flip",
           kind: "position",
           t: now,
           coin: p.coin,
@@ -192,6 +200,7 @@ async function pollPositions(marks: Map<string, number>) {
         if (Math.abs(addUsd) >= 1e6)
           push({
             id: `hl:chg:${key}:${Math.round(p.size)}`,
+            action: addUsd > 0 ? "add" : "reduce",
             kind: "position",
             t: now,
             coin: p.coin,
@@ -210,6 +219,7 @@ async function pollPositions(marks: Map<string, number>) {
       if (!next.has(key) && prev.usd >= 1e6)
         push({
           id: `hl:close:${key}:${now}`,
+          action: "close",
           kind: "position",
           t: now,
           coin: prev.coin,
@@ -386,8 +396,10 @@ async function pollChain(chain: (typeof CHAINS)[number], ethPrice: number | null
     const to = topicAddr(l.topics[2]);
     const lf = labelOf(from);
     const lt = labelOf(to);
+    const internal = lf?.kind === "cex" && lt?.kind === "cex";
+    const flow: WhaleEvent["flow"] = lf?.kind === "burn" ? "mint" : lt?.kind === "burn" ? "burn" : internal ? "internal" : lt?.kind === "cex" ? "cex_in" : lf?.kind === "cex" ? "cex_out" : "transfer";
     const verb =
-      lf?.kind === "burn" ? "DICETAK" : lt?.kind === "burn" ? "DIBAKAR" : lt?.kind === "cex" ? "MASUK BURSA" : lf?.kind === "cex" ? "KELUAR BURSA" : "transfer";
+      lf?.kind === "burn" ? "DICETAK" : lt?.kind === "burn" ? "DIBAKAR" : internal ? "antar-alamat bursa (internal)" : lt?.kind === "cex" ? "MASUK BURSA" : lf?.kind === "cex" ? "KELUAR BURSA" : "transfer";
     push({
       id: `oc:${chain.id}:${l.transactionHash}:${l.logIndex}`,
       kind: "onchain",
@@ -401,6 +413,8 @@ async function pollChain(chain: (typeof CHAINS)[number], ethPrice: number | null
       detail: `${nameOf(from)} → ${nameOf(to)} · ${chain.name}`,
       from,
       to,
+      flow,
+      cex: flow === "cex_in" ? lt?.name : flow === "cex_out" ? lf?.name : undefined,
       link: chain.explorer + l.transactionHash,
     });
   }
@@ -417,8 +431,12 @@ async function pollChain(chain: (typeof CHAINS)[number], ethPrice: number | null
         if (usd < ONCHAIN_MIN) continue;
         const lt = labelOf(tx.to);
         const lf = labelOf(tx.from);
+        const ethInternal = lf?.kind === "cex" && lt?.kind === "cex";
+        const ethFlow: WhaleEvent["flow"] = ethInternal ? "internal" : lt?.kind === "cex" ? "cex_in" : lf?.kind === "cex" ? "cex_out" : "transfer";
         push({
           id: `oc:eth:${tx.hash}`,
+          flow: ethFlow,
+          cex: ethFlow === "cex_in" ? lt?.name : ethFlow === "cex_out" ? lf?.name : undefined,
           kind: "onchain",
           t: Number(BigInt(block.timestamp)) * 1000,
           coin: "ETH",
@@ -517,6 +535,7 @@ function runTick(): Promise<void> {
 export async function ensureWhaleWatcher(waitMs = 20_000) {
   if (!state.started) {
     state.started = true;
+    state.startedAt = Date.now();
     const loop = async () => {
       await runTick();
       setTimeout(loop, 15_000);
@@ -535,5 +554,7 @@ export function whaleSnapshot() {
     whales: state.whales.length,
     errors: Object.fromEntries(state.errors),
     warming: state.ticks < 1 || (state.events.length === 0 && state.ticks < 3),
+    startedAt: state.startedAt,
+    ticks: state.ticks,
   };
 }

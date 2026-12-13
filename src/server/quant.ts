@@ -67,8 +67,19 @@ export async function quantReport(input: string) {
   const levels = decision === "WAIT" ? null : { entry: price, sl: price - dir * risk, tp: [1, 2, 3].map((x) => price + dir * risk * x), sizePctEquityAtRisk1: (0.01 / (risk / price)) * 100 };
   const why = !side ? `skor komposit ${m.score.toFixed(2)} belum melewati ambang ±1` : !proven ? "sinyal ada, tetapi ekspektansi out-of-sample arah ini belum terbukti positif (n<30 atau batas bawah CI ≤ 0)" : "skor melewati ambang dan ekspektansi historis positif";
 
+  const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+  const regimeRows = [...new Set(m.trades.map((t) => t.regime))].map((r) => {
+    const t = m.trades.filter((x) => x.regime === r);
+    return { regime: r, n: t.length, winRate: t.filter((x) => x.r > 0).length / t.length, expectancyR: mean(t.map((x) => x.r)) };
+  }).sort((a, b) => b.n - a.n);
+  const shown = same ? m.trades.filter((t) => t.side === side) : m.trades;
+  const series = shown.slice(-400).map((t) => ({ t: t.t, r: t.r, side: t.side }));
+  const ctx = { chg, oiChg, cvd, beta, rs, funding: last, fundingApr: last * 3 * 365 };
+
   return {
     coin, at: Date.now(), source: set.source, decision, price, score: m.score, levels, factors, stats: all, sameSide: same,
+    threshold: 1, regime: m.regime, regimeRows, series, seriesLabel: same ? (side === 1 ? "trade LONG" : "trade SHORT") : "semua trade", ctx,
+    window: { from: bars[360].t, to: bars[n].t, years },
     probability: same && same.n >= 30 ? same.winRate : null,
     dataReliability: [set.source === "Binance Futures", fund.length > 0, oiChg !== null, cvd !== null].filter(Boolean).length / 4,
     sections: [

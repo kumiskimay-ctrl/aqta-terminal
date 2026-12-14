@@ -97,31 +97,57 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
           </div>
         </section>
         <section>
-          <h4 className="mb-2 font-semibold">Tangga harga beli</h4>
-          <div className="flex justify-between rounded-lg border border-dashed border-line-strong px-3 py-2">
-            <span>Harga sekarang</span><b className="font-mono">${fmt(now)}</b>
-          </div>
-          {rows.map((r, k) => (
-            <div key={k} className="relative mt-2 overflow-hidden rounded-lg border border-line bg-canvas">
-              <span className="absolute inset-y-0 left-0 bg-tick/10" style={{ width: `${(r.usd / biggest) * 100}%` }} />
-              <div className="relative grid grid-cols-2 items-center gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-4">
-                <span><b>Layer {k + 1}</b><span className="block text-xs text-down">turun {pc(r.drop)}</span></span>
-                <span className="text-right font-mono text-lg font-semibold sm:text-left">${fmt(r.price)}</span>
-                <span className="font-mono">{full ? "tidak dipasang" : usd(r.usd)}<span className="block text-xs text-fg-faint">{full ? "" : `${(r.usd / r.price).toFixed(6)} BTC`}</span></span>
-                <span className="text-right text-xs text-fg-dim">peluang tersentuh ~{(r.fill * 100).toFixed(0)}% dalam 90 hari</span>
+          <h4 className="font-semibold">{full ? "Level harga untuk dipantau" : "Tangga harga beli"}</h4>
+          <p className="mb-2 text-xs text-fg-faint">{full ? "Tidak ada order selama batas alokasi penuh." : "Pasang sebagai limit order."} Persentase kecil di kanan adalah peluang tersentuh dalam 90 hari.</p>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {rows.map((r, k) => (
+              <div key={k} className="rounded-xl border border-line bg-canvas p-3">
+                <p className="flex justify-between text-xs text-fg-dim"><span>Layer {k + 1}</span><span>~{(r.fill * 100).toFixed(0)}%</span></p>
+                <p className="font-mono text-xl font-semibold">${fmt(r.price)}</p>
+                <p className="text-xs text-down">{pc(r.drop)} di bawah sekarang</p>
+                {!full && (
+                  <>
+                    <p className="mt-2 font-mono">{usd(r.usd)} <span className="text-xs text-fg-faint">{(r.usd / r.price).toFixed(6)} BTC</span></p>
+                    <div className="mt-1 h-1.5 rounded-full bg-raised"><div className="h-full rounded-full bg-tick" style={{ width: `${(r.usd / biggest) * 100}%` }} /></div>
+                  </>
+                )}
               </div>
+            ))}
+          </div>
+        </section>
+        <section className="grid gap-2 md:grid-cols-3">
+          {([
+            ["border-up", "Kalau harga naik", `Jangan kejar. Di atas $${fmt(now * (1 + f.vol * Math.sqrt(30 / 365)))}, batalkan order dan konsul ulang.`],
+            ["border-down", "Kalau harga jatuh", `Biarkan layer terisi. Di bawah $${fmt(rows[3].price)}, jeda dan hitung ulang sebelum memakai cash simpanan.`],
+            ["border-tick", "Kapan konsul lagi", "Paling lambat 30 hari. Batalkan rencana jika persentil MVRV di atas 90% atau dana dibutuhkan."],
+          ] as const).map(([border, title, text]) => (
+            <div key={title} className={`rounded-lg border-l-4 ${border} bg-raised px-3 py-2`}>
+              <h4 className="font-semibold">{title}</h4>
+              <p className="text-fg-dim">{text}</p>
             </div>
           ))}
         </section>
-        <p className="rounded-lg bg-raised px-3 py-2">Konsul lagi dalam 30 hari, atau lebih cepat jika harga di atas <b className="font-mono">${fmt(now * (1 + f.vol * Math.sqrt(30 / 365)))}</b> atau di bawah <b className="font-mono">${fmt(rows[3].price)}</b>.</p>
+        <section>
+          <h4 className="mb-2 font-semibold">Kondisi pasar saat ini</h4>
+          <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+            {([
+              ["RSI 14 hari", f.rsi.toFixed(0), f.rsi, f.rsi < 30 ? "Jenuh jual" : f.rsi > 70 ? "Jenuh beli" : "Netral"],
+              ["Valuasi Mayer, persentil 4 tahun", pc(f.mayerPct), f.mayerPct * 100, f.mayerPct < 0.25 ? "Murah dibanding riwayat" : f.mayerPct > 0.75 ? "Mahal" : "Menengah"],
+              ["Valuasi MVRV, persentil 4 tahun", f.mvrvPct == null ? "–" : pc(f.mvrvPct), (f.mvrvPct ?? 0) * 100, f.mvrvPct == null ? "Tidak tersedia" : f.mvrvPct < 0.25 ? "Murah dibanding riwayat" : f.mvrvPct > 0.75 ? "Mahal" : "Menengah"],
+              ["Volatilitas 30 hari", pc(f.vol), f.vol * 100, f.vol > 0.7 ? "Sangat bergejolak" : f.vol > 0.45 ? "Bergejolak" : "Tenang"],
+            ] as const).map(([label, value, width, note]) => (
+              <div key={label}>
+                <p className="flex justify-between gap-3"><span className="text-fg-dim">{label}</span><b className="font-mono">{value}</b></p>
+                <div className="my-1 h-2 rounded-full bg-raised"><div className="h-full rounded-full bg-tick" style={{ width: `${Math.min(100, width)}%` }} /></div>
+                <p className="text-xs text-fg-faint">{note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
         <details>
-          <summary className="cursor-pointer font-semibold">Jika harga naik atau jatuh</summary>
-          <p className="mt-2 max-w-[75ch] text-fg-dim">Naik tanpa menyentuh entry: jangan kejar, batalkan order dan konsul ulang. Koreksi besar: biarkan layer terisi; di bawah layer 4, jeda dan hitung ulang sebelum memakai cash simpanan. Batalkan rencana jika persentil MVRV di atas 90% atau dana dibutuhkan untuk hal lain.</p>
-        </details>
-        <details>
-          <summary className="cursor-pointer font-semibold">Alasan di balik rekomendasi</summary>
-          <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-5">
-            {stats.map(([k, v]) => <div key={k}><dt className="text-xs text-fg-faint">{k}</dt><dd className="font-mono">{v}</dd></div>)}
+          <summary className="cursor-pointer font-semibold">Angka lengkap dan rumus</summary>
+          <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+            {stats.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line/60 py-1"><dt className="text-fg-dim">{k}</dt><dd className="text-right font-mono">{v}</dd></div>)}
           </dl>
           <p className="mt-3 text-xs text-fg-faint">Porsi beli = 4% + 55% × skor murah² (disesuaikan volatilitas) + 15% bila harga 20% di bawah puncak 90 hari. Bobot layer k = 1 + k × (1,2 − skor murah).</p>
         </details>

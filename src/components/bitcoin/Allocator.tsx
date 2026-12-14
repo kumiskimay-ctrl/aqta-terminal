@@ -7,8 +7,15 @@ import { price as fmt, usd } from "@/lib/format";
 import { useLocal } from "@/lib/useLocal";
 import { backtest, features, plan, type Day } from "@/lib/btcPlan";
 
-const FIELDS = [["capital", "Total modal (USDT)"], ["inBtc", "Sudah di BTC (%)"], ["avg", "Average buy price"], ["btc", "Total BTC dimiliki"], ["monthly", "Tambahan per bulan"], ["max", "Maks. alokasi BTC (%)"]] as const;
+const FIELDS = [["capital", "Total modal", "USDT"], ["inBtc", "Sudah di BTC", "%"], ["avg", "Harga beli rata-rata", "USDT"], ["btc", "BTC dimiliki (0 = otomatis)", "BTC"], ["monthly", "Tambahan per bulan", "USDT"], ["max", "Batas alokasi BTC", "%"]] as const;
 const START = { capital: "10000", inBtc: "0", avg: "0", btc: "0", monthly: "0", max: "80" };
+
+/** Terima "90%", "$10,000" atau "77.000". Kolom BTC selalu membaca titik sebagai desimal. */
+export function parseInput(v: string, decimalOnly = false) {
+  const x = v.replace(/[^0-9.,]/g, "");
+  const grouped = !decimalOnly && /^[1-9]\d{0,2}([.,]\d{3})+$/.test(x);
+  return Number(grouped ? x.replace(/[.,]/g, "") : x.replace(",", ".")) || 0;
+}
 const pc = (v: number) => `${(v * 100).toFixed(1)}%`;
 const PERIODS: [string, string, number, number][] = [["all", "2017 sampai kini", 2017, 2100], ["a", "2017–2021", 2017, 2022], ["b", "2022 sampai kini", 2022, 2100]];
 
@@ -42,7 +49,7 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
     return backtest(base.days, base.feats, Date.UTC(a, 0, 1) / 1000, Date.UTC(b, 0, 1) / 1000);
   }, [test, base, period]);
 
-  const n = (k: keyof typeof START) => Math.max(0, Number(form[k]) || 0);
+  const n = (k: keyof typeof START) => parseInput(form[k], k === "btc");
   const inBtc = Math.min(100, n("inBtc"));
   const cash = n("capital") * (1 - inBtc / 100);
   const btc = n("btc") || (n("avg") ? (n("capital") * inBtc) / 100 / n("avg") : 0);
@@ -58,53 +65,67 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
     const rows = pl.layers.map((l) => ({ ...l, usd: (usable - buyNow) * pl.inLayers * l.weight }));
     const planned = rows.reduce((s, r) => s + r.usd, 0);
     const reserve = cash - buyNow - planned;
-    const flow = hist!.flowIn.slice(-30).reduce<number>((s, v, i) => s + (v ?? 0) - (hist!.flowOut.slice(-30)[i] ?? 0), 0);
+    const full = room <= 0;
+    const verdict = full ? "Tahan dulu, jangan beli" : f.cheap > 0.6 ? "Waktunya akumulasi" : f.cheap > 0.35 ? "Cicil bertahap" : "Sabar, harga masih mahal";
+    const why = full ? `BTC Anda sudah mencapai batas alokasi ${Math.min(100, n("max"))}%. Simpan cash, atau naikkan batas hanya jika Anda memang siap dengan risikonya.` : `Skor murah ${pc(f.cheap)}, ${pc(f.dd)} di bawah ATH, regime ${f.regime.toLowerCase()}.`;
+    const flow = hist!.flowIn.slice(-30).reduce<number>((t, v, i) => t + (v ?? 0) - (hist!.flowOut.slice(-30)[i] ?? 0), 0);
     const nupl = [...hist!.nupl].reverse().find((v) => v != null);
-    const share = (v: number) => (cash ? pc(v / cash) : "0%");
-    const verdict = room <= 0 ? "Tahan. Alokasi BTC sudah mencapai batas maksimum Anda." : f.cheap > 0.6 ? "Ya, valuasi relatif murah." : f.cheap > 0.35 ? "Cicil bertahap, valuasi menengah." : "Belum ideal untuk beli besar, valuasi relatif mahal.";
+    const parts: [string, number, string][] = [["Beli sekarang", buyNow, "bg-up"], ["Limit order", planned, "bg-tick"], ["Disimpan", reserve, "bg-line-strong"]];
+    const biggest = Math.max(...rows.map((r) => r.usd), 1);
     const stats: [string, string][] = [
-      ["Regime", f.regime], ["Skor murah", pc(f.cheap)], ["Drawdown dari ATH", pc(f.dd)], ["SMA / EMA 200", `$${fmt(f.sma)} / $${fmt(f.ema)}`],
-      ["RSI 14", f.rsi.toFixed(0)], ["Volatilitas 30h", pc(f.vol)], ["Z-score 200h", f.z.toFixed(2)], ["Persentil Mayer 4th", pc(f.mayerPct)],
-      ["Persentil MVRV 4th", f.mvrvPct == null ? "tidak tersedia" : pc(f.mvrvPct)], ["NUPL", nupl == null ? "tidak tersedia" : nupl.toFixed(2)],
-      ["Netflow exchange 30h", `${flow > 0 ? "masuk" : "keluar"} ${usd(Math.abs(flow))}`], ["P/L posisi Anda", n("avg") ? pc(now / n("avg") - 1) : "–"],
+      ["SMA / EMA 200", `$${fmt(f.sma)} / $${fmt(f.ema)}`], ["RSI 14", f.rsi.toFixed(0)], ["Volatilitas 30 hari", pc(f.vol)], ["Z-score 200 hari", f.z.toFixed(2)],
+      ["Persentil Mayer 4 tahun", pc(f.mayerPct)], ["Persentil MVRV 4 tahun", f.mvrvPct == null ? "tidak tersedia" : pc(f.mvrvPct)], ["NUPL", nupl == null ? "tidak tersedia" : nupl.toFixed(2)],
+      ["Netflow exchange 30 hari", `${flow > 0 ? "masuk" : "keluar"} ${usd(Math.abs(flow))}`],
+      ["Porsi beli", `dasar ${pc(pl.base)}, valuasi ${pc(pl.value)}, koreksi ${pc(pl.dip)}`], ["Untung/rugi posisi", n("avg") ? pc(now / n("avg") - 1) : "–"],
     ];
     body = (
       <div className="flex flex-col gap-4 px-4 pb-4 text-sm">
-        <div className="rounded-xl border border-tick/40 bg-raised px-4 py-3">
-          <p className="text-lg font-semibold">{verdict}</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5">
-            <li>Beli sekarang <b className="font-mono text-up">{usd(buyNow)}</b> di sekitar ${fmt(now)} ({share(buyNow)} dari cash).</li>
-            <li>Pasang 4 limit order di tabel bawah, total <b className="font-mono">{usd(planned)}</b>.</li>
-            <li>Simpan <b className="font-mono">{usd(reserve)}</b>. Jangan dipakai di luar rencana.</li>
-            <li>Konsul lagi 30 hari lagi, atau lebih cepat jika harga di atas ${fmt(now * (1 + f.vol * Math.sqrt(30 / 365)))} atau di bawah ${fmt(rows[3].price)}.</li>
-          </ol>
-          <p className="mt-2 text-xs text-fg-dim">Porsi beli sekarang: DCA dasar {pc(pl.base)} + valuasi {pc(pl.value)} + bonus koreksi {pc(pl.dip)} dari cash yang boleh dipakai.</p>
-          {n("monthly") > 0 && <p className="text-xs text-fg-dim">Saat setoran {usd(n("monthly"))} masuk, ubah total modal dan persentase BTC lalu konsul lagi.</p>}
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-right font-mono">
-            <thead className="text-xs text-fg-faint"><tr><th className="text-left">Layer</th><th>Dari cash</th><th>Harga limit</th><th>Nominal</th><th>Estimasi BTC</th><th>Turun</th><th>Peluang historis*</th></tr></thead>
-            <tbody>
-              {rows.map((r, k) => (
-                <tr key={k} className="border-t border-line/70"><td className="py-1.5 text-left">Layer {k + 1}</td><td>{share(r.usd)}</td><td>${fmt(r.price)}</td><td>{usd(r.usd)}</td><td>{(r.usd / r.price).toFixed(6)}</td><td>{pc(r.drop)}</td><td>~{pc(r.fill)}</td></tr>
-              ))}
-              <tr className="border-t border-line"><td className="py-1.5 text-left">Cash reserve</td><td>{share(reserve)}</td><td>–</td><td>{usd(reserve)}</td><td colSpan={3} /></tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="text-xs text-fg-faint">*Peluang: seberapa sering penurunan sedalam itu (disesuaikan volatilitas) terjadi dalam 90 hari. Porsi beli = 4% + (55% × skor murah², disesuaikan volatilitas) + 15% bila harga 20% di bawah puncak 90 hari. Bobot layer k = 1 + k × (1,2 − skor murah).</p>
+        <section className={`rounded-xl border p-4 ${full ? "border-down/50" : "border-tick/50"} bg-raised`}>
+          <h3 className="text-2xl font-semibold">{verdict}</h3>
+          <p className="mt-1 max-w-[70ch] text-fg-dim">{why}</p>
+          <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-canvas">
+            {parts.map(([label, v, color]) => <span key={label} className={color} style={{ width: `${cash ? (v / cash) * 100 : 0}%` }} />)}
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            {parts.map(([label, v, color]) => (
+              <div key={label}>
+                <p className="flex items-center gap-2 text-fg-dim"><span className={`h-2 w-2 rounded-full ${color}`} />{label}</p>
+                <p className="font-mono text-2xl font-semibold">{usd(v)}</p>
+                <p className="text-xs text-fg-faint">{cash ? pc(v / cash) : "0%"} dari cash</p>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <h4 className="mb-2 font-semibold">Tangga harga beli</h4>
+          <div className="flex justify-between rounded-lg border border-dashed border-line-strong px-3 py-2">
+            <span>Harga sekarang</span><b className="font-mono">${fmt(now)}</b>
+          </div>
+          {rows.map((r, k) => (
+            <div key={k} className="relative mt-2 overflow-hidden rounded-lg border border-line bg-canvas">
+              <span className="absolute inset-y-0 left-0 bg-tick/10" style={{ width: `${(r.usd / biggest) * 100}%` }} />
+              <div className="relative grid grid-cols-2 items-center gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-4">
+                <span><b>Layer {k + 1}</b><span className="block text-xs text-down">turun {pc(r.drop)}</span></span>
+                <span className="text-right font-mono text-lg font-semibold sm:text-left">${fmt(r.price)}</span>
+                <span className="font-mono">{full ? "tidak dipasang" : usd(r.usd)}<span className="block text-xs text-fg-faint">{full ? "" : `${(r.usd / r.price).toFixed(6)} BTC`}</span></span>
+                <span className="text-right text-xs text-fg-dim">peluang tersentuh ~{(r.fill * 100).toFixed(0)}% dalam 90 hari</span>
+              </div>
+            </div>
+          ))}
+        </section>
+        <p className="rounded-lg bg-raised px-3 py-2">Konsul lagi dalam 30 hari, atau lebih cepat jika harga di atas <b className="font-mono">${fmt(now * (1 + f.vol * Math.sqrt(30 / 365)))}</b> atau di bawah <b className="font-mono">${fmt(rows[3].price)}</b>.</p>
+        <details>
+          <summary className="cursor-pointer font-semibold">Jika harga naik atau jatuh</summary>
+          <p className="mt-2 max-w-[75ch] text-fg-dim">Naik tanpa menyentuh entry: jangan kejar, batalkan order dan konsul ulang. Koreksi besar: biarkan layer terisi; di bawah layer 4, jeda dan hitung ulang sebelum memakai cash simpanan. Batalkan rencana jika persentil MVRV di atas 90% atau dana dibutuhkan untuk hal lain.</p>
+        </details>
         <details>
           <summary className="cursor-pointer font-semibold">Alasan di balik rekomendasi</summary>
-        <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-4">
-          {stats.map(([k, v]) => <div key={k}><dt className="text-xs text-fg-faint">{k}</dt><dd className="font-mono">{v}</dd></div>)}
-        </dl>
+          <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-5">
+            {stats.map(([k, v]) => <div key={k}><dt className="text-xs text-fg-faint">{k}</dt><dd className="font-mono">{v}</dd></div>)}
+          </dl>
+          <p className="mt-3 text-xs text-fg-faint">Porsi beli = 4% + 55% × skor murah² (disesuaikan volatilitas) + 15% bila harga 20% di bawah puncak 90 hari. Bobot layer k = 1 + k × (1,2 − skor murah).</p>
         </details>
-        <div className="max-w-[80ch] text-fg-dim">
-          <p><b className="text-fg">Jika harga naik tanpa menyentuh entry:</b> jangan kejar. Setelah 30 hari, atau jika naik lebih dari {pc(f.vol * Math.sqrt(30 / 365))} (1σ bulanan), batalkan order dan hitung ulang.</p>
-          <p><b className="text-fg">Jika koreksi besar:</b> biarkan layer terisi. Di bawah ${fmt(rows[3].price)}, jeda, hitung ulang, lalu pakai reserve bertahap.</p>
-          <p><b className="text-fg">Batalkan rencana</b> jika batas alokasi tercapai, dana dibutuhkan untuk hal lain, atau persentil MVRV di atas 90%.</p>
-        </div>
-        <p className="text-xs text-fg-faint">Harga: {live.data!.source}, {new Date(live.data!.at).toLocaleString("id-ID")}. Historis dan on-chain: Coin Metrics Community, data sampai {new Date(calc.asOf * 1000).toLocaleDateString("id-ID")}. SOPR, data whale dan makro belum masuk perhitungan.</p>
+        <p className="text-xs text-fg-faint">Harga: {live.data!.source}, {new Date(live.data!.at).toLocaleString("id-ID")}. On-chain: Coin Metrics, sampai {new Date(calc.asOf * 1000).toLocaleDateString("id-ID")}. SOPR, data whale dan makro belum dihitung. Bukan nasihat keuangan.</p>
       </div>
     );
   }
@@ -112,13 +133,26 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
   return (
     <Panel title="Alokasi dan layered buying" meta="Konsultan akumulasi BTC spot">
       <div className="grid grid-cols-2 gap-3 px-4 py-3 md:grid-cols-6">
-        {FIELDS.map(([k, label]) => (
-          <label key={k} className="text-xs text-fg-dim">{label}
-            <input inputMode="decimal" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-canvas px-2 py-1.5 font-mono text-sm text-fg" />
+        {FIELDS.map(([k, label, unit]) => (
+          <label key={k} className="flex flex-col justify-between gap-1 text-xs text-fg-dim">{label}
+            <span className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2 focus-within:border-tick">
+              <input inputMode="decimal" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="w-full min-w-0 bg-transparent py-2 font-mono text-base text-fg outline-none" />
+              <span className="text-fg-faint">{unit}</span>
+            </span>
           </label>
         ))}
       </div>
-      <p className="px-4 pb-3 text-sm text-fg-dim">Cash {usd(cash)} ({pc(1 - inBtc / 100)}), BTC {btc.toFixed(6)} senilai {usd(btcValue)}, ruang beli {usd(room)}.</p>
+      <div className="px-4 pb-4 text-sm">
+        <div className="mb-1 flex justify-between gap-3">
+          <span>BTC <b className="font-mono">{usd(btcValue)}</b> ({pc(total ? btcValue / total : 0)})</span>
+          <span>Cash <b className="font-mono">{usd(cash)}</b></span>
+        </div>
+        <div className="relative h-2 rounded-full bg-line-strong">
+          <span className="absolute inset-y-0 left-0 rounded-full bg-tick" style={{ width: `${total ? (btcValue / total) * 100 : 0}%` }} />
+          <span title="Batas alokasi" className="absolute -inset-y-1 w-0.5 bg-fg" style={{ left: `${Math.min(100, n("max"))}%` }} />
+        </div>
+        <p className="mt-1 text-xs text-fg-faint">{btc.toFixed(6)} BTC dengan harga sekarang. Garis putih adalah batas alokasi. Ruang beli {usd(room)}.</p>
+      </div>
       {live.error && <Notice>{live.error}</Notice>}
       {body}
       <div className="border-t border-line/70 px-4 py-3 text-sm">

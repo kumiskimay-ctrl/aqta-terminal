@@ -20,7 +20,7 @@ export interface TrendingData {
   at: number;
   stale: boolean;
   coins: TrendingCoin[];
-  categories: { id: number; name: string; slug: string; ch1h: number | null; mcap: number | null; coins: number | null }[];
+  categories: { id: number; name: string; slug: string; ch1h: number | null; ch24h: number | null; mcap: number | null; coins: number | null }[];
 }
 
 interface Raw {
@@ -45,7 +45,7 @@ interface Raw {
     name: string;
     slug: string;
     coins_count?: number;
-    data?: { market_cap?: number; market_cap_1h_change?: number };
+    data?: { market_cap?: number; market_cap_1h_change?: number; market_cap_change_percentage_24h?: { usd?: number } };
   }[];
 }
 
@@ -71,6 +71,7 @@ export async function GET() {
           name: k.name,
           slug: k.slug,
           ch1h: k.data?.market_cap_1h_change ?? null,
+          ch24h: k.data?.market_cap_change_percentage_24h?.usd ?? null,
           mcap: k.data?.market_cap ?? null,
           coins: k.coins_count ?? null,
         })),

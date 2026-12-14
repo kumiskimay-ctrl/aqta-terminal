@@ -6,14 +6,16 @@ import type { PoolDetail, PoolTrade } from "@/app/api/dex/pool/route";
 import type { PoolsData } from "@/app/api/dex/pools/route";
 import type { DexSearchData, SearchPair } from "@/app/api/dex/search/route";
 import { ago } from "@/components/alerts/time";
+import { AlphaScanner } from "@/components/AlphaScanner";
 import { Icon } from "@/components/icons";
 import { LwChart } from "@/components/LwChart";
 import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { price, usd } from "@/lib/format";
 import type { PoolRow } from "@/server/gecko-terminal";
 
-type Tab = "trending" | "new" | "top" | "search";
+type Tab = "alpha" | "trending" | "new" | "top" | "search";
 const TABS: [Tab, string][] = [
+  ["alpha", "Alpha scanner"],
   ["trending", "Trending"],
   ["new", "Pool baru"],
   ["top", "Volume teratas"],
@@ -537,7 +539,7 @@ function Inner() {
       ) : (
         <>
           <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/dex?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
-          {tab === "search" ? <Search initial={params.get("q") ?? ""} onOpen={open} /> : <PoolList key={tab} kind={tab} onOpen={open} />}
+          {tab === "alpha" ? <AlphaScanner onOpen={open} /> : tab === "search" ? <Search initial={params.get("q") ?? ""} onOpen={open} /> : <PoolList key={tab} kind={tab} onOpen={open} />}
         </>
       )}
     </div>

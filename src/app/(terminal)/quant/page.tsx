@@ -1,0 +1,59 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { DecisionTab } from "@/components/quant/DecisionTab";
+import { LabTab } from "@/components/quant/LabTab";
+import { CarryTab, DataTab, EventsTab, MicroTab, PairsTab, VolTab } from "@/components/quant/MarketTabs";
+import { Tabs } from "@/components/ui";
+import { useTerminal } from "@/lib/store";
+
+type Tab = "decision" | "momentum" | "pairs" | "carry" | "vol" | "micro" | "events" | "lab" | "data";
+const TABS: [Tab, string][] = [
+  ["decision", "Keputusan AI"],
+  ["momentum", "Momentum"],
+  ["pairs", "Stat-Arb"],
+  ["carry", "Carry & Basis"],
+  ["vol", "Volatilitas"],
+  ["micro", "Microstructure"],
+  ["events", "Event Study"],
+  ["lab", "Backtest Lab"],
+  ["data", "Data & Validitas"],
+];
+
+function Inner() {
+  const { asset, run } = useTerminal();
+  const params = useSearchParams();
+  const router = useRouter();
+  const tab = (TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "decision") as Tab;
+  const coin = (params.get("coin") ?? (asset.cls === "crypto" ? asset.base : "BTC")).toUpperCase().replace(/USDT$/, "");
+  const go = (t: Tab, c = coin) => router.replace(`/quant?tab=${t}&coin=${encodeURIComponent(c)}`, { scroll: false });
+  const setCoin = (c: string) => {
+    run({ type: "setTicker", symbol: c });
+    go(tab, c);
+  };
+  return (
+    <div className="flex flex-col gap-3 p-3 sm:p-4">
+      <Tabs tabs={TABS} value={tab} onChange={(t) => go(t)} className="self-start max-w-full overflow-x-auto" />
+      {tab === "decision" && <DecisionTab coin={coin} setCoin={setCoin} />}
+      {tab === "momentum" && <LabTab allowed={["tsmom", "xsmom", "rotation"]} coin={coin} />}
+      {tab === "pairs" && <PairsTab />}
+      {tab === "carry" && <CarryTab coin={coin} />}
+      {tab === "vol" && <VolTab coin={coin} />}
+      {tab === "micro" && <MicroTab coin={coin} />}
+      {tab === "events" && <EventsTab coin={coin} />}
+      {tab === "lab" && <LabTab allowed={["tsmom", "xsmom", "rotation", "pairs", "carry", "cvd"]} coin={coin} />}
+      {tab === "data" && <DataTab />}
+      <p className="px-1 text-[11px] text-fg-faint">Quant Lab: perhitungan dari data publik nyata, dievaluasi out-of-sample. Bukan saran investasi; tidak ada eksekusi order ke bursa.</p>
+    </div>
+  );
+}
+
+/** Quant Lab: statistical arbitrage, carry, momentum, volatilitas, microstructure, event study, dan backtest walk-forward. */
+export default function QuantPage() {
+  return (
+    <Suspense>
+      <Inner />
+    </Suspense>
+  );
+}

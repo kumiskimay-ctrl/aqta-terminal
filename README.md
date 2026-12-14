@@ -20,6 +20,7 @@ Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API p
 | 0 | **Makro** | Trading Economics | Pasar global (indeks, valas, komoditas termasuk batu bara & CPO, obligasi, kripto), indikator ekonomi 23 negara, kurva yield 6 negara, kalender ekonomi |
 | – | **AI Analyst** (`/analyst`) | – | **AI Trading Analyst**: rekomendasi LONG/SHORT/WAIT per koin dengan entry, TP1–TP3, stop loss, R/R, confidence, validitas, skenario bullish/bearish, invalidasi (analisis 15m/1h/4h/1d: EMA, RSI, MACD, market structure, BOS, liquidity sweep, FVG, taker-buy). **Scanner semua pair** Binance, Bybit, OKX, Hyperliquid (breakout, volume spike, sweep, funding, whale) dengan peringkat peluang. **Ringkasan AI**: kondisi pasar, peluang terbaik, arus whale, sentimen berita, risiko |
 | – | **Tools Trading** (`/tools`) | – | Kalkulator position size / likuidasi / PnL, **paper trading** (akun simulasi, tanpa order sungguhan), **backtest** strategi pada candle nyata, jurnal trading (ekspor CSV), alert harga dengan notifikasi |
+| – | **Quant Lab** (`/quant`) | Binance Spot/Futures, Coin Metrics Community | Mesin riset kuantitatif walk-forward. **Keputusan AI**: LONG/SHORT/WAIT dari faktor causal berbobot IC dinamis (anti double-counting), probabilitas menang terkalibrasi dari histori nyata, expectancy, ¼-Kelly & ukuran posisi, bukti bullish/bearish/kontradiksi. **Stat-Arb**: Engle–Granger, Johansen, hedge ratio OLS, Ornstein–Uhlenbeck (half-life), z-score spread, validasi di luar sampel. **Carry & Basis**: funding arbitrage delta-neutral, basis perp vs spot. **Momentum**: time-series, cross-sectional, rotasi. **Volatilitas**: GARCH(1,1)/EWMA, rezim, ATR expansion, vol targeting. **Microstructure**: imbalance order book, OFI, CVD, Kyle's λ, market impact, klaster likuidasi. **Event Study**: abnormal return, CAR, placebo, Bonferroni; on-chain BTC/ETH (netflow bursa, transaksi abnormal). **Backtest Lab**: walk-forward + purge, purged K-fold, Monte Carlo, sensitivitas parameter, ablation, CAGR/Sharpe/Sortino/Calmar/MDD/PF/VaR/CVaR/Deflated Sharpe |
 
 **Yang tidak bisa gratis (dibatasi):**
 - Membaca tweet X/Twitter langsung: API X tidak lagi gratis. Diganti "Buzz influencer" yang memindai berita tentang tweet tokoh-tokoh tersebut.
@@ -147,6 +148,15 @@ Region sudah diatur ke Singapura (`vercel.json`). Feed whale diperbarui saat hal
 - Skor dan confidence adalah ringkasan konfluensi indikator, bukan prediksi atau peluang menang. Bukan saran investasi.
 - Paper trading, jurnal, dan alert tersimpan di browser (localStorage). Alert hanya dipantau selama terminal terbuka. Tidak ada eksekusi order ke bursa dan tidak ada API key bursa.
 - Tidak ada variabel lingkungan baru. Route yang memanggil Binance memakai region Singapura (`vercel.json`).
+
+## Catatan Quant Lab (validitas)
+
+- **Tanpa data sintetis.** Semua histori dari API publik Binance (spot sejak 2017, futures sejak kontrak tersedia, funding & premium index lengkap) dan Coin Metrics Community (on-chain harian BTC/ETH). Tiap laporan menampilkan asal-usul data (simbol, rentang tanggal, jumlah bar, celah).
+- **Tanpa look-ahead.** Sinyal hanya memakai data sampai close bar t, dieksekusi di open bar t+1 (+fee & slippage); fungsi uji `Data & Validitas` membuktikan memotong data masa depan tidak mengubah sinyal masa lalu.
+- **Angka utama selalu out-of-sample:** parameter dipilih hanya pada data latih (walk-forward dengan celah purge), lalu dievaluasi pada data uji. Hasil dikoreksi untuk jumlah percobaan (Deflated Sharpe) dan diberi vonis: bukti kuat / lemah / tidak ada.
+- **Yang TIDAK tersedia ditandai, bukan dikarang:** histori whale/smart-money/wallet (tidak ada sumber gratis berhistori), open interest berhistori (API hanya ±30 hari), pair yang sudah delisting (survivorship bias pada universe), futures berjangka (dated). Whale live hanya feed memori saat ini.
+- Probabilitas menang dikalibrasi dari hasil historis sinyal serupa, disusutkan ke 50% sesuai sampel efektif. Ini bukan jaminan dan bukan saran investasi.
+- Backtest berat (±10–40 detik pertama kali) di-cache di server selama 20 menit. Data historis di-cache 6 jam.
 
 ## Keyboard
 

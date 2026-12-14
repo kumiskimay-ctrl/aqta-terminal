@@ -136,6 +136,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
               <div className="flex flex-wrap gap-2">
                 {paperHref && <Link href={paperHref} className="btn btn-primary">Uji di Paper Trading</Link>}
                 <Link href={`/tools?tab=calc&coin=${data.coin}${data.levels ? `&entry=${data.levels.entry}&sl=${data.levels.sl}&tp=${data.levels.tp[1]}&side=${data.decision}` : ""}`} className="btn">Hitung ukuran posisi</Link>
+                <Link href={`/quant?tab=decision&coin=${data.coin}`} className="btn">Keputusan Quant (bukti statistik)</Link>
                 <Link href="/charts" className="btn">Buka chart</Link>
               </div>
             </div>

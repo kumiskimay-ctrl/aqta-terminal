@@ -1,5 +1,6 @@
 "use client";
 
+import { Allocator } from "@/components/bitcoin/Allocator";
 import { useEffect, useMemo, useState } from "react";
 import type { BtcHistory } from "@/app/api/bitcoin/route";
 import { MODELS, RAINBOW, type ModelId } from "@/components/bitcoin/models";
@@ -89,6 +90,7 @@ export default function BitcoinPage() {
 
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
+      <Allocator hist={d} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         <Kpi label="Harga (penutupan harian)" value={`$${price(lastOf(d?.price))}`} accent="text-tick" />
         <Kpi label="Realized price" value={`$${price(lastOf(d?.realized))}`} sub={`MVRV ${lastOf(d?.mvrv)?.toFixed(2) ?? "–"}`} />

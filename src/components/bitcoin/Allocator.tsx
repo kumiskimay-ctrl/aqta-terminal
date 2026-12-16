@@ -78,6 +78,21 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
       ["Netflow exchange 30 hari", `${flow > 0 ? "masuk" : "keluar"} ${usd(Math.abs(flow))}`],
       ["Porsi beli", `dasar ${pc(pl.base)}, valuasi ${pc(pl.value)}, koreksi ${pc(pl.dip)}`], ["Untung/rugi posisi", n("avg") ? pc(now / n("avg") - 1) : "–"],
     ];
+    // Skenario kumulatif: tiap baris menganggap semua layer di atasnya sudah terisi.
+    let q = btc, cost = n("avg") * btc, left = cash;
+    const take = (v: number, at: number) => { q += v / at; cost += v; left -= v; };
+    const snap = (name: string, at: number, action: string) => ({ name, at, action, q, avg: n("avg") && q ? cost / q : null, left, value: q * at + left });
+    take(buyNow, now);
+    const scenarios = [
+      snap("Harga tetap", now, full ? "Tidak beli, tahan" : `Beli ${usd(buyNow)}, pasang 4 limit`),
+      snap("Naik tanpa kena layer", now * (1 + f.vol * Math.sqrt(30 / 365)), "Batalkan limit, konsul ulang. Jangan kejar"),
+      ...rows.map((r, k) => {
+        take(r.usd, r.price);
+        const action = full ? "Tidak beli, tahan" : `Layer ${k + 1} terisi ${usd(r.usd)}${k === 3 ? ", lalu jeda dan konsul" : ""}`;
+        return snap(`Turun ke layer ${k + 1}`, r.price, action);
+      }),
+    ];
+
     body = (
       <div className="flex flex-col gap-4 px-4 pb-4 text-sm">
         <section className={`rounded-xl border p-4 ${full ? "border-down/50" : "border-tick/50"} bg-raised`}>
@@ -113,6 +128,23 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
                 )}
               </div>
             ))}
+          </div>
+        </section>
+        <section>
+          <h4 className="font-semibold">Rencana per skenario</h4>
+          <p className="mb-2 text-xs text-fg-faint">Skenario turun bersifat kumulatif. Nilai portofolio = BTC pada harga skenario + sisa cash.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-right font-mono">
+              <thead className="text-xs text-fg-faint"><tr><th className="text-left">Skenario</th><th>Harga BTC</th><th className="px-3 text-left">Yang Anda lakukan</th><th>Total BTC</th><th>Rata-rata</th><th>Sisa cash</th><th>Nilai</th><th>vs modal</th></tr></thead>
+              <tbody>
+                {scenarios.map((x) => (
+                  <tr key={x.name} className="border-t border-line/70">
+                    <td className="py-2 text-left font-sans">{x.name}</td><td>${fmt(x.at)}</td><td className="px-3 text-left font-sans text-fg-dim">{x.action}</td><td>{x.q.toFixed(6)}</td><td>{x.avg ? `$${fmt(x.avg)}` : "–"}</td><td>{usd(x.left)}</td><td>{usd(x.value)}</td>
+                    <td className={x.value >= n("capital") ? "text-up" : "text-down"}>{n("capital") ? pc(x.value / n("capital") - 1) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
         <section className="grid gap-2 md:grid-cols-3">

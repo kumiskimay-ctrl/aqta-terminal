@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** Tolak nilai tersimpan yang bentuknya beda dari nilai awal (mis. objek di kunci yang seharusnya array), supaya tidak memicu crash. */
+function fit<T>(parsed: unknown, initial: T): T {
+  if (Array.isArray(initial) !== Array.isArray(parsed)) return initial;
+  if (parsed === null || typeof parsed !== typeof initial) return initial;
+  return parsed as T;
+}
+
 /** State yang tersimpan di localStorage dan tersinkron antar komponen/tab browser. Aman untuk SSR. */
 export function useLocal<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(initial);
@@ -12,7 +19,7 @@ export function useLocal<T>(key: string, initial: T) {
     const read = () => {
       try {
         const raw = localStorage.getItem(key);
-        setValue(raw ? (JSON.parse(raw) as T) : initialRef.current);
+        setValue(raw ? fit(JSON.parse(raw), initialRef.current) : initialRef.current);
       } catch {
         setValue(initialRef.current);
       }
@@ -35,7 +42,7 @@ export function useLocal<T>(key: string, initial: T) {
       let computed!: T;
       try {
         const raw = localStorage.getItem(key);
-        const prev = raw ? (JSON.parse(raw) as T) : initialRef.current;
+        const prev = raw ? fit(JSON.parse(raw), initialRef.current) : initialRef.current;
         computed = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
         localStorage.setItem(key, JSON.stringify(computed));
       } catch {

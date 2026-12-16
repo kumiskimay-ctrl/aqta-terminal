@@ -202,6 +202,50 @@ export function premiumHistory(coin: string, interval: Interval, maxPages = 40):
   });
 }
 
+export interface OiLong {
+  t: number[];
+  oiUsd: number[];
+  source: string;
+  first: number;
+  days: number;
+}
+const DAY_MS = 86_400_000;
+/**
+ * Open interest harian berhistori panjang dari Bybit (linear USDT). Nilai USD = kontrak × close harian futures.
+ * Tidak pernah melempar error: mengembalikan alasan kegagalan agar status data bisa ditampilkan apa adanya.
+ */
+export function openInterestLong(coin: string, closeByDay: Map<number, number>): Promise<{ series: OiLong | null; reason: string }> {
+  return memoized(`oilong:${coin}`, 3 * 3_600_000, async () => {
+    let lastReason = "tidak ada simbol yang cocok di Bybit";
+    for (const sym of [`${coin}USDT`, `1000${coin}USDT`]) {
+      try {
+        const byDay = new Map<number, number>();
+        let cursor = "";
+        for (let page = 0; page < 14; page++) {
+          const url = `https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${sym}&intervalTime=1d&limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+          const r = await getRetry<{ retCode: number; retMsg: string; result?: { list?: { openInterest: string; timestamp: string }[]; nextPageCursor?: string } }>(url, 2);
+          if (r.retCode !== 0) throw new Error(`Bybit: ${r.retMsg}`);
+          const list = r.result?.list ?? [];
+          if (!list.length) break;
+          for (const x of list) {
+            const day = Math.floor(Number(x.timestamp) / DAY_MS) * DAY_MS;
+            const px = closeByDay.get(day);
+            if (px && Number.isFinite(px)) byDay.set(day, Number(x.openInterest) * px);
+          }
+          cursor = r.result?.nextPageCursor ?? "";
+          if (!cursor) break;
+        }
+        const t = [...byDay.keys()].sort((a, b) => a - b);
+        if (t.length >= 30) return { series: { t, oiUsd: t.map((d) => byDay.get(d)!), source: "Bybit open-interest (1d)", first: t[0], days: t.length }, reason: "" };
+        lastReason = `Bybit ${sym} hanya mengembalikan ${t.length} hari`;
+      } catch (e) {
+        lastReason = `Bybit ${sym}: ${String((e as Error).message).slice(0, 80)}`;
+      }
+    }
+    return { series: null, reason: lastReason };
+  });
+}
+
 export interface UniverseMember {
   coin: string;
   symbol: string;

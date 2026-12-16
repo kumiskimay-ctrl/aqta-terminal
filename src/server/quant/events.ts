@@ -238,7 +238,7 @@ async function compute(coin: string): Promise<EventStudyData> {
     onchain: [
       { item: "Whale (trade besar & posisi Hyperliquid) — langsung", status: "real-time", note: "Hanya buffer memori proses saat ini; tidak menyimpan histori" },
       { item: "Whale / smart-money — histori", status: "unavailable", note: "Tidak ada sumber gratis berhistori. Uji prediktif whale tidak dapat dilakukan tanpa data berbayar (mis. Glassnode/CryptoQuant/Nansen) atau database sendiri yang merekam bertahap" },
-      { item: "Exchange netflow (BTC & ETH saja)", status: "delayed", note: "Coin Metrics Community, harian berhistori sejak 2011; lihat panel On-chain di bawah. Untuk altcoin: tidak tersedia" },
+      { item: "Exchange netflow", status: "delayed", note: "Coin Metrics Community (harian, berhistori). BTC/ETH terjamin; koin lain dicoba otomatis dan ditandai bila tidak didukung. Lihat panel On-chain di bawah" },
       { item: "Profitabilitas wallet historis", status: "unavailable", note: "Butuh indeks on-chain berlabel; modul Wallet menampilkan transaksi per alamat saja" },
       { item: "Funding rate historis", status: "delayed", note: "Lengkap sejak kontrak" },
       { item: "Open interest historis", status: "terbatas", note: oiNote },

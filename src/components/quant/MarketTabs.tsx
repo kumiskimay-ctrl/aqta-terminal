@@ -218,8 +218,8 @@ export function MicroTab({ coin }: { coin: string }) {
 /* ---------------- Event study ---------------- */
 export function EventsTab({ coin }: { coin: string }) {
   const { data, error } = useApi<EventStudyData>(`/api/quant/events?coin=${encodeURIComponent(coin)}`, 30 * 60_000);
-  const isCm = coin === "BTC" || coin === "ETH";
-  const { data: oc, error: ocErr } = useApi<OnchainStudy>(isCm ? `/api/quant/onchain?asset=${coin}` : null, 3 * 3_600_000);
+  const isCm = true;
+  const { data: oc, error: ocErr } = useApi<OnchainStudy>(`/api/quant/onchain?asset=${coin}`, 3 * 3_600_000);
   if (error) return <Notice error>{error}</Notice>;
   if (!data) return <Notice>Menjalankan event study (placebo 2000×, bootstrap 1000×)…</Notice>;
   const STATUS: Record<string, string> = { "real-time": "text-up", delayed: "text-tick", terbatas: "text-tick", unavailable: "text-down" };
@@ -296,8 +296,7 @@ export function EventsTab({ coin }: { coin: string }) {
         )}
       </Panel>
       <Panel title={`On-chain berhistori ${isCm ? coin : ""} (Coin Metrics Community)`} meta={oc ? `${day(oc.from)} → ${day(oc.to)} · ${oc.days} hari` : ""}>
-        {!isCm && <Notice>Data on-chain berhistori hanya tersedia untuk BTC dan ETH. Untuk {coin}: tidak tersedia (tidak ada sumber gratis).</Notice>}
-        {isCm && ocErr && <Notice error>{ocErr}</Notice>}
+        {ocErr && <Notice error>{ocErr}</Notice>}
         {isCm && !oc && !ocErr && <Notice>Memuat riwayat on-chain…</Notice>}
         {oc && (
           <>

@@ -9,7 +9,7 @@ import { Stat, day, f2, fin, pc, pcPlain, tone } from "./fmt";
 const price = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4) : n.toPrecision(5));
 const dec = (d: string) => (d === "LONG" ? "text-up" : d === "SHORT" ? "text-down" : "text-tick");
 const LEVEL = { signifikan: ["SIGNIFIKAN", "text-up"], indikatif: ["INDIKATIF (belum signifikan)", "text-tick"], "tidak-ada": ["TIDAK ADA", "text-fg-dim"] } as const;
-const STATUS = { "real-time": "text-up", delayed: "text-tick", unavailable: "text-down" } as const;
+const STATUS = { "real-time": "text-up", delayed: "text-tick", terbatas: "text-tick", unavailable: "text-down" } as const;
 
 /** Keputusan kuantitatif: LONG/SHORT/WAIT dengan probabilitas terkalibrasi dari histori nyata dan ukuran posisi berbasis risiko. */
 export function DecisionTab({ coin, setCoin }: { coin: string; setCoin: (c: string) => void }) {

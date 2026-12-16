@@ -35,8 +35,14 @@ export interface OnchainStudy {
   method: string[];
 }
 
-async function compute(asset: "btc" | "eth"): Promise<OnchainStudy> {
-  const rows = await cmFetch(asset, "PriceUSD,FlowInExUSD,FlowOutExUSD,SplyExNtv,AdrActCnt,TxCnt");
+async function compute(asset: string): Promise<OnchainStudy> {
+  let rows: Row[];
+  try {
+    rows = await cmFetch(asset, "PriceUSD,FlowInExUSD,FlowOutExUSD,SplyExNtv,AdrActCnt,TxCnt");
+  } catch (e) {
+    throw new Error(`Coin Metrics Community tidak menyediakan metrik on-chain untuk ${asset.toUpperCase()} (${(e as Error).message})`);
+  }
+  if (rows.length < 200 || rows.filter((r) => Number.isFinite(num(r.PriceUSD))).length < 200) throw new Error(`Coin Metrics Community tidak punya riwayat harga/on-chain yang cukup untuk ${asset.toUpperCase()} (${rows.length} baris)`);
   const t = rows.map((r) => Date.parse(String(r.time)));
   const price = rows.map((r) => num(r.PriceUSD));
   const fin = rows.map((r) => num(r.FlowInExUSD));
@@ -128,8 +134,26 @@ async function compute(asset: "btc" | "eth"): Promise<OnchainStudy> {
 }
 
 export async function onchainStudy(assetIn: string): Promise<OnchainStudy> {
-  const asset = assetIn.toLowerCase() === "eth" ? "eth" : assetIn.toLowerCase() === "btc" ? "btc" : null;
-  if (!asset) throw new Error("On-chain berhistori hanya tersedia untuk BTC dan ETH");
+  const asset = assetIn.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!asset) throw new Error("Aset tidak valid");
   const r = await cached(`qonchain:${asset}`, 3 * 3_600_000, () => compute(asset));
   return { ...r.value, at: r.at, stale: r.stale };
+}
+
+/** Probe ringan: apakah Coin Metrics Community punya aliran bursa untuk aset ini? Tidak pernah melempar error. */
+export async function onchainProbe(coin: string): Promise<{ ok: boolean; flows: boolean; days: number; reason: string }> {
+  const asset = coin.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const r = await cached(`qprobe:${asset}`, 6 * 3_600_000, async () => {
+    try {
+      const start = new Date(Date.now() - 150 * 86_400_000).toISOString().slice(0, 10);
+      const res = await fetch(`${CM}?assets=${asset}&frequency=1d&page_size=200&start_time=${start}&metrics=PriceUSD,FlowInExUSD,FlowOutExUSD`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return { ok: false, flows: false, days: 0, reason: `Coin Metrics tidak mendukung ${asset.toUpperCase()} (HTTP ${res.status})` };
+      const rows = ((await res.json()) as { data: Row[] }).data ?? [];
+      const flows = rows.filter((x) => Number.isFinite(num(x.FlowInExUSD)) && Number.isFinite(num(x.FlowOutExUSD))).length;
+      return { ok: rows.length > 30, flows: flows > 30, days: rows.length, reason: flows > 30 ? "" : rows.length > 30 ? "Harga ada tetapi aliran bursa tidak tersedia untuk aset ini" : `Tidak ada data Coin Metrics untuk ${asset.toUpperCase()}` };
+    } catch (e) {
+      return { ok: false, flows: false, days: 0, reason: `Coin Metrics gagal dihubungi: ${String((e as Error).message).slice(0, 60)}` };
+    }
+  });
+  return r.value;
 }

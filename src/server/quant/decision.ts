@@ -1,7 +1,8 @@
 import { analyzeCoin } from "../analysis";
 import { cached } from "../cache";
 import { evaluate } from "./backtest";
-import { fundingHistory, futuresHistory, pool, currentUniverse, type Provenance } from "./data";
+import { fundingHistory, futuresHistory, openInterestLong, pool, currentUniverse, type OiLong, type Provenance } from "./data";
+import { onchainProbe } from "./onchain";
 import { corr, ewmaVol, logReturns, mean, rollingMean, rollingZ, std } from "./math";
 import { prepAsset, PPY, type AssetData } from "./strategies";
 import { analyzeVol, type VolAnalysis } from "./vol";
@@ -60,7 +61,7 @@ export interface QuantDecision {
   sampleBars: number;
   firstDate: number;
   provenance: Provenance[];
-  dataStatus: { item: string; status: "real-time" | "delayed" | "unavailable"; note: string }[];
+  dataStatus: { item: string; status: "real-time" | "delayed" | "terbatas" | "unavailable"; note: string }[];
   warnings: string[];
   disclaimer: string;
 }
@@ -105,7 +106,26 @@ interface FactorSet {
   fwdZ: number[]; // return forward ter-normalisasi volatilitas
   fwd: number[]; // return forward mentah
 }
-function buildFactors(a: AssetData, btc: AssetData | null): FactorSet {
+/** z-score bergulir yang mengabaikan NaN (butuh ≥80% data di jendela) */
+function zNaN(x: number[], w: number): number[] {
+  return x.map((v, t) => {
+    if (t < w - 1 || !Number.isFinite(v)) return NaN;
+    const win = x.slice(t - w + 1, t + 1).filter((q) => Number.isFinite(q));
+    if (win.length < 0.8 * w) return NaN;
+    const m = mean(win);
+    const sd = std(win);
+    return sd > 0 ? (v - m) / sd : NaN;
+  });
+}
+function oiFactor(a: AssetData, oi: OiLong | null): number[] | null {
+  if (!oi) return null;
+  const m = new Map(oi.t.map((t, i) => [t, oi.oiUsd[i]]));
+  const lvl = a.ser.t.map((t) => m.get(Math.floor(t / 86_400_000) * 86_400_000) ?? NaN);
+  const d7 = lvl.map((v, i) => (i >= 7 && Number.isFinite(v) && Number.isFinite(lvl[i - 7]) && v > 0 && lvl[i - 7] > 0 ? Math.log(v / lvl[i - 7]) : NaN));
+  const z = zNaN(d7, 90).map((v) => (Number.isFinite(v) ? Math.max(-3, Math.min(3, v)) : NaN));
+  return z.filter((v) => Number.isFinite(v)).length >= 400 ? z : null;
+}
+function buildFactors(a: AssetData, btc: AssetData | null, oiZ: number[] | null): FactorSet {
   const T = a.lr.length;
   const clip = (x: number) => (Number.isFinite(x) ? Math.max(-3, Math.min(3, x)) : NaN);
   const cum = [0];
@@ -139,8 +159,9 @@ function buildFactors(a: AssetData, btc: AssetData | null): FactorSet {
       { id: "fund", name: "Funding z-score (7h vs 90h)", note: "Posisi crowded; arah ditentukan data (IC)" },
       { id: "cvd", name: "Taker flow / CVD z-score", note: "Imbalance taker 10 hari vs 90 hari" },
       { id: "rs", name: "Kekuatan relatif vs BTC (30h)", note: "Return relatif ÷ vol relatif; 0 untuk BTC" },
+      ...(oiZ ? [{ id: "oi", name: "Perubahan open interest 7h (z 90h)", note: "Δln(OI USD) 7 hari, Bybit berhistori panjang; arah ditentukan data (IC)" }] : []),
     ],
-    f: [mom, mom20, rev, fundZ, cvdZ, rs],
+    f: [mom, mom20, rev, fundZ, cvdZ, rs, ...(oiZ ? [oiZ] : [])],
     fwdZ,
     fwd,
   };
@@ -204,9 +225,12 @@ async function compute(coin: string): Promise<QuantDecision> {
   const btc = btcSer ? prepAsset("BTC", btcSer, fb ? fb.points : null) : null;
   const T = a.lr.length;
   const warnings: string[] = [];
+  const closeByDay = new Map(ser.t.map((t, i) => [Math.floor(t / 86_400_000) * 86_400_000, ser.c[i]]));
+  const [oiRes, probe] = await Promise.all([openInterestLong(coin, closeByDay).catch((e) => ({ series: null, reason: String((e as Error).message).slice(0, 80) })), onchainProbe(coin).catch(() => ({ ok: false, flows: false, days: 0, reason: "probe gagal" }))]);
+  const oiZ = oiFactor(a, oiRes.series);
   if (T < 500) warnings.push(`Histori hanya ${T} hari: kalibrasi statistik terbatas.`);
   if (!fa) warnings.push("Funding historis tidak tersedia: faktor funding dinonaktifkan.");
-  const F = buildFactors(a, btc);
+  const F = buildFactors(a, btc, oiZ);
 
   // seri komposit causal (bobot dihitung ulang tiap 5 hari)
   const comp = new Array(T).fill(NaN);
@@ -356,9 +380,13 @@ async function compute(coin: string): Promise<QuantDecision> {
     dataStatus: [
       { item: "Candle & taker flow harian", status: "delayed", note: "Bar harian terakhir yang sudah tutup (UTC); tertinggal hingga 24 jam" },
       { item: "Funding rate historis", status: fa ? "delayed" : "unavailable", note: fa ? "Riwayat lengkap sejak kontrak; pembayaran terbaru ≤ 8 jam" : "Gagal dimuat" },
-      { item: "Open interest historis", status: "unavailable", note: "API hanya menyimpan ±30 hari: tidak dipakai sebagai faktor (tidak cukup sampel)" },
-      { item: "Histori whale / wallet", status: "unavailable", note: "Tidak ada sumber gratis berhistori; tidak dipakai sebagai faktor" },
-      { item: "Netflow bursa & on-chain", status: coin === "BTC" || coin === "ETH" ? "delayed" : "unavailable", note: coin === "BTC" || coin === "ETH" ? "Tersedia (Coin Metrics, harian) di tab Event Study; belum menjadi faktor skor karena tertinggal 1–2 hari" : "Hanya BTC/ETH" },
+      oiRes.series
+        ? { item: "Open interest historis", status: oiZ ? ("delayed" as const) : ("terbatas" as const), note: oiZ ? `${oiRes.series.source}: ${oiRes.series.days} hari sejak ${new Date(oiRes.series.first).toISOString().slice(0, 10)}; dipakai sebagai faktor "OI 7h"` : `${oiRes.series.source}: ${oiRes.series.days} hari — kurang dari 400 hari berpasangan, tidak dipakai sebagai faktor` }
+        : { item: "Open interest historis", status: "unavailable" as const, note: `Bybit gagal (${oiRes.reason}); Binance hanya ±30 hari sehingga tidak dipakai` },
+      { item: "Histori whale / wallet", status: "unavailable" as const, note: "Tidak ada sumber gratis yang menyimpan histori whale/wallet. Tidak dikarang dan tidak dipakai sebagai faktor" },
+      probe.flows
+        ? { item: "Netflow bursa & on-chain", status: "delayed" as const, note: `Coin Metrics Community (harian, ${probe.days}+ hari); lihat tab Event Study. Tertinggal 1–2 hari sehingga belum menjadi faktor skor` }
+        : { item: "Netflow bursa & on-chain", status: "unavailable" as const, note: probe.reason || "Tidak tersedia untuk aset ini" },
       { item: "Harga saat ini", status: "real-time", note: "Entry memakai close harian terakhir; cek harga live sebelum eksekusi" },
     ],
     warnings,

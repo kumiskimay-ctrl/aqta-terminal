@@ -7,28 +7,28 @@
 }
 
 @theme {
-  /* Permukaan: biru-hitam dalam, panel sedikit terangkat */
-  --color-canvas: #03281c;
-  --color-panel: #06392a;
-  --color-raised: #0a4a37;
-  --color-hover: #0e5a43;
-  --color-line: #14664c;
-  --color-line-strong: #1f8566;
+  /* Permukaan: hitam netral, panel sedikit terangkat */
+  --color-canvas: #0b0e11;
+  --color-panel: #12171c;
+  --color-raised: #1a2128;
+  --color-hover: #1f2830;
+  --color-line: #222b33;
+  --color-line-strong: #2c3742;
 
   /* Teks */
-  --color-fg: #f4fbf8;
-  --color-fg-dim: #bcd9cc;
-  --color-fg-faint: #8fb8a6;
+  --color-fg: #f1f5f3;
+  --color-fg-dim: #9aa7a1;
+  --color-fg-faint: #6b7872;
 
   /* Aksen: hijau zamrud untuk ticker/brand, sian untuk wallet, ungu untuk on-chain */
-  --color-tick: #1ccfa0;
-  --color-tick-2: #04b486;
+  --color-tick: #04b486;
+  --color-tick-2: #038c65;
   --color-wallet: #38d4f5;
   --color-violet: #a78bfa;
 
   /* Arah harga */
-  --color-up: #8ee86b;
-  --color-down: #ff6b81;
+  --color-up: #2fe08a;
+  --color-down: #ff5d73;
 
   --radius-panel: 14px;
 }

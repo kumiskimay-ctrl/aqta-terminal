@@ -80,8 +80,8 @@ export const TF_SEC: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900,
 
 /** Waktu ditampilkan dalam WIB: geser +7 jam lalu format sebagai UTC. */
 const OFF = 7 * 3600;
-const UP = "#8ee86b";
-const DOWN = "#ff6b81";
+const UP = "#2fe08a";
+const DOWN = "#ff5d73";
 const UP_A = "rgba(34,211,154,0.55)";
 const DOWN_A = "rgba(255,79,107,0.55)";
 const COMPARE_COLORS = ["#38d4f5", "#a78bfa", "#f0d264", "#ff6a3d"];
@@ -222,7 +222,7 @@ export function ProCell({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#bcd9cc",
+        textColor: "#9aa7a1",
         fontFamily: "var(--font-data), ui-monospace, monospace",
         fontSize: 11,
         attributionLogo: false,
@@ -231,8 +231,8 @@ export function ProCell({
       grid: { vertLines: { color: "rgba(255,255,255,0.035)" }, horzLines: { color: "rgba(255,255,255,0.045)" } },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: "rgba(232,237,244,0.35)", labelBackgroundColor: "#1f8566" },
-        horzLine: { color: "rgba(232,237,244,0.35)", labelBackgroundColor: "#1f8566" },
+        vertLine: { color: "rgba(232,237,244,0.35)", labelBackgroundColor: "#2c3742" },
+        horzLine: { color: "rgba(232,237,244,0.35)", labelBackgroundColor: "#2c3742" },
       },
       rightPriceScale: { borderVisible: false, minimumWidth: 72 },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 8, barSpacing: 7 },
@@ -377,7 +377,7 @@ export function ProCell({
           const bars = calc.bars;
           const vs = calc.volSma;
           title = `Volume${data.exchange ? ` · ${data.exchange}` : ""}`;
-          items.push({ name: "Vol", color: "#bcd9cc", value: (i) => (bars[i] ? fmtCompact(bars[i].volume) : "–") });
+          items.push({ name: "Vol", color: "#9aa7a1", value: (i) => (bars[i] ? fmtCompact(bars[i].volume) : "–") });
           items.push({ name: "SMA 9", color: "#ffab2e", value: (i) => show(pick(vs, i), fmtCompact) });
           break;
         }
@@ -389,7 +389,7 @@ export function ProCell({
           s.setData(rows.map((r) => ({ ...r, time: T(r.time) })));
           const arr = p.id === "fcvd" ? calc.fcvd : calc.scvd;
           title = `${p.label}${src(p.id === "fcvd" ? "futDelta" : "spotDelta")}`;
-          items.push({ name: "", color: "#f4fbf8", value: (i) => {
+          items.push({ name: "", color: "#f1f5f3", value: (i) => {
             const c = pick(arr, i);
             return c ? `${fmtCompact(c.close)} (${c.close >= c.open ? "+" : ""}${fmtCompact(c.close - c.open)})` : "–";
           } });
@@ -423,7 +423,7 @@ export function ProCell({
           const s = add(chart.addSeries(HistogramSeries, { priceLineVisible: false, priceFormat: { type: "custom", formatter: fmtCompact, minMove: 1e-9 } }, next));
           s.setData(ok(vals.map((v, i) => (v == null ? null : { time: T(calc.times[i]), value: v, color: v >= 0 ? UP_A : DOWN_A }))));
           title = `${p.label}${src("futDelta")}`;
-          items.push({ name: "", color: "#f4fbf8", value: (i) => show(pick(vals, i), fmtCompact) });
+          items.push({ name: "", color: "#f1f5f3", value: (i) => show(pick(vals, i), fmtCompact) });
           break;
         }
         case "ls": {
@@ -469,7 +469,7 @@ export function ProCell({
           line(m.signal, { color: "#ff6a3d", pane: next, fmt });
           items.push({ name: "MACD", color: "#38d4f5", value: (i) => show(pick(m.line, i), fmt) });
           items.push({ name: "Sinyal", color: "#ff6a3d", value: (i) => show(pick(m.signal, i), fmt) });
-          items.push({ name: "Hist", color: "#bcd9cc", value: (i) => show(pick(m.hist, i), fmt) });
+          items.push({ name: "Hist", color: "#9aa7a1", value: (i) => show(pick(m.hist, i), fmt) });
           break;
         }
         default:
@@ -812,11 +812,11 @@ export function ProCell({
     out.width = shot.width;
     out.height = shot.height + 40;
     const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#06392a";
+    ctx.fillStyle = "#12171c";
     ctx.fillRect(0, 0, out.width, out.height);
     const k = shot.width / (host.current?.clientWidth || shot.width);
     ctx.font = `600 ${14 * k}px system-ui, sans-serif`;
-    ctx.fillStyle = "#f4fbf8";
+    ctx.fillStyle = "#f1f5f3";
     ctx.fillText(`${cfg.coin}USDT perp · ${cfg.tf} · ${data?.exchange ?? ""}`, 12 * k, 26 * k);
     ctx.fillStyle = "#ffab2e";
     ctx.textAlign = "right";
@@ -904,7 +904,7 @@ export function ProCell({
             {l.items.map((it, j) => (
               <span key={j} className="flex gap-1 font-mono">
                 {it.name && <span style={{ color: it.color }}>{it.name}</span>}
-                <span style={{ color: it.name ? "#f4fbf8" : it.color }}>{it.value(idx)}</span>
+                <span style={{ color: it.name ? "#f1f5f3" : it.color }}>{it.value(idx)}</span>
               </span>
             ))}
             <button

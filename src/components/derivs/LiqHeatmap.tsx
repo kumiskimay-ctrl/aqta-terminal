@@ -36,7 +36,7 @@ const PALETTES: Record<string, string[]> = {
   Inferno: ["#000004", "#1f0c48", "#550f6d", "#88226a", "#ba3655", "#e35933", "#f98e09", "#f9c932", "#fcffa4"],
   Plasma: ["#0d0887", "#46039f", "#7201a8", "#9c179e", "#bd3786", "#d8576b", "#ed7953", "#fb9f3a", "#fdca26", "#f0f921"],
   Turbo: ["#30123b", "#4662d7", "#36aaf9", "#1ae4b6", "#72fe5e", "#c8ef34", "#faba39", "#f66b19", "#cb2a04", "#7a0403"],
-  AQUANT: ["#03281c", "#1a1430", "#3a1f5e", "#7a2e6e", "#c2455a", "#ff6a3d", "#ffab2e", "#ffe08a"],
+  AQUANT: ["#0b0e11", "#1a1430", "#3a1f5e", "#7a2e6e", "#c2455a", "#ff6a3d", "#ffab2e", "#ffe08a"],
 };
 
 type Lens = "heat" | "long" | "short";
@@ -377,7 +377,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
       ctx.fill();
       ctx.stroke();
       lines.forEach((l, i) => {
-        ctx.fillStyle = i === 0 ? "#bcd9cc" : i === 2 ? "#3ff0b4" : i === 3 ? "#ff5c8a" : "#e6e9ef";
+        ctx.fillStyle = i === 0 ? "#9aa7a1" : i === 2 ? "#3ff0b4" : i === 3 ? "#ff5c8a" : "#e6e9ef";
         ctx.fillText(l, tx + 9, ty + 20 + i * 16);
       });
     }
@@ -418,7 +418,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
     const ax0 = P.w + P.profileW;
     ctx.fillStyle = "#0b0e14";
     ctx.fillRect(ax0, 0, AXIS_W, P.h + AXIS_H + P.oiH);
-    ctx.fillStyle = "#bcd9cc";
+    ctx.fillStyle = "#9aa7a1";
     ctx.font = "11px ui-monospace, monospace";
     for (const p of ticks) {
       const y = Y(p);
@@ -455,7 +455,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
         ctx.beginPath();
         vis.forEach(([i, o], k) => (k ? ctx.lineTo(X(i + 0.5), oy(o)) : ctx.moveTo(X(i + 0.5), oy(o))));
         ctx.stroke();
-        ctx.fillStyle = "#bcd9cc";
+        ctx.fillStyle = "#9aa7a1";
         ctx.font = "11px ui-sans-serif, system-ui";
         ctx.fillText(`Open interest  ${usd(vis.at(-1)?.[1] ?? null)}`, 8, top + 14);
         ctx.font = "10px ui-monospace, monospace";
@@ -473,7 +473,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
     const tStep = TIME_STEPS.find((s) => s / secPerPx >= 90) ?? TIME_STEPS.at(-1)!;
     const t0 = data.times[0] + v.c0 * tfSec;
     const t1 = data.times[0] + v.c1 * tfSec;
-    ctx.fillStyle = "#bcd9cc";
+    ctx.fillStyle = "#9aa7a1";
     ctx.font = "11px ui-monospace, monospace";
     for (let t = Math.ceil((t0 + WIB) / tStep) * tStep - WIB; t <= t1; t += tStep) {
       const x = X((t - data.times[0]) / tfSec);

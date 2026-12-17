@@ -44,7 +44,7 @@ export type SeriesSpec = (
   pane?: number;
 };
 
-const UP = "#8ee86b";
+const UP = "#2fe08a";
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 
@@ -57,7 +57,7 @@ function formatPrice(v: number): string {
   if (a < 1e-15) return "0";
   return v.toPrecision(3);
 }
-const DOWN = "#ff6b81";
+const DOWN = "#ff5d73";
 
 /**
  * Chart ringan (lightweight-charts dari TradingView, open source).
@@ -91,7 +91,7 @@ export function LwChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#bcd9cc",
+        textColor: "#9aa7a1",
         fontFamily: "var(--font-data), ui-monospace, monospace",
         fontSize: 11,
         attributionLogo: false,

@@ -45,15 +45,15 @@ function Halving({ height }: { height: number | null }) {
 
 function Gauge({ value, label }: { value: number; label: string }) {
   const angle = -90 + (value / 100) * 180;
-  const color = value < 25 ? "#ff6b81" : value < 45 ? "#ff6a3d" : value < 55 ? "#ffab2e" : value < 75 ? "#7fd14d" : "#8ee86b";
+  const color = value < 25 ? "#ff5d73" : value < 45 ? "#ff6a3d" : value < 55 ? "#ffab2e" : value < 75 ? "#7fd14d" : "#2fe08a";
   return (
     <div className="flex flex-col items-center py-2">
       <svg viewBox="0 0 200 110" className="w-48">
         <defs>
           <linearGradient id="fg" x1="0" x2="1">
-            <stop offset="0" stopColor="#ff6b81" />
+            <stop offset="0" stopColor="#ff5d73" />
             <stop offset="0.5" stopColor="#ffab2e" />
-            <stop offset="1" stopColor="#8ee86b" />
+            <stop offset="1" stopColor="#2fe08a" />
           </linearGradient>
         </defs>
         <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#fg)" strokeWidth="14" strokeLinecap="round" opacity="0.9" />

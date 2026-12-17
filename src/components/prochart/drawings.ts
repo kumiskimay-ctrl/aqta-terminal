@@ -50,7 +50,7 @@ export const CLICKS: Record<Drawing["kind"], number> = {
 };
 
 export const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
-const FIB_COLORS = ["#8fb8a6", "#ff4f6b", "#ffab2e", "#22d39a", "#38d4f5", "#a78bfa", "#8fb8a6", "#ff6a3d"];
+const FIB_COLORS = ["#bcd9cc", "#ff6b81", "#ffab2e", "#8ee86b", "#38d4f5", "#a78bfa", "#bcd9cc", "#ff6a3d"];
 
 export interface Mapper {
   x: (t: number) => number | null;
@@ -101,7 +101,7 @@ function line(ctx: CanvasRenderingContext2D, a: XY, b: XY) {
 }
 
 function handle(ctx: CanvasRenderingContext2D, p: XY, color: string) {
-  ctx.fillStyle = "#011a11";
+  ctx.fillStyle = "#03281c";
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -228,18 +228,18 @@ export function drawOne(ctx: CanvasRenderingContext2D, d: Drawing, m: Mapper, ho
       if (ys == null) return;
       const x1 = Math.max(bb.x, a.x + 40);
       ctx.globalAlpha = 0.2;
-      ctx.fillStyle = "#22d39a";
+      ctx.fillStyle = "#8ee86b";
       ctx.fillRect(a.x, a.y, x1 - a.x, bb.y - a.y);
-      ctx.fillStyle = "#ff4f6b";
+      ctx.fillStyle = "#ff6b81";
       ctx.fillRect(a.x, a.y, x1 - a.x, ys - a.y);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = "#8fb8a6";
+      ctx.strokeStyle = "#bcd9cc";
       ctx.lineWidth = 1;
       line(ctx, a, { x: x1, y: a.y });
       const tp = ((target - entry) / entry) * 100;
       const sl = ((stop - entry) / entry) * 100;
-      label(ctx, `Target ${m.fmt(target)} (${tp >= 0 ? "+" : ""}${tp.toFixed(2)}%)`, a.x + 4, bb.y + (bb.y < a.y ? 12 : -12), "#22d39a");
-      label(ctx, `Stop ${m.fmt(stop)} (${sl >= 0 ? "+" : ""}${sl.toFixed(2)}%) · R:R 2`, a.x + 4, ys + (ys < a.y ? 12 : -12), "#ff4f6b");
+      label(ctx, `Target ${m.fmt(target)} (${tp >= 0 ? "+" : ""}${tp.toFixed(2)}%)`, a.x + 4, bb.y + (bb.y < a.y ? 12 : -12), "#8ee86b");
+      label(ctx, `Stop ${m.fmt(stop)} (${sl >= 0 ? "+" : ""}${sl.toFixed(2)}%) · R:R 2`, a.x + 4, ys + (ys < a.y ? 12 : -12), "#ff6b81");
       return;
     }
     case "brush": {
@@ -270,7 +270,7 @@ export function drawOne(ctx: CanvasRenderingContext2D, d: Drawing, m: Mapper, ho
       const p0 = d.pts[0].p;
       const p1 = (d.pts[1] ?? d.pts[0]).p;
       const up = p1 >= p0;
-      const col = up ? "#22d39a" : "#ff4f6b";
+      const col = up ? "#8ee86b" : "#ff6b81";
       ctx.globalAlpha = 0.16;
       ctx.fillStyle = col;
       ctx.fillRect(a.x, a.y, bb.x - a.x, bb.y - a.y);

@@ -171,7 +171,7 @@ function Protocol({ slug, onSlug }: { slug: string; onSlug: (s: string) => void 
                   className="h-72"
                   series={[
                     { kind: "histogram", data: toS(data.fees.slice(-365)), color: "rgba(255,171,46,0.6)", title: "Fees" },
-                    { kind: "line", data: toS(data.revenue.slice(-365)), color: "#22d39a", width: 2, title: "Revenue" },
+                    { kind: "line", data: toS(data.revenue.slice(-365)), color: "#8ee86b", width: 2, title: "Revenue" },
                   ]}
                 />
               ) : (

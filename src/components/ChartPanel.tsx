@@ -15,7 +15,7 @@ export function advancedConfig(symbol: string, interval = "60", extra: Record<st
     theme: "dark",
     style: "1",
     locale: "id",
-    backgroundColor: "#013220",
+    backgroundColor: "#06392a",
     gridColor: "rgba(255, 255, 255, 0.04)",
     hide_top_toolbar: false,
     hide_side_toolbar: false,

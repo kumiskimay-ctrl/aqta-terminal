@@ -98,9 +98,9 @@ export const MODELS: ModelDef[] = [
     log: true,
     desc: "Harga mengikuti hukum pangkat terhadap umur jaringan (hari sejak genesis). Garis tengah = nilai wajar, bawah = support historis, atas = puncak historis.",
     build: (d) => [
-      { kind: "line", data: pts(d.t, d.plTop), color: "#ff4f6b", width: 1, dashed: true, title: "Puncak" },
+      { kind: "line", data: pts(d.t, d.plTop), color: "#ff6b81", width: 1, dashed: true, title: "Puncak" },
       { kind: "line", data: pts(d.t, d.powerLaw), color: "#ffab2e", width: 2, title: "Wajar" },
-      { kind: "line", data: pts(d.t, d.plSupport), color: "#22d39a", width: 1, dashed: true, title: "Support" },
+      { kind: "line", data: pts(d.t, d.plSupport), color: "#8ee86b", width: 1, dashed: true, title: "Support" },
       { kind: "line", data: pts(d.t, d.price), color: PRICE, width: 2, title: "BTC" },
     ],
     latest: (d) => {
@@ -131,7 +131,7 @@ export const MODELS: ModelDef[] = [
     desc: "Garis harga diwarnai menurut kenaikan bulanan rata-rata 200 minggu. Biru/ungu = dingin, oranye/merah = panas. Harga di dekat 200W MA historis adalah dasar siklus.",
     build(d) {
       const color = (g: number | null) => {
-        if (g == null) return "#6f9f8b";
+        if (g == null) return "#8fb8a6";
         const stops = ["#5b3fd1", "#3b6fe0", "#2fb3d6", "#2fbf8f", "#d6d64a", "#f2a13c", "#ef5a3a", "#d6204a"];
         const idx = Math.max(0, Math.min(stops.length - 1, Math.floor(g / 2)));
         return stops[idx];
@@ -161,7 +161,7 @@ export const MODELS: ModelDef[] = [
     build: (d) => [
       { kind: "line", data: pts(d.t, d.price, SINCE_2012), color: "rgba(255,255,255,0.55)", width: 1, title: "BTC" },
       { kind: "line", data: pts(d.t, d.pi111, SINCE_2012), color: "#ffab2e", width: 2, title: "111DMA" },
-      { kind: "line", data: pts(d.t, d.pi350x2, SINCE_2012), color: "#22d39a", width: 2, title: "350DMA×2" },
+      { kind: "line", data: pts(d.t, d.pi350x2, SINCE_2012), color: "#8ee86b", width: 2, title: "350DMA×2" },
     ],
     latest: (d) => {
       const a = last(d.pi111);
@@ -177,14 +177,14 @@ export const MODELS: ModelDef[] = [
     log: false,
     desc: "Harga dibagi rata-rata 200 hari. Di bawah 0,8 historis murah, di atas 2,4 historis overheated.",
     zones: [
-      [0.8, "Murah", "#22d39a"],
-      [2.4, "Netral", "#8fb8a6"],
-      [99, "Overheated", "#ff4f6b"],
+      [0.8, "Murah", "#8ee86b"],
+      [2.4, "Netral", "#bcd9cc"],
+      [99, "Overheated", "#ff6b81"],
     ],
     build: (d) => [
       { kind: "baseline", data: pts(d.t, d.mayer, SINCE_2012), base: 1, title: "Mayer" },
-      { kind: "line", data: pts(d.t, d.mayer.map(() => 2.4), SINCE_2012), color: "#ff4f6b", width: 1, dashed: true, quiet: true },
-      { kind: "line", data: pts(d.t, d.mayer.map(() => 0.8), SINCE_2012), color: "#22d39a", width: 1, dashed: true, quiet: true },
+      { kind: "line", data: pts(d.t, d.mayer.map(() => 2.4), SINCE_2012), color: "#ff6b81", width: 1, dashed: true, quiet: true },
+      { kind: "line", data: pts(d.t, d.mayer.map(() => 0.8), SINCE_2012), color: "#8ee86b", width: 1, dashed: true, quiet: true },
     ],
     latest: (d) => last(d.mayer),
     fmt: (v) => v.toFixed(2),
@@ -210,13 +210,13 @@ export const MODELS: ModelDef[] = [
     log: false,
     desc: "Selisih market cap dan realized cap dibagi simpangan baku market cap. Di bawah 0 = undervalued (zona hijau), di atas 7 = puncak siklus (zona merah).",
     zones: [
-      [0, "Undervalued", "#22d39a"],
-      [7, "Netral", "#8fb8a6"],
-      [99, "Puncak", "#ff4f6b"],
+      [0, "Undervalued", "#8ee86b"],
+      [7, "Netral", "#bcd9cc"],
+      [99, "Puncak", "#ff6b81"],
     ],
     build: (d) => [
       { kind: "baseline", data: pts(d.t, d.mvrvZ, SINCE_2012), base: 0, title: "Z" },
-      { kind: "line", data: pts(d.t, d.mvrvZ.map(() => 7), SINCE_2012), color: "#ff4f6b", width: 1, dashed: true, quiet: true },
+      { kind: "line", data: pts(d.t, d.mvrvZ.map(() => 7), SINCE_2012), color: "#ff6b81", width: 1, dashed: true, quiet: true },
     ],
     latest: (d) => last(d.mvrvZ),
     fmt: (v) => v.toFixed(2),
@@ -245,14 +245,14 @@ export const MODELS: ModelDef[] = [
     log: false,
     desc: "Pendapatan penambang harian dibagi rata-rata 365 hari. Di bawah 0,5 penambang tertekan (dasar historis), di atas 4 puncak historis.",
     zones: [
-      [0.5, "Zona beli", "#22d39a"],
-      [4, "Netral", "#8fb8a6"],
-      [99, "Zona jual", "#ff4f6b"],
+      [0.5, "Zona beli", "#8ee86b"],
+      [4, "Netral", "#bcd9cc"],
+      [99, "Zona jual", "#ff6b81"],
     ],
     build: (d) => [
       { kind: "baseline", data: pts(d.t, d.puell, SINCE_2012), base: 1, title: "Puell" },
-      { kind: "line", data: pts(d.t, d.puell.map(() => 0.5), SINCE_2012), color: "#22d39a", width: 1, dashed: true, quiet: true },
-      { kind: "line", data: pts(d.t, d.puell.map(() => 4), SINCE_2012), color: "#ff4f6b", width: 1, dashed: true, quiet: true },
+      { kind: "line", data: pts(d.t, d.puell.map(() => 0.5), SINCE_2012), color: "#8ee86b", width: 1, dashed: true, quiet: true },
+      { kind: "line", data: pts(d.t, d.puell.map(() => 4), SINCE_2012), color: "#ff6b81", width: 1, dashed: true, quiet: true },
     ],
     latest: (d) => last(d.puell),
     fmt: (v) => v.toFixed(2),
@@ -267,8 +267,8 @@ export const MODELS: ModelDef[] = [
       const from = Date.UTC(2016, 0, 1) / 1000;
       return [
         { kind: "line", data: pts(d.t, d.hashrate, from), color: "rgba(139,150,168,0.45)", width: 1, title: "Hashrate" },
-        { kind: "line", data: pts(d.t, d.hash30, from), color: "#22d39a", width: 2, title: "30D" },
-        { kind: "line", data: pts(d.t, d.hash60, from), color: "#ff4f6b", width: 2, title: "60D" },
+        { kind: "line", data: pts(d.t, d.hash30, from), color: "#8ee86b", width: 2, title: "30D" },
+        { kind: "line", data: pts(d.t, d.hash60, from), color: "#ff6b81", width: 2, title: "60D" },
       ];
     },
     latest: (d) => last(d.hashrate),

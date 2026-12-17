@@ -40,7 +40,7 @@ function PriceChart({ id, symbol }: { id: string; symbol: string }) {
     const main = toS(mode === "price" ? data.prices : data.mcaps);
     const up = main.length > 1 && main[main.length - 1].value >= main[0].value;
     return [
-      { kind: "area", data: main, color: up ? "#22d39a" : "#ff4f6b", title: mode === "price" ? "Harga" : "Mcap" },
+      { kind: "area", data: main, color: up ? "#8ee86b" : "#ff6b81", title: mode === "price" ? "Harga" : "Mcap" },
       { kind: "histogram", data: toS(data.volumes), color: "rgba(139,150,168,0.35)", scale: "vol" },
     ];
   }, [data, mode]);

@@ -72,7 +72,7 @@ const GROUPS: { id: string; tools: [Tool, string][] }[] = [
   { id: "zoom", tools: [["zoom", "Zoom area"]] },
 ];
 
-export const DRAW_COLORS = ["#38d4f5", "#ffab2e", "#22d39a", "#ff4f6b", "#a78bfa", "#e6f5ee"];
+export const DRAW_COLORS = ["#38d4f5", "#ffab2e", "#8ee86b", "#ff6b81", "#a78bfa", "#f4fbf8"];
 
 function Btn({
   on,

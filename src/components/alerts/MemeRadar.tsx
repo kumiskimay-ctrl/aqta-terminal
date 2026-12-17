@@ -13,7 +13,7 @@ const CHAIN_LABEL: Record<string, string> = { solana: "Solana", base: "Base", bs
 function ScoreRing({ score }: { score: number }) {
   const r = 18;
   const c = 2 * Math.PI * r;
-  const color = score >= 70 ? "#22d39a" : score >= 45 ? "#ffab2e" : "#ff4f6b";
+  const color = score >= 70 ? "#8ee86b" : score >= 45 ? "#ffab2e" : "#ff6b81";
   return (
     <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
       <circle cx="24" cy="24" r={r} fill="none" stroke="var(--color-raised)" strokeWidth="5" />

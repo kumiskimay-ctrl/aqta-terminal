@@ -16,11 +16,11 @@ const TFS: [string, string][] = [
 
 type Ind = "vol" | "oi" | "funding" | "ls" | "delta" | "cvd";
 const INDS: { id: Ind; label: string; color: string }[] = [
-  { id: "vol", label: "Volume", color: "#8fb8a6" },
+  { id: "vol", label: "Volume", color: "#bcd9cc" },
   { id: "oi", label: "Open interest", color: "#38d4f5" },
   { id: "funding", label: "Funding", color: "#ffab2e" },
   { id: "ls", label: "Rasio long/short", color: "#a78bfa" },
-  { id: "delta", label: "Taker beli−jual", color: "#22d39a" },
+  { id: "delta", label: "Taker beli−jual", color: "#8ee86b" },
   { id: "cvd", label: "CVD", color: "#ff6a3d" },
 ];
 
@@ -63,10 +63,10 @@ export function DerivChart({ coin, height = "h-[78dvh] min-h-[560px]" }: { coin:
       s.push({
         kind: "histogram",
         scale: "vol",
-        color: "#8fb8a6",
+        color: "#bcd9cc",
         data: data.candles.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(34,211,154,0.3)" : "rgba(255,79,107,0.3)" })),
       });
-      lg.push(["Volume", usd(data.candles.at(-1)?.volume), "#8fb8a6"]);
+      lg.push(["Volume", usd(data.candles.at(-1)?.volume), "#bcd9cc"]);
     }
     if (on.has("oi") && data.oi.length) {
       pane++;
@@ -101,12 +101,12 @@ export function DerivChart({ coin, height = "h-[78dvh] min-h-[560px]" }: { coin:
       s.push({
         kind: "histogram",
         data: data.taker.map((t) => ({ time: t.time, value: t.buy - t.sell, color: t.buy >= t.sell ? UP : DOWN })),
-        color: "#22d39a",
+        color: "#8ee86b",
         title: "Delta",
         pane,
       });
       const t = data.taker.at(-1)!;
-      lg.push(["Taker beli−jual", usd(t.buy - t.sell), t.buy >= t.sell ? "#22d39a" : "#ff4f6b"]);
+      lg.push(["Taker beli−jual", usd(t.buy - t.sell), t.buy >= t.sell ? "#8ee86b" : "#ff6b81"]);
     }
     if (on.has("cvd") && data.taker.length) {
       pane++;

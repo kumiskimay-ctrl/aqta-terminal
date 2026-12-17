@@ -490,7 +490,7 @@ function PoolView({ net, addr, onBack }: { net: string; addr: string; onBack: ()
                   {
                     kind: "histogram",
                     scale: "vol",
-                    color: "#8fb8a6",
+                    color: "#bcd9cc",
                     data: data.candles.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(34,211,154,0.35)" : "rgba(255,79,107,0.35)" })),
                   },
                 ]}

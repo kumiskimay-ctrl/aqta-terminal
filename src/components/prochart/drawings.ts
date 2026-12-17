@@ -50,7 +50,7 @@ export const CLICKS: Record<Drawing["kind"], number> = {
 };
 
 export const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
-const FIB_COLORS = ["#8b96a8", "#ff4f6b", "#ffab2e", "#22d39a", "#38d4f5", "#a78bfa", "#8b96a8", "#ff6a3d"];
+const FIB_COLORS = ["#8fb8a6", "#ff4f6b", "#ffab2e", "#22d39a", "#38d4f5", "#a78bfa", "#8fb8a6", "#ff6a3d"];
 
 export interface Mapper {
   x: (t: number) => number | null;
@@ -101,7 +101,7 @@ function line(ctx: CanvasRenderingContext2D, a: XY, b: XY) {
 }
 
 function handle(ctx: CanvasRenderingContext2D, p: XY, color: string) {
-  ctx.fillStyle = "#06080c";
+  ctx.fillStyle = "#011a11";
   ctx.strokeStyle = color;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -233,7 +233,7 @@ export function drawOne(ctx: CanvasRenderingContext2D, d: Drawing, m: Mapper, ho
       ctx.fillStyle = "#ff4f6b";
       ctx.fillRect(a.x, a.y, x1 - a.x, ys - a.y);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = "#8b96a8";
+      ctx.strokeStyle = "#8fb8a6";
       ctx.lineWidth = 1;
       line(ctx, a, { x: x1, y: a.y });
       const tp = ((target - entry) / entry) * 100;

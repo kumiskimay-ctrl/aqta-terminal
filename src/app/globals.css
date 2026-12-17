@@ -8,21 +8,21 @@
 
 @theme {
   /* Permukaan: biru-hitam dalam, panel sedikit terangkat */
-  --color-canvas: #06080c;
-  --color-panel: #0c1016;
-  --color-raised: #151b24;
-  --color-hover: #1a2230;
-  --color-line: #1a212c;
-  --color-line-strong: #2a3441;
+  --color-canvas: #011a11;
+  --color-panel: #013220;
+  --color-raised: #014421;
+  --color-hover: #025236;
+  --color-line: #02432c;
+  --color-line-strong: #026440;
 
   /* Teks */
-  --color-fg: #e8edf4;
-  --color-fg-dim: #8b96a8;
-  --color-fg-faint: #586375;
+  --color-fg: #e6f5ee;
+  --color-fg-dim: #8fb8a6;
+  --color-fg-faint: #6f9f8b;
 
-  /* Aksen: amber untuk ticker/brand, sian untuk wallet, ungu untuk on-chain */
-  --color-tick: #ffab2e;
-  --color-tick-2: #ff6a3d;
+  /* Aksen: hijau zamrud untuk ticker/brand, sian untuk wallet, ungu untuk on-chain */
+  --color-tick: #04b486;
+  --color-tick-2: #038c65;
   --color-wallet: #38d4f5;
   --color-violet: #a78bfa;
 
@@ -41,7 +41,7 @@
 
   body {
     background:
-      radial-gradient(1200px 600px at 10% -10%, rgb(255 171 46 / 0.06), transparent 60%),
+      radial-gradient(1200px 600px at 10% -10%, rgb(4 180 134 / 0.09), transparent 60%),
       radial-gradient(900px 500px at 100% 0%, rgb(56 212 245 / 0.05), transparent 60%),
       var(--color-canvas);
     background-attachment: fixed;

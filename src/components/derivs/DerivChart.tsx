@@ -16,7 +16,7 @@ const TFS: [string, string][] = [
 
 type Ind = "vol" | "oi" | "funding" | "ls" | "delta" | "cvd";
 const INDS: { id: Ind; label: string; color: string }[] = [
-  { id: "vol", label: "Volume", color: "#8b96a8" },
+  { id: "vol", label: "Volume", color: "#8fb8a6" },
   { id: "oi", label: "Open interest", color: "#38d4f5" },
   { id: "funding", label: "Funding", color: "#ffab2e" },
   { id: "ls", label: "Rasio long/short", color: "#a78bfa" },
@@ -63,10 +63,10 @@ export function DerivChart({ coin, height = "h-[78dvh] min-h-[560px]" }: { coin:
       s.push({
         kind: "histogram",
         scale: "vol",
-        color: "#8b96a8",
+        color: "#8fb8a6",
         data: data.candles.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(34,211,154,0.3)" : "rgba(255,79,107,0.3)" })),
       });
-      lg.push(["Volume", usd(data.candles.at(-1)?.volume), "#8b96a8"]);
+      lg.push(["Volume", usd(data.candles.at(-1)?.volume), "#8fb8a6"]);
     }
     if (on.has("oi") && data.oi.length) {
       pane++;

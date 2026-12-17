@@ -91,7 +91,7 @@ export function LwChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#8b96a8",
+        textColor: "#8fb8a6",
         fontFamily: "var(--font-data), ui-monospace, monospace",
         fontSize: 11,
         attributionLogo: false,

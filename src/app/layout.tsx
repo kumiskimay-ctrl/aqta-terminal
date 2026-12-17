@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+const Geist=(_:unknown)=>({variable:"",className:""});const Geist_Mono=Geist;
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#06080c",
+  themeColor: "#011a11",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,

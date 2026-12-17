@@ -131,7 +131,7 @@ export const MODELS: ModelDef[] = [
     desc: "Garis harga diwarnai menurut kenaikan bulanan rata-rata 200 minggu. Biru/ungu = dingin, oranye/merah = panas. Harga di dekat 200W MA historis adalah dasar siklus.",
     build(d) {
       const color = (g: number | null) => {
-        if (g == null) return "#586375";
+        if (g == null) return "#6f9f8b";
         const stops = ["#5b3fd1", "#3b6fe0", "#2fb3d6", "#2fbf8f", "#d6d64a", "#f2a13c", "#ef5a3a", "#d6204a"];
         const idx = Math.max(0, Math.min(stops.length - 1, Math.floor(g / 2)));
         return stops[idx];
@@ -178,7 +178,7 @@ export const MODELS: ModelDef[] = [
     desc: "Harga dibagi rata-rata 200 hari. Di bawah 0,8 historis murah, di atas 2,4 historis overheated.",
     zones: [
       [0.8, "Murah", "#22d39a"],
-      [2.4, "Netral", "#8b96a8"],
+      [2.4, "Netral", "#8fb8a6"],
       [99, "Overheated", "#ff4f6b"],
     ],
     build: (d) => [
@@ -211,7 +211,7 @@ export const MODELS: ModelDef[] = [
     desc: "Selisih market cap dan realized cap dibagi simpangan baku market cap. Di bawah 0 = undervalued (zona hijau), di atas 7 = puncak siklus (zona merah).",
     zones: [
       [0, "Undervalued", "#22d39a"],
-      [7, "Netral", "#8b96a8"],
+      [7, "Netral", "#8fb8a6"],
       [99, "Puncak", "#ff4f6b"],
     ],
     build: (d) => [
@@ -246,7 +246,7 @@ export const MODELS: ModelDef[] = [
     desc: "Pendapatan penambang harian dibagi rata-rata 365 hari. Di bawah 0,5 penambang tertekan (dasar historis), di atas 4 puncak historis.",
     zones: [
       [0.5, "Zona beli", "#22d39a"],
-      [4, "Netral", "#8b96a8"],
+      [4, "Netral", "#8fb8a6"],
       [99, "Zona jual", "#ff4f6b"],
     ],
     build: (d) => [

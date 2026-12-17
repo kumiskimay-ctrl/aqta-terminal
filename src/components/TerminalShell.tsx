@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { shortAddress } from "@/lib/assets";
@@ -152,11 +152,8 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
       {/* Sidebar desktop */}
       <aside className="hidden w-16 shrink-0 flex-col border-r border-line bg-panel/60 backdrop-blur lg:flex xl:w-56">
         <Link href="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="AQUANT LABS">
-          <LogoMark size={32} className="drop-shadow-[0_6px_16px_rgba(255,140,50,0.25)]" />
-          <span className="hidden leading-none xl:block">
-            <span className="block text-[15px] font-extrabold tracking-[0.14em]">AQUANT</span>
-            <span className="mt-1 block font-mono text-[8px] font-semibold tracking-[0.5em] text-fg-dim">LABS</span>
-          </span>
+          <LogoMark size={32} className="drop-shadow-[0_6px_16px_rgba(4,180,134,0.22)]" />
+          <span className="hidden xl:block"><LogoWordmark size={14} /></span>
         </Link>
         <nav aria-label="Modul" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
           {MODULES.map((m, i) => (

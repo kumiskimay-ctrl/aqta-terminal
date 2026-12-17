@@ -36,7 +36,7 @@ const PALETTES: Record<string, string[]> = {
   Inferno: ["#000004", "#1f0c48", "#550f6d", "#88226a", "#ba3655", "#e35933", "#f98e09", "#f9c932", "#fcffa4"],
   Plasma: ["#0d0887", "#46039f", "#7201a8", "#9c179e", "#bd3786", "#d8576b", "#ed7953", "#fb9f3a", "#fdca26", "#f0f921"],
   Turbo: ["#30123b", "#4662d7", "#36aaf9", "#1ae4b6", "#72fe5e", "#c8ef34", "#faba39", "#f66b19", "#cb2a04", "#7a0403"],
-  AQTA: ["#06080c", "#1a1430", "#3a1f5e", "#7a2e6e", "#c2455a", "#ff6a3d", "#ffab2e", "#ffe08a"],
+  AQUANT: ["#06080c", "#1a1430", "#3a1f5e", "#7a2e6e", "#c2455a", "#ff6a3d", "#ffab2e", "#ffe08a"],
 };
 
 type Lens = "heat" | "long" | "short";
@@ -597,7 +597,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
       if (!b) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(b);
-      a.download = `aqta-heatmap-${coin}-${range}-model${model}.png`;
+      a.download = `aquant-heatmap-${coin}-${range}-model${model}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });

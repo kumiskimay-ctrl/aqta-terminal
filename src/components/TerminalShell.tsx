@@ -151,11 +151,11 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
     <div className="flex h-dvh">
       {/* Sidebar desktop */}
       <aside className="hidden w-16 shrink-0 flex-col border-r border-line bg-panel/60 backdrop-blur lg:flex xl:w-56">
-        <Link href="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="AQTA Terminal">
+        <Link href="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="AQUANT LABS">
           <LogoMark size={32} className="drop-shadow-[0_6px_16px_rgba(255,140,50,0.25)]" />
           <span className="hidden leading-none xl:block">
-            <span className="block text-[15px] font-extrabold tracking-[0.14em]">AQTA</span>
-            <span className="mt-1 block font-mono text-[8px] font-semibold tracking-[0.5em] text-fg-dim">TERMINAL</span>
+            <span className="block text-[15px] font-extrabold tracking-[0.14em]">AQUANT</span>
+            <span className="mt-1 block font-mono text-[8px] font-semibold tracking-[0.5em] text-fg-dim">LABS</span>
           </span>
         </Link>
         <nav aria-label="Modul" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">
@@ -180,7 +180,7 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/70 px-3 backdrop-blur-xl sm:gap-3 sm:px-4">
-          <Link href="/" className="shrink-0 lg:hidden" aria-label="AQTA Terminal">
+          <Link href="/" className="shrink-0 lg:hidden" aria-label="AQUANT LABS">
             <LogoMark size={32} />
           </Link>
           <div className="hidden min-w-0 shrink-0 md:block lg:w-auto">

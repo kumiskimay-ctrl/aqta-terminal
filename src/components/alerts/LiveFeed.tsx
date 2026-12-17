@@ -194,5 +194,5 @@ export function LiveFeed() {
 
 function alertUnsupported() {
   // Safari iOS hanya mendukung notifikasi bila web dipasang ke layar utama.
-  window.alert("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQTA ke Layar Utama dulu.");
+  window.alert("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT LABS ke Layar Utama dulu.");
 }

@@ -1,10 +1,10 @@
 import { useId } from "react";
 
-/** Logo AQTA Terminal: huruf A dengan garis harga naik dan titik harga terakhir. */
+/** Logo AQUANT LABS: huruf A dengan garis harga naik dan titik harga terakhir. */
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   const id = `aqta-g-${useId().replace(/:/g, "")}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" className={`shrink-0 ${className}`} role="img" aria-label="AQTA">
+    <svg width={size} height={size} viewBox="0 0 64 64" className={`shrink-0 ${className}`} role="img" aria-label="AQUANT LABS">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#ffb84a" />
@@ -19,14 +19,14 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
   );
 }
 
-/** Logo lengkap: tanda + tulisan AQTA / TERMINAL. */
+/** Logo lengkap: tanda + tulisan AQUANT / LABS. */
 export function LogoFull({ size = 36 }: { size?: number }) {
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark size={size} />
       <span className="leading-none">
-        <span className="block text-[17px] font-extrabold tracking-[0.14em] text-fg">AQTA</span>
-        <span className="mt-1 block font-mono text-[8.5px] font-semibold tracking-[0.5em] text-fg-dim">TERMINAL</span>
+        <span className="block text-[17px] font-extrabold tracking-[0.14em] text-fg">AQUANT</span>
+        <span className="mt-1 block font-mono text-[8.5px] font-semibold tracking-[0.5em] text-fg-dim">LABS</span>
       </span>
     </span>
   );

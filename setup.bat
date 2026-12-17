@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableDelayedExpansion
-title AQTA Terminal - Setup
+title AQUANT LABS - Setup
 cd /d "%~dp0"
 
 echo ==================================================
-echo   AQTA Terminal - Setup otomatis
+echo   AQUANT LABS - Setup otomatis
 echo ==================================================
 echo.
 
@@ -65,8 +65,8 @@ call npm run build
 if errorlevel 1 goto gagal
 
 echo.
-echo Selesai! AQTA dibuka di browser sebentar lagi.
-echo JANGAN tutup jendela hitam ini selama memakai AQTA.
+echo Selesai! AQUANT LABS dibuka di browser sebentar lagi.
+echo JANGAN tutup jendela hitam ini selama memakai AQUANT LABS.
 echo Lain kali cukup klik dua kali "jalankan.bat".
 echo.
 start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 6; Start-Process 'http://localhost:3000'"

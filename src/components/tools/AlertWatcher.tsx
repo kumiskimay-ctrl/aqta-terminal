@@ -34,7 +34,7 @@ export function AlertWatcher() {
         for (const a of fired) {
           const text = `${a.coin} ${a.dir === "above" ? "naik ke ≥" : "turun ke ≤"} ${a.price} (harga ${a.hitPrice})`;
           setToasts((t) => [...t, { id: a.id, text }]);
-          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("🔔 Alert harga AQTA", { body: text, tag: `alert-${a.id}` });
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("🔔 Alert harga AQUANT LABS", { body: text, tag: `alert-${a.id}` });
         }
       } catch {
         /* coba lagi pada putaran berikutnya */

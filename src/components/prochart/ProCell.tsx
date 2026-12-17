@@ -820,12 +820,12 @@ export function ProCell({
     ctx.fillText(`${cfg.coin}USDT perp · ${cfg.tf} · ${data?.exchange ?? ""}`, 12 * k, 26 * k);
     ctx.fillStyle = "#ffab2e";
     ctx.textAlign = "right";
-    ctx.fillText("AQTA", out.width - 12 * k, 26 * k);
+    ctx.fillText("AQUANT LABS", out.width - 12 * k, 26 * k);
     ctx.textAlign = "left";
     ctx.drawImage(shot, 0, 40);
     if (!hidden) ctx.drawImage(cv, 0, 40, shot.width, shot.height);
     const a = document.createElement("a");
-    a.download = `aqta-${cfg.coin}-${cfg.tf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.png`;
+    a.download = `aquant-${cfg.coin}-${cfg.tf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.png`;
     a.href = out.toDataURL("image/png");
     a.click();
   }, [cfg.coin, cfg.tf, data?.exchange, hidden]);
@@ -857,7 +857,7 @@ export function ProCell({
         />
         {/* Tanda air */}
         <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 select-none font-mono text-[44px] font-bold tracking-[0.3em] text-fg/[0.035]" style={{ top: Math.max(40, (paneTops[1] ?? 300) / 2 - 24) }}>
-          AQTA
+          AQUANT LABS
         </div>
         {/* Legenda per pane */}
         {calc && bar && (

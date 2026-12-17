@@ -7,9 +7,9 @@ const ui = Geist({ subsets: ["latin"], variable: "--font-ui", display: "swap" })
 const data = Geist_Mono({ subsets: ["latin"], variable: "--font-data", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "AQTA Terminal",
+  title: "AQUANT LABS",
   description: "Terminal riset pribadi untuk kripto, saham, dan makro.",
-  appleWebApp: { capable: true, title: "AQTA", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "AQUANT LABS", statusBarStyle: "black-translucent" },
   robots: { index: false, follow: false },
 };
 

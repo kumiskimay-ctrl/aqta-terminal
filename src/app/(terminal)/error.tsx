@@ -8,7 +8,7 @@ import { useEffect } from "react";
  */
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    console.error("[AQTA] Halaman gagal dimuat:", error);
+    console.error("[AQUANT LABS] Halaman gagal dimuat:", error);
   }, [error]);
 
   return (

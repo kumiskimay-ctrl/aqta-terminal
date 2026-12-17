@@ -1,4 +1,4 @@
-# Membuat AQTA online untuk publik (gratis, lewat Vercel)
+# Membuat AQUANT LABS online untuk publik (gratis, lewat Vercel)
 
 Hasil akhirnya berupa alamat seperti `https://aqta-terminal.vercel.app`. Alamat itu bisa dibuka siapa saja dari HP atau laptop, cukup login Google, tanpa PowerShell.
 
@@ -26,7 +26,7 @@ Total waktunya sekitar 15 menit. Ada 3 bagian:
    | `GOOGLE_CLIENT_ID` | Client ID dari Google |
    | `GOOGLE_CLIENT_SECRET` | Client secret dari Google |
    | `ALLOWED_EMAILS` | `*` agar semua akun Google bisa masuk. Atau isi daftar email dipisah koma kalau hanya orang tertentu |
-   | `AUTH_SECRET` | Salin isi baris `AUTH_SECRET=` dari file `.env.local` di folder AQTA Anda (bagian setelah tanda `=`) |
+   | `AUTH_SECRET` | Salin isi baris `AUTH_SECRET=` dari file `.env.local` di folder AQUANT LABS Anda (bagian setelah tanda `=`) |
 
 4. Klik **Deploy** dan tunggu sekitar 2 sampai 3 menit sampai muncul "Congratulations".
 5. Klik **Continue to Dashboard**. Di bagian **Domains** akan terlihat alamatnya, misalnya `aqta-terminal.vercel.app`. Salin alamat itu.
@@ -41,7 +41,7 @@ Total waktunya sekitar 15 menit. Ada 3 bagian:
 2. Di **Authorized redirect URIs**, klik **Add URI**, lalu isi:
    `https://aqta-terminal.vercel.app/api/auth/callback` (pakai alamat Anda). Klik **Save**.
 3. Supaya akun Google siapa pun bisa login (bukan hanya test user), buka **OAuth consent screen** (atau **Google Auth Platform → Audience**) dan klik **Publish app → Confirm**.
-   Karena AQTA hanya meminta nama dan email, aplikasi tidak perlu diverifikasi Google. Saat login, pengguna mungkin melihat peringatan "Google hasn't verified this app". Mereka cukup klik **Advanced → Go to AQTA**.
+   Karena AQUANT LABS hanya meminta nama dan email, aplikasi tidak perlu diverifikasi Google. Saat login, pengguna mungkin melihat peringatan "Google hasn't verified this app". Mereka cukup klik **Advanced → Go to AQUANT LABS**.
 
 Selesai. Bagikan alamatnya ke teman-teman Anda.
 

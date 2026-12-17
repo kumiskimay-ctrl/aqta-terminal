@@ -50,7 +50,7 @@ export function Journal() {
     const url = URL.createObjectURL(new Blob([[head, ...body].join("\n")], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "jurnal-aqta.csv";
+    a.download = "jurnal-aquant.csv";
     a.click();
     URL.revokeObjectURL(url);
   };

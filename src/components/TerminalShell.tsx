@@ -152,7 +152,7 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
       {/* Sidebar desktop */}
       <aside className="hidden w-16 shrink-0 flex-col border-r border-line bg-panel/60 backdrop-blur lg:flex xl:w-56">
         <Link href="/" className="flex h-14 items-center gap-2.5 px-4" aria-label="AQUANT LABS">
-          <LogoMark size={32} className="drop-shadow-[0_6px_16px_rgba(4,180,134,0.22)]" />
+          <LogoMark size={36} className="drop-shadow-[0_6px_16px_rgba(0,230,138,0.25)]" />
           <span className="hidden xl:block"><LogoWordmark size={14} /></span>
         </Link>
         <nav aria-label="Modul" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2">

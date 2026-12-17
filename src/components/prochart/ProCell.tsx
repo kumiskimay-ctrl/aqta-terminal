@@ -226,7 +226,7 @@ export function ProCell({
         fontFamily: "var(--font-data), ui-monospace, monospace",
         fontSize: 11,
         attributionLogo: false,
-        panes: { separatorColor: "rgba(255,255,255,0.09)", separatorHoverColor: "rgba(255,171,46,0.4)", enableResize: true },
+        panes: { separatorColor: "rgba(255,255,255,0.09)", separatorHoverColor: "rgba(0,230,138,0.4)", enableResize: true },
       },
       grid: { vertLines: { color: "rgba(255,255,255,0.035)" }, horzLines: { color: "rgba(255,255,255,0.045)" } },
       crosshair: {

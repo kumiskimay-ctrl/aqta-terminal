@@ -95,7 +95,7 @@ export function LwChart({
         fontFamily: "var(--font-data), ui-monospace, monospace",
         fontSize: 11,
         attributionLogo: false,
-        panes: { separatorColor: "rgba(255,255,255,0.08)", separatorHoverColor: "rgba(255,171,46,0.35)" },
+        panes: { separatorColor: "rgba(255,255,255,0.08)", separatorHoverColor: "rgba(0,230,138,0.35)" },
       },
       grid: {
         vertLines: { color: "rgba(255,255,255,0.03)" },

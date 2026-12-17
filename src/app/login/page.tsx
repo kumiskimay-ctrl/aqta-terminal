@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
       <div className="panel relative w-full max-w-sm p-7 sm:p-8">
         <div className="flex items-center gap-3">
-          <LogoMark size={44} className="drop-shadow-[0_8px_24px_rgba(4,180,134,0.35)]" />
+          <LogoMark size={44} className="drop-shadow-[0_8px_24px_rgba(0,230,138,0.35)]" />
           <div>
             <h1 className="text-[18px] font-semibold tracking-tight">AQUANT LABS</h1>
             <p className="text-fg-dim">Kripto, saham IDX, on-chain, dan makro</p>

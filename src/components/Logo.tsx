@@ -1,22 +1,8 @@
-import { useId } from "react";
-
-/** Tanda AQUANT LABS: huruf A satu goresan, garis harga naik berakhir di titik harga. */
+/** Tanda AQUANT LABS: huruf A hijau dengan gelombang (file: public/logo-mark.png). */
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
-  const id = `aq-${useId().replace(/:/g, "")}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" className={`shrink-0 ${className}`} role="img" aria-label="AQUANT LABS">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#9ff2d4" />
-          <stop offset="0.55" stopColor="#04b486" />
-          <stop offset="1" stopColor="#038c65" />
-        </linearGradient>
-      </defs>
-      <rect x="1.5" y="1.5" width="61" height="61" rx="17" fill="#011a11" stroke={`url(#${id})`} strokeWidth="1.5" />
-      <path d="M19.5 47 L32 15.5 L44.5 47" fill="none" stroke={`url(#${id})`} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M23.5 39 L42.5 29.5" fill="none" stroke={`url(#${id})`} strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="46.5" cy="27.5" r="2.8" fill="#9ff2d4" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/logo-mark.png" width={size} height={size} alt="AQUANT LABS" className={`shrink-0 object-contain ${className}`} />
   );
 }
 

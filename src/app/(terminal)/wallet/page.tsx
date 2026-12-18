@@ -5,17 +5,19 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import type { ExplorerData, TxView } from "@/app/api/explorer/route";
 import type { Holding, PortfolioData } from "@/app/api/portfolio/route";
 import { Icon } from "@/components/icons";
+import OnChainFlow from "@/components/wallet/OnChainFlow";
 import { CoinIcon, DataTable, Kpi, Notice, Panel, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { isEvmAddress, shortAddress } from "@/lib/assets";
 import { amount, dateWib, price, usd } from "@/lib/format";
 import { ADDRESS_LABELS } from "@/lib/labels";
 import { useTerminal } from "@/lib/store";
 
-type Tab = "portfolio" | "explorer" | "watch";
+type Tab = "portfolio" | "explorer" | "watch" | "flow";
 const TABS: [Tab, string][] = [
   ["portfolio", "Portofolio"],
   ["explorer", "Explorer tx & alamat"],
   ["watch", "Pantau wallet whale"],
+  ["flow", "On-Chain Flow"],
 ];
 const WATCH_KEY = "aqta:watch:v1";
 const CHAIN_COLORS = ["#627eea", "#2f6bff", "#28a0f0", "#ff0420", "#8247e5", "#f0b90b"];
@@ -319,6 +321,7 @@ function Inner() {
       {tab === "portfolio" && <Portfolio address={state.wallet} />}
       {tab === "explorer" && <Explorer initial={params.get("q") ?? ""} />}
       {tab === "watch" && <Watch />}
+      {tab === "flow" && <OnChainFlow initial={state.wallet ?? ""} />}
     </div>
   );
 }

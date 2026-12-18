@@ -51,15 +51,26 @@ function Overview({ onOpen }: { onOpen: (slug: string) => void }) {
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel title="TVL per chain" meta={freshness(data, error)}>
           <div className="p-2">
-            <RankBars items={data.chains.slice(0, 40).map((c) => ({ id: c.name, label: c.name, value: c.tvl }))} format={usd} valueLabel="TVL" />
+            <RankBars items={data.chains.slice(0, 40).map((c) => ({ id: c.name, label: c.name, value: c.tvl }))} format={usd} valueLabel="TVL" top={12} />
             <p className="px-3 pb-1 pt-1 text-xs text-fg-faint">Diperbarui otomatis tiap 2 menit. Arahkan kursor ke baris untuk detail.</p>
           </div>
         </Panel>
-        <Panel title="Protokol berdasarkan TVL" meta={`${protos.length} protokol`} className="max-h-[520px]">
+        <Panel title="Protokol berdasarkan TVL" meta={`${protos.length} protokol`} className="max-h-[520px] xl:h-[640px] xl:max-h-none">
           <div className="border-b border-line/70 px-3 py-2">
             <Pills options={cats.map((c) => [c, c] as [string, string])} value={cat} onChange={setCat} />
           </div>
           <DataTable rows={protos} columns={cols} rowKey={(r) => r.slug} onSelect={(r) => onOpen(r.slug)} />
+        </Panel>
+      </div>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <Panel title="Fees 24 jam" meta={`Total ${usd(data.totals.fees24h)}`}>
+          <div className="p-2"><RankBars top={8} items={data.fees.slice(0, 40).map((f) => ({ id: f.name, label: f.name, sub: f.category, value: f.fees24h }))} format={usd} valueLabel="Fees" /></div>
+        </Panel>
+        <Panel title="Stablecoin teratas" meta={`Total ${usd(data.totals.stables)}`}>
+          <div className="p-2"><RankBars top={8} items={data.stables.slice(0, 40).map((x) => ({ id: x.symbol + x.name, label: x.symbol, sub: x.name, value: x.supply }))} format={usd} valueLabel="Suplai" /></div>
+        </Panel>
+        <Panel title="DEX teratas 24 jam" meta={`Total ${usd(data.totals.dex24h)}`}>
+          <div className="p-2"><RankBars top={8} items={data.dexs.slice(0, 40).map((d) => ({ id: d.name, label: d.name, value: d.vol24h }))} format={usd} valueLabel="Volume" /></div>
         </Panel>
       </div>
     </div>

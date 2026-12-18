@@ -14,8 +14,8 @@ export interface RankItem {
 }
 
 // Kolom bernilai tetap untuk angka, sehingga angka tidak pernah terpotong atau bergeser.
-const BASE = "grid items-center gap-x-3 px-3 grid-cols-[1.75rem_minmax(0,1fr)_5.75rem_3.75rem] md:grid-cols-[1.75rem_minmax(0,1.1fr)_minmax(0,1.4fr)_5.75rem_3.75rem_3.75rem]";
-const WITH_CHANGE = "grid items-center gap-x-3 px-3 grid-cols-[1.75rem_minmax(0,1fr)_5.75rem_3.75rem] md:grid-cols-[1.75rem_minmax(0,1.1fr)_minmax(0,1.4fr)_5.75rem_3.75rem_3.75rem_4.25rem]";
+const BASE = "grid items-center gap-x-3 px-3 grid-cols-[1.75rem_minmax(0,1fr)_5.75rem_3.75rem] @lg:grid-cols-[1.75rem_minmax(0,1.1fr)_minmax(0,1.4fr)_5.75rem_3.75rem_3.75rem]";
+const WITH_CHANGE = "grid items-center gap-x-3 px-3 grid-cols-[1.75rem_minmax(0,1fr)_5.75rem_3.75rem] @lg:grid-cols-[1.75rem_minmax(0,1.1fr)_minmax(0,1.4fr)_5.75rem_3.75rem_3.75rem_4.25rem]";
 const num = "whitespace-nowrap text-right font-mono tabular-nums";
 
 const sharePct = (v: number) => (v >= 0.1 ? `${v.toFixed(1)}%` : "<0,1%");
@@ -51,16 +51,16 @@ export function RankBars({
   );
 
   return (
-    <div className="overflow-x-auto">
+    <div className="@container overflow-x-auto">
       <div className="min-w-[320px]">
         <div className={`${grid} py-2 text-xs text-fg-faint`}>
           <span>#</span>
           <span>Nama</span>
-          <span className="hidden md:block" />
+          <span className="hidden @lg:block" />
           <span className="text-right">{valueLabel}</span>
           <span className="text-right">Pangsa</span>
-          <span className="hidden text-right md:block">Kumulatif</span>
-          {changeLabel && <span className="hidden text-right md:block">{changeLabel}</span>}
+          <span className="hidden text-right @lg:block">Kumulatif</span>
+          {changeLabel && <span className="hidden text-right @lg:block">{changeLabel}</span>}
         </div>
         {rows.map((r, k) => {
           cum += r.value;
@@ -76,13 +76,13 @@ export function RankBars({
                   <span className="truncate font-medium">{r.label}</span>
                 </span>
                 {r.sub && <span className="block truncate text-xs text-fg-dim">{r.sub}</span>}
-                <span className="mt-1.5 block md:hidden">{bar(r.value)}</span>
+                <span className="mt-1.5 block @lg:hidden">{bar(r.value)}</span>
               </span>
-              <span className="hidden md:block">{bar(r.value)}</span>
+              <span className="hidden @lg:block">{bar(r.value)}</span>
               <span className={num}>{format(r.value)}</span>
               <span className={`${num} text-tick`}>{sharePct((r.value / total) * 100)}</span>
-              <span className={`${num} hidden text-fg-dim md:block`}>{((cum / total) * 100).toFixed(0)}%</span>
-              {changeLabel && <span className={`${num} hidden md:block`}><Delta value={r.change ?? null} /></span>}
+              <span className={`${num} hidden text-fg-dim @lg:block`}>{((cum / total) * 100).toFixed(0)}%</span>
+              {changeLabel && <span className={`${num} hidden @lg:block`}><Delta value={r.change ?? null} /></span>}
             </div>
           );
         })}
@@ -90,11 +90,11 @@ export function RankBars({
           <div className={`${grid} border-t border-line/60 py-2`}>
             <span className="font-mono text-xs text-fg-faint">–</span>
             <span className="truncate font-medium text-fg-dim">Lainnya ({rest.length})</span>
-            <span className="hidden md:block">{bar(rest.reduce((s, i) => s + i.value, 0))}</span>
+            <span className="hidden @lg:block">{bar(rest.reduce((s, i) => s + i.value, 0))}</span>
             <span className={num}>{format(rest.reduce((s, i) => s + i.value, 0))}</span>
             <span className={`${num} text-tick`}>{sharePct((rest.reduce((s, i) => s + i.value, 0) / total) * 100)}</span>
-            <span className={`${num} hidden text-fg-dim md:block`}>100%</span>
-            {changeLabel && <span className="hidden md:block" />}
+            <span className={`${num} hidden text-fg-dim @lg:block`}>100%</span>
+            {changeLabel && <span className="hidden @lg:block" />}
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-3 py-2 text-xs text-fg-dim">

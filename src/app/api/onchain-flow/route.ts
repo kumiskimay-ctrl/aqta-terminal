@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { isEvmAddress } from "@/lib/assets";
 import type { FlowAsset, FlowGraph, FlowParams, FlowWindow } from "@/lib/onchainFlow";
 import { cached } from "@/server/cache";
-import { FLOW_CHAINS, FlowError, flowReport } from "@/server/onchainFlow";
+import { FLOW_CHAINS, FlowError, flowReport, withDeadline } from "@/server/onchainFlow";
 
 /**
  * On-Chain Flow: graf aliran dana multi-hop dari data transaksi asli (Blockscout / Etherscan v2).
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 
   const params: FlowParams = { address: address.toLowerCase(), chain, window, depth: depth as 1 | 2 | 3, asset, minUsd };
   try {
-    const { value, at, stale } = await cached(`flow:${chain}:${params.address}:${window}:${depth}:${asset}:${minUsd}`, 20_000, () => flowReport(params));
+    const { value, at, stale } = await cached(`flow:${chain}:${params.address}:${window}:${depth}:${asset}:${minUsd}`, 20_000, () => withDeadline(flowReport(params), 50_000));
     return Response.json({ ...value, at, stale } satisfies OnChainFlowData);
   } catch (error) {
     if (error instanceof FlowError) return fail(error.message, error.status);

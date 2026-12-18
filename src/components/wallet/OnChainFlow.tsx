@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { OnChainRadar } from "@/app/api/onchain-flow/radar/route";
+import type { OnChainRadar, OnChainRadarAnalysis } from "@/app/api/onchain-flow/radar/route";
 import type { OnChainFlowData } from "@/app/api/onchain-flow/route";
 import { Icon } from "@/components/icons";
 import { Notice, Panel, SkeletonRows, Tabs } from "@/components/ui";
@@ -9,7 +9,7 @@ import { isEvmAddress, shortAddress } from "@/lib/assets";
 import { amount, dateWib, timeWib, usd } from "@/lib/format";
 import { ADDRESS_LABELS } from "@/lib/labels";
 import type { Destination, EntityKind, FlowAsset, FlowEdge, FlowNode, FlowTx, FlowWindow, RiskLevel } from "@/lib/onchainFlow";
-import type { RadarItem } from "@/server/flowRadar";
+import type { RadarAnalysis, RadarItem } from "@/server/flowRadar";
 
 /**
  * Tab "On-Chain Flow": graf aliran dana multi-hop (sumber → wallet dilacak → cabang → titik kumpul)
@@ -56,6 +56,18 @@ type Applied = { address: string; chain: string };
 type Side = "ai" | "tx";
 
 const fmtPct = (x: number) => (x >= 0.995 ? "100%" : x > 0 && x < 0.01 ? "<1%" : `${Math.round(x * 100)}%`);
+/** Membaca JSON dengan aman: bila server (atau platform) membalas teks biasa karena timeout/crash, tampilkan pesan yang jelas. */
+async function readJson<T>(res: Response): Promise<T> {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new Error(res.status === 504 || res.status === 500 || /timeout|error occurred/i.test(raw) ? "Server terlalu lama menjawab (timeout). Tekan Refresh sebentar lagi." : `Server membalas format tak dikenal (status ${res.status}).`);
+  }
+}
+
+type Ana = { state: "pending" } | { state: "fail" } | { state: "ok"; a: RadarAnalysis; active: boolean; at: number };
+
 const nodeName = (n: Pick<FlowNode, "label" | "address">) => n.label ?? (n.address ? shortAddress(n.address) : "–");
 
 function Seg<T extends string>({ options, value, onChange, label }: { options: [T, string][]; value: T; onChange: (v: T) => void; label: string }) {
@@ -131,6 +143,9 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
   const [radarError, setRadarError] = useState<string | null>(null);
   const [onlyActive, setOnlyActive] = useState(false);
   const radarSeq = useRef(0);
+  const [ana, setAna] = useState<Record<string, Ana>>({});
+  const anaRef = useRef<Record<string, Ana>>({});
+  const anaBusy = useRef(new Set<string>());
 
   const [sel, setSel] = useState<Sel>(null);
   const [side, setSide] = useState<Side>("ai");
@@ -164,7 +179,7 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
         window.location.href = "/login";
         return;
       }
-      const body = (await res.json()) as OnChainFlowData & { error?: string };
+      const body = await readJson<OnChainFlowData & { error?: string }>(res);
       if (id !== seq.current) return;
       if (!res.ok || body.error) throw new Error(body.error ?? `Permintaan gagal (${res.status})`);
 
@@ -216,7 +231,7 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
         window.location.href = "/login";
         return;
       }
-      const body = (await res.json()) as OnChainRadar & { error?: string };
+      const body = await readJson<OnChainRadar & { error?: string }>(res);
       if (id !== radarSeq.current) return;
       if (!res.ok || body.error) throw new Error(body.error ?? `Permintaan gagal (${res.status})`);
       setRadar(body);
@@ -230,9 +245,60 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
     }
   }, []);
 
+  const putAna = useCallback((id: string, v: Ana) => {
+    anaRef.current = { ...anaRef.current, [id]: v };
+    setAna(anaRef.current);
+  }, []);
+
+  // Tahap 2: telusuri tiap wallet secara paralel (4 sekaligus); kartu terisi satu per satu
+  const analyzeOne = useCallback(
+    async (it: RadarItem) => {
+      if (anaBusy.current.has(it.id)) return;
+      anaBusy.current.add(it.id);
+      if (anaRef.current[it.id]?.state !== "ok") putAna(it.id, { state: "pending" });
+      try {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(`/api/onchain-flow/radar?chain=${it.chain}&address=${it.address}`);
+            const body = await readJson<OnChainRadarAnalysis & { error?: string }>(res);
+            if (!res.ok || body.error) throw new Error(body.error ?? `status ${res.status}`);
+            putAna(it.id, { state: "ok", a: body.analysis, active: body.active, at: Date.now() });
+            return;
+          } catch {
+            if (attempt === 0) await new Promise((r) => setTimeout(r, 900));
+          }
+        }
+        if (anaRef.current[it.id]?.state !== "ok") putAna(it.id, { state: "fail" });
+      } finally {
+        anaBusy.current.delete(it.id);
+      }
+    },
+    [putAna],
+  );
+
+  const analyzeAll = useCallback(
+    async (items: RadarItem[]) => {
+      const todo = items.filter((it) => {
+        const cur = anaRef.current[it.id];
+        return !cur || cur.state === "fail" || (cur.state === "ok" && Date.now() - cur.at > 150_000);
+      });
+      let i = 0;
+      await Promise.all(
+        Array.from({ length: Math.min(4, todo.length) }, async () => {
+          while (i < todo.length) await analyzeOne(todo[i++]);
+        }),
+      );
+    },
+    [analyzeOne],
+  );
+
   useEffect(() => {
     if (!applied) void loadRadar(chain);
   }, [applied, chain, loadRadar]);
+
+  useEffect(() => {
+    if (!applied && radar) void analyzeAll(radar.items);
+  }, [applied, radar, analyzeAll]);
 
   useEffect(() => {
     if (applied || !live) return;
@@ -570,7 +636,9 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
           error={radarError}
           onlyActive={onlyActive}
           setOnlyActive={setOnlyActive}
+          ana={ana}
           onRetry={() => void loadRadar(chain)}
+          onRetryOne={(it) => void analyzeOne(it)}
           onPick={(it) => {
             setChain(it.chain);
             track(it.address, it.chain);
@@ -767,19 +835,39 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
 
 /* ---------------------------------------------------------------------- radar wallet besar */
 
-function RadarView({ radar, loading, error, onlyActive, setOnlyActive, onRetry, onPick }: { radar: OnChainRadar | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; onRetry: () => void; onPick: (it: RadarItem) => void }) {
-  const items = (radar?.items ?? []).filter((i) => !onlyActive || i.active);
+const RISK_RANK: Record<RiskLevel, number> = { High: 2, Medium: 1, Low: 0 };
+
+function RadarView({ radar, loading, error, onlyActive, setOnlyActive, ana, onRetry, onRetryOne, onPick }: { radar: OnChainRadar | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; ana: Record<string, Ana>; onRetry: () => void; onRetryOne: (it: RadarItem) => void; onPick: (it: RadarItem) => void }) {
+  const all = radar?.items ?? [];
+  const total = all.length;
+  const done = all.filter((i) => ana[i.id]?.state === "ok" || ana[i.id]?.state === "fail").length;
+  const settled = total > 0 && done === total;
+  // urutan tetap selama masih menelusuri (kartu tidak berpindah-pindah); setelah selesai: yang aktif & berisiko paling atas
+  const sorted = settled
+    ? [...all].sort((a, b) => {
+        const x = ana[a.id];
+        const y = ana[b.id];
+        const ax = x?.state === "ok" && x.active;
+        const ay = y?.state === "ok" && y.active;
+        if (ax !== ay) return Number(ay) - Number(ax);
+        if (ax && ay && x?.state === "ok" && y?.state === "ok") return RISK_RANK[y.a.risk] - RISK_RANK[x.a.risk] || Math.max(y.a.totalIn, y.a.totalOut) - Math.max(x.a.totalIn, x.a.totalOut);
+        return (b.balanceUsd ?? 0) - (a.balanceUsd ?? 0);
+      })
+    : all;
+  const items = sorted.filter((i) => {
+    if (!onlyActive) return true;
+    const st = ana[i.id];
+    return !(st?.state === "ok" && !st.active);
+  });
   return (
-    <Panel
-      title="Radar wallet besar"
-      meta={radar ? `${radar.chainName} · ${radar.scanned} wallet ditelusuri dari ±${radar.universe} kandidat` : ""}
-    >
+    <Panel title="Radar wallet besar" meta={radar ? `${radar.chainName} · ${total} wallet · ${done}/${total} ditelusuri` : ""}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 px-4 py-3">
         <p className="max-w-3xl flex-1 text-[12px] text-fg-dim">
           Sistem mencari sendiri wallet berdana sangat besar (saldo native dan USDT/USDC terbesar, bursa dan kontrak disaring), lalu menelusuri otomatis ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu untuk melihat graf multi-hop-nya.
         </p>
         <Seg label="Tampilkan" options={[["all", "Semua"], ["active", "Aktif 24 jam"]] as [string, string][]} value={onlyActive ? "active" : "all"} onChange={(v) => setOnlyActive(v === "active")} />
       </div>
+      {radar && !settled && <div className="h-0.5 bg-raised"><div className="h-full bg-tick transition-all" style={{ width: `${Math.max(6, (done / total) * 100)}%` }} /></div>}
       {error && !radar ? (
         <div className="flex min-h-[260px] flex-col items-start justify-center gap-3 p-6">
           <Notice error>{error}</Notice>
@@ -789,18 +877,23 @@ function RadarView({ radar, loading, error, onlyActive, setOnlyActive, onRetry, 
         </div>
       ) : !radar ? (
         <div className="min-h-[320px]">
-          <p className="px-4 pt-4 text-fg-dim">{loading ? "Memindai wallet terbesar dan menelusuri pergerakannya… pemindaian pertama bisa memakan 15–40 detik." : "Menunggu hasil pemindaian…"}</p>
+          <p className="px-4 pt-4 text-fg-dim">{loading ? "Mencari wallet berdana besar…" : "Menunggu hasil pemindaian…"}</p>
           <SkeletonRows rows={8} />
+        </div>
+      ) : total === 0 ? (
+        <div className="p-6">
+          <p className="font-semibold">Belum ada wallet besar yang ditemukan.</p>
+          <p className="mt-1 text-fg-dim">Coba chain lain atau tekan Refresh.</p>
         </div>
       ) : items.length === 0 ? (
         <div className="p-6">
-          <p className="font-semibold">{onlyActive ? "Tidak ada wallet besar yang bergerak dalam 24 jam terakhir." : "Belum ada wallet besar yang ditemukan."}</p>
-          <p className="mt-1 text-fg-dim">{onlyActive ? "Pilih Semua untuk melihat wallet yang sedang diam, atau coba chain lain." : "Coba chain lain atau tekan Refresh."}</p>
+          <p className="font-semibold">Tidak ada wallet besar yang bergerak dalam 24 jam terakhir.</p>
+          <p className="mt-1 text-fg-dim">Pilih Semua untuk melihat wallet yang sedang diam, atau coba chain lain.</p>
         </div>
       ) : (
         <div className={`grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3 ${loading ? "opacity-60" : ""}`}>
           {items.map((it) => (
-            <RadarCard key={it.id} it={it} onPick={() => onPick(it)} />
+            <RadarCard key={it.id} it={it} st={ana[it.id]} onPick={() => onPick(it)} onRetry={() => onRetryOne(it)} />
           ))}
         </div>
       )}
@@ -815,8 +908,11 @@ function RadarView({ radar, loading, error, onlyActive, setOnlyActive, onRetry, 
   );
 }
 
-function RadarCard({ it, onPick }: { it: RadarItem; onPick: () => void }) {
-  const a = it.analysis;
+function RadarCard({ it, st, onPick, onRetry }: { it: RadarItem; st: Ana | undefined; onPick: () => void; onRetry: () => void }) {
+  const pending = !st || st.state === "pending";
+  const failed = st?.state === "fail";
+  const a = st?.state === "ok" ? st.a : null;
+  const active = st?.state === "ok" && st.active;
   const net = a ? a.net : 0;
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-raised/40 p-3.5 transition hover:border-line-strong hover:bg-raised/70">
@@ -827,7 +923,15 @@ function RadarCard({ it, onPick }: { it: RadarItem; onPick: () => void }) {
             {shortAddress(it.address)} <CopyBtn value={it.address} />
           </p>
         </div>
-        {a && it.active ? <RiskBadge level={a.risk} /> : !a ? <span className="chip border border-[#f0b90b]/40 text-[#f0b90b]">Belum teranalisis</span> : <span className="chip">Diam 24 jam</span>}
+        {pending ? (
+          <span className="chip animate-pulse text-fg-dim">Menelusuri…</span>
+        ) : failed ? (
+          <span className="chip border border-[#f0b90b]/40 text-[#f0b90b]">Belum teranalisis</span>
+        ) : a && active ? (
+          <RiskBadge level={a.risk} />
+        ) : (
+          <span className="chip">Diam 24 jam</span>
+        )}
       </div>
       <div className="flex flex-wrap gap-1.5">
         <span className="chip">{it.chainName}</span>
@@ -844,7 +948,20 @@ function RadarCard({ it, onPick }: { it: RadarItem; onPick: () => void }) {
           Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB
         </p>
       )}
-      {a && it.active ? (
+      {pending ? (
+        <div className="space-y-1.5" aria-hidden>
+          <div className="h-3 w-11/12 animate-pulse rounded bg-raised" />
+          <div className="h-3 w-8/12 animate-pulse rounded bg-raised" />
+          <div className="h-9 animate-pulse rounded-lg bg-raised" />
+        </div>
+      ) : failed ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-[12px] text-fg-dim">Analisis pergerakan gagal dimuat (kemungkinan batas API).</p>
+          <button type="button" className="btn h-7 text-[11.5px]" onClick={onRetry}>
+            Coba lagi
+          </button>
+        </div>
+      ) : a && active ? (
         <>
           <p className="text-[12.5px] leading-snug">{a.conclusion}</p>
           <div className="grid grid-cols-3 gap-1.5 text-center">
@@ -868,10 +985,9 @@ function RadarCard({ it, onPick }: { it: RadarItem; onPick: () => void }) {
             {a.cexShare > 0 && <span className="chip border border-down/40 text-down">Bursa {fmtPct(a.cexShare)}</span>}
             {a.dexShare > 0 && <span className="chip border border-violet/40 text-violet">DEX {fmtPct(a.dexShare)}</span>}
             {a.pattern !== "Tidak ada pola dominan" && a.pattern !== "Belum ada aliran" && <span className="chip">{a.pattern}</span>}
+            {a.truncated && <span className="chip text-fg-faint">riwayat dipangkas</span>}
           </div>
         </>
-      ) : !a ? (
-        <p className="text-[12px] text-fg-dim">Analisis pergerakan gagal dimuat (kemungkinan batas API). Tekan Refresh, atau klik tombol di bawah untuk menelusurinya langsung.</p>
       ) : (
         <p className="text-[12px] text-fg-dim">Tidak ada pergerakan ≥$10K dalam 24 jam terakhir. Dana diam; bisa jadi simpanan jangka panjang.</p>
       )}

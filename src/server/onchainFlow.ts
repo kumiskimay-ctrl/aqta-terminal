@@ -341,11 +341,11 @@ export async function pool<T>(items: T[], size: number, fn: (x: T) => Promise<vo
   }));
 }
 
-async function getRaw(chain: FlowChain, addr: string, mode: "both" | "out", windowId: string, px: Record<string, number>): Promise<Raw> {
+async function getRaw(chain: FlowChain, addr: string, mode: "both" | "out", windowId: string, px: Record<string, number>, fast = false): Promise<Raw> {
   const since = Date.now() - WINDOWS[windowId as keyof typeof WINDOWS];
-  const maxPages = mode === "both" ? 6 : 2;
+  const maxPages = fast ? 2 : mode === "both" ? 6 : 2;
   const nativePx = px[chain.gecko] ?? null;
-  const key = `flow:raw:${chain.id}:${addr}:${mode}:${windowId}`;
+  const key = `flow:raw:${chain.id}:${addr}:${mode}:${windowId}${fast ? ":f" : ""}`;
   const { value } = await cached(key, mode === "both" ? RAW_TTL_ROOT : RAW_TTL_HOP, () => (chain.host ? bsRaw(chain, addr, mode, since, maxPages, nativePx) : esRaw(chain, addr, mode, since, maxPages, px)));
   return value;
 }
@@ -359,7 +359,8 @@ async function isBscContract(addr: string): Promise<boolean> {
   }
 }
 
-export async function flowReport(params: FlowParams): Promise<FlowGraph> {
+/** fast = mode radar: maksimal 2 halaman per jenis transaksi supaya cepat (riwayat terbaru saja). */
+export async function flowReport(params: FlowParams, opts: { fast?: boolean } = {}): Promise<FlowGraph> {
   const chain = FLOW_CHAINS.find((c) => c.id === params.chain);
   if (!chain) throw new FlowError("chain tidak didukung", 400);
   const root = params.address.toLowerCase();
@@ -372,7 +373,7 @@ export async function flowReport(params: FlowParams): Promise<FlowGraph> {
   let partial = false;
   let failed = 0;
 
-  const rootRaw = await getRaw(chain, root, "both", params.window, px);
+  const rootRaw = await getRaw(chain, root, "both", params.window, px, opts.fast);
   const inflows = rootRaw.transfers.filter((x) => x.to === root);
   out.set(root, rootRaw.transfers.filter((x) => x.from === root));
   for (const [a, e] of rootRaw.ents) mergeEntity(ents, a, e);
@@ -408,7 +409,7 @@ export async function flowReport(params: FlowParams): Promise<FlowGraph> {
           out.set(addr, []);
           return;
         }
-        const r = await getRaw(chain, addr, "out", params.window, px);
+        const r = await getRaw(chain, addr, "out", params.window, px, opts.fast);
         out.set(addr, r.transfers.filter((x) => x.from === addr));
         for (const [a, e] of r.ents) mergeEntity(ents, a, e);
         truncated ||= r.truncated;
@@ -431,4 +432,13 @@ export async function flowReport(params: FlowParams): Promise<FlowGraph> {
   if (failed) graph.coverage.notes.unshift(`${failed} cabang gagal dimuat (batas API); coba Refresh.`);
   if (!chain.host) graph.coverage.notes.push("BNB Chain: token di luar daftar harga dikenal (stablecoin, WBNB, BTCB, ETH, CAKE) disembunyikan karena tanpa harga.");
   return graph;
+}
+
+/** Membatasi lama proses supaya klien selalu menerima JSON (bukan halaman error mentah dari platform). */
+export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new FlowError("Waktu habis: sumber data terlalu lama menjawab. Coba Refresh sebentar lagi.", 504)), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }

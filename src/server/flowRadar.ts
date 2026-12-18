@@ -2,7 +2,8 @@ import { isEvmAddress } from "@/lib/assets";
 import { labelOf } from "@/lib/labels";
 import type { EntityKind } from "@/lib/onchainFlow";
 import { SCOUTS, scout, units } from "./blockscout";
-import { type BsAddr, entityOf, FLOW_CHAINS, flowReport, geckoPrices, pool } from "./onchainFlow";
+import { cached } from "./cache";
+import { type BsAddr, entityOf, FLOW_CHAINS, flowReport, geckoPrices } from "./onchainFlow";
 import { ensureWhaleWatcher, whaleSnapshot } from "./whales";
 
 /**
@@ -52,6 +53,8 @@ export interface RadarAnalysis {
   topDest: { name: string; pct: number; kind: EntityKind } | null;
   txCount: number;
   lastT: number | null;
+  /** riwayat dipangkas (wallet sangat aktif) */
+  truncated: boolean;
 }
 export interface RadarItem {
   id: string;
@@ -63,14 +66,15 @@ export interface RadarItem {
   balanceUsd: number | null;
   holdings: { symbol: string; usd: number }[];
   signal: { text: string; usd: number; t: number } | null;
+}
+export interface RadarAnalysisResult {
+  analysis: RadarAnalysis;
   active: boolean;
-  analysis: RadarAnalysis | null;
 }
 export interface RadarData {
   chain: string;
   chainName: string;
   items: RadarItem[];
-  scanned: number;
   universe: number;
   at: number;
   notes: string[];
@@ -109,32 +113,6 @@ interface Cand {
   kind: EntityKind;
   holdings: Map<string, number>;
   signal: { text: string; usd: number; t: number } | null;
-}
-
-async function analyze(item: RadarItem, chainId: string): Promise<boolean> {
-  try {
-    const g = await flowReport({ address: item.address, chain: chainId, window: "24h", depth: 1, asset: "all", minUsd: 10_000 });
-    const top = g.destinations[0];
-    item.analysis = {
-      conclusion: g.conclusion,
-      risk: g.risk.level,
-      totalIn: g.summary.totalIn,
-      totalOut: g.summary.totalOut,
-      net: g.summary.net,
-      cexShare: g.summary.cexShare,
-      dexShare: g.summary.dexShare,
-      bridgeShare: g.summary.bridgeShare,
-      pattern: g.primaryPattern,
-      topDest: top ? { name: top.label ?? `${top.address?.slice(0, 6)}…${top.address?.slice(-4)}`, pct: top.pct, kind: top.kind } : null,
-      txCount: g.edges.reduce((s, e) => s + e.count, 0),
-      lastT: g.summary.lastT,
-    };
-    item.active = g.edges.length > 0;
-    return true;
-  } catch {
-    // satu wallet gagal dianalisis (mis. rate limit) tidak menjatuhkan radar; ditandai analysis = null
-    return false;
-  }
 }
 
 export async function radar(chainId: string): Promise<RadarData> {
@@ -188,7 +166,7 @@ export async function radar(chainId: string): Promise<RadarData> {
 
   // 3: transfer besar yang baru terdeteksi watcher project (tambahan, bila sudah hangat)
   try {
-    await ensureWhaleWatcher(6_000);
+    await ensureWhaleWatcher(1_500);
     const events = whaleSnapshot().events.filter((e) => e.kind === "onchain" && WATCHER_VENUE[e.venue] === chain.id && Date.now() - e.t <= 24 * 3_600_000);
     const sig = new Map<string, NonNullable<Cand["signal"]> & { from: boolean }>();
     for (const e of events) {
@@ -215,62 +193,51 @@ export async function radar(chainId: string): Promise<RadarData> {
     notes.push("Watcher transfer besar belum siap; sinyal tambahan dilewati.");
   }
 
-  const started = Date.now();
-  const items: RadarItem[] = [];
-  await pool(ranked, 3, async (c) => {
-    if (Date.now() - started > 40_000) return;
-    const holdings = [...c.holdings.entries()].map(([symbol, usd]) => ({ symbol, usd })).sort((a, b) => b.usd - a.usd);
-    const item: RadarItem = {
-      id: `${chain.id}:${c.address}`,
-      chain: chain.id,
-      chainName: chain.name,
-      address: c.address,
-      label: c.label,
-      kind: c.kind,
-      balanceUsd: holdings.length ? holdings.reduce((s, h) => s + h.usd, 0) : null,
-      holdings,
-      signal: c.signal,
-      active: false,
-      analysis: null,
-    };
-    await analyze(item, chain.id);
-    items.push(item);
-  });
-
-  const failedItems = items.filter((i) => !i.analysis);
-  for (const it of failedItems) {
-    if (Date.now() - started > 45_000) break;
-    await new Promise((r) => setTimeout(r, 700));
-    await analyze(it, chain.id);
-  }
-  const stillFailed = items.filter((i) => !i.analysis).length;
-  if (stillFailed) notes.push(`${stillFailed} wallet gagal dianalisis (kemungkinan batas API). Tekan Refresh beberapa saat lagi.`);
-
-  const riskRank = { High: 2, Medium: 1, Low: 0 } as const;
-  items.sort((a, b) => Number(b.active) - Number(a.active) || (b.analysis ? riskRank[b.analysis.risk] : -1) - (a.analysis ? riskRank[a.analysis.risk] : -1) || Math.max(b.analysis?.totalIn ?? 0, b.analysis?.totalOut ?? 0) - Math.max(a.analysis?.totalIn ?? 0, a.analysis?.totalOut ?? 0));
-  if (items.length < ranked.length) notes.push(`Waktu habis: ${items.length} dari ${ranked.length} wallet sempat dianalisis. Tekan Refresh untuk melanjutkan.`);
+  // urutan: wallet dengan sinyal transfer besar dulu, lalu menurut saldo
+  const items: RadarItem[] = ranked
+    .map((c) => {
+      const holdings = [...c.holdings.entries()].map(([symbol, usd]) => ({ symbol, usd })).sort((x, y) => y.usd - x.usd);
+      return {
+        id: `${chain.id}:${c.address}`,
+        chain: chain.id,
+        chainName: chain.name,
+        address: c.address,
+        label: c.label,
+        kind: c.kind,
+        balanceUsd: holdings.length ? holdings.reduce((sum, h) => sum + h.usd, 0) : null,
+        holdings,
+        signal: c.signal,
+      } satisfies RadarItem;
+    })
+    .sort((x, y) => Number(!!y.signal) - Number(!!x.signal) || (y.balanceUsd ?? 0) - (x.balanceUsd ?? 0));
   notes.push("Saldo dihitung dari koin native + USDT/USDC di chain ini (token lain tidak ikut dihitung). Pergerakan = 24 jam terakhir, nilai USD pada harga sekarang.");
-  return { chain: chain.id, chainName: chain.name, items, scanned: items.length, universe, at: Date.now(), notes };
+  return { chain: chain.id, chainName: chain.name, items, universe, at: Date.now(), notes };
 }
 
-const memo = new Map<string, { at: number; value: RadarData }>();
-const pending = new Map<string, Promise<RadarData>>();
-/** Cache 3 menit; bila ada wallet yang gagal dianalisis, hanya 20 detik supaya Refresh segera mencoba lagi. */
-export async function radarCached(chainId: string): Promise<{ value: RadarData; stale: boolean }> {
-  const hit = memo.get(chainId);
-  if (hit && Date.now() - hit.at < (hit.value.items.some((i) => !i.analysis) ? 20_000 : 180_000)) return { value: hit.value, stale: false };
-  try {
-    let p = pending.get(chainId);
-    if (!p) {
-      p = radar(chainId).finally(() => pending.delete(chainId));
-      pending.set(chainId, p);
-    }
-    const value = await p;
-    memo.set(chainId, { at: Date.now(), value });
-    return { value, stale: false };
-  } catch (error) {
-    if (hit) return { value: hit.value, stale: true };
-    throw error;
-  }
+/** Tahap 2: telusuri satu wallet (24 jam, 1 hop, mode cepat) dan ringkas jadi analisis kartu. */
+export async function analyzeWallet(chainId: string, address: string): Promise<RadarAnalysisResult> {
+  const g = await flowReport({ address, chain: chainId, window: "24h", depth: 1, asset: "all", minUsd: 10_000 }, { fast: true });
+  const top = g.destinations[0];
+  return {
+    active: g.edges.length > 0,
+    analysis: {
+      conclusion: g.conclusion,
+      risk: g.risk.level,
+      totalIn: g.summary.totalIn,
+      totalOut: g.summary.totalOut,
+      net: g.summary.net,
+      cexShare: g.summary.cexShare,
+      dexShare: g.summary.dexShare,
+      bridgeShare: g.summary.bridgeShare,
+      pattern: g.primaryPattern,
+      topDest: top ? { name: top.label ?? `${top.address?.slice(0, 6)}…${top.address?.slice(-4)}`, pct: top.pct, kind: top.kind } : null,
+      txCount: g.edges.reduce((sum, e) => sum + e.count, 0),
+      lastT: g.summary.lastT,
+      truncated: g.coverage.truncated,
+    },
+  };
 }
+
+export const radarCached = (chainId: string) => cached(`flow:radar:${chainId}`, 180_000, () => radar(chainId));
+export const analyzeCached = (chainId: string, address: string) => cached(`flow:ana:${chainId}:${address}`, 180_000, () => analyzeWallet(chainId, address));
 export const RADAR_CHAINS = SCOUTS.map((c) => c.id as string).concat("bsc");

@@ -8,7 +8,7 @@ import { pct, usd } from "@/lib/format";
 
 /** Semua sektor kripto: tabel dan heatmap market cap per sektor. */
 export function Categories() {
-  const { data, error } = useApi<CategoriesData>("/api/categories", 600_000);
+  const { data, error } = useApi<CategoriesData>("/api/categories", 180_000);
   const [view, setView] = useState<"heatmap" | "table">("heatmap");
   const [query, setQuery] = useState("");
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => r.name.toLowerCase().includes(query.toLowerCase())), [data, query]);

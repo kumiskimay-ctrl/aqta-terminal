@@ -12,8 +12,6 @@ import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Ta
 import { pct, price, usd } from "@/lib/format";
 import type { DefiData } from "@/lib/types";
 
-/** Nada gelap berbeda per chain agar treemap TVL tetap terbaca (tidak ada data perubahan per chain). */
-const CHAIN_TONES = ["#1b3a5c", "#3a2a5e", "#16444a", "#4a3216", "#2b3f1d", "#4a1f33", "#1f3550", "#3b3355", "#14403a", "#463a1a"];
 
 type Tab = "overview" | "fund" | "protocol" | "yields" | "stables" | "dex";
 const TABS: [Tab, string][] = [
@@ -28,7 +26,7 @@ const TABS: [Tab, string][] = [
 type DefiProtocol = DefiData["protocols"][number];
 
 function Overview({ onOpen }: { onOpen: (slug: string) => void }) {
-  const { data, error } = useApi<DefiData>("/api/defi", 300_000);
+  const { data, error } = useApi<DefiData>("/api/defi", 120_000);
   const [cat, setCat] = useState("Semua");
   const cats = useMemo(() => ["Semua", ...[...new Set((data?.protocols ?? []).map((p) => p.category))].slice(0, 14)], [data]);
   const protos = useMemo(() => (data?.protocols ?? []).filter((p) => cat === "Semua" || p.category === cat), [data, cat]);
@@ -50,10 +48,19 @@ function Overview({ onOpen }: { onOpen: (slug: string) => void }) {
         <Kpi label="Volume DEX 24j" value={usd(data.totals.dex24h)} />
         <Kpi label="Fees 24j" value={usd(data.totals.fees24h)} />
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel title="TVL per chain" meta={freshness(data, error)}>
           <div className="p-2">
-            <Treemap items={data.chains.slice(0, 40).map((c, i) => ({ id: c.name, weight: c.tvl, change: null, label: c.name, sub: usd(c.tvl), color: CHAIN_TONES[i % CHAIN_TONES.length] }))} format={() => ""} className="h-[420px] rounded-xl" />
+            <Treemap
+              items={data.chains.slice(0, 40).map((c) => ({ id: c.name, weight: c.tvl, change: null, label: c.name, sub: usd(c.tvl), color: `color-mix(in srgb, var(--color-tick) ${Math.round(16 + 52 * Math.sqrt(c.tvl / data.chains[0].tvl))}%, var(--color-raised))` }))}
+              format={() => ""}
+              groupSmall={0.012}
+              formatWeight={usd}
+              className="h-[460px] rounded-xl"
+            />
+            <p className="px-2 pb-1 pt-2 text-xs text-fg-dim">
+              Total TVL {usd(data.chains.reduce((t, c) => t + c.tvl, 0))}. Tiga chain teratas menguasai {((data.chains.slice(0, 3).reduce((t, c) => t + c.tvl, 0) / data.chains.reduce((t, c) => t + c.tvl, 0)) * 100).toFixed(0)}%. Semakin terang warna, semakin besar TVL. Arahkan kursor untuk detail. Diperbarui otomatis tiap 2 menit.
+            </p>
           </div>
         </Panel>
         <Panel title="Protokol berdasarkan TVL" meta={`${protos.length} protokol`} className="max-h-[520px]">
@@ -249,7 +256,7 @@ function Yields() {
 }
 
 function Stables() {
-  const { data, error } = useApi<DefiData>("/api/defi", 300_000);
+  const { data, error } = useApi<DefiData>("/api/defi", 120_000);
   const total = data?.totals.stables ?? 0;
   type S = DefiData["stables"][number];
   const cols: Column<S>[] = [
@@ -271,7 +278,7 @@ function Stables() {
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Panel title="Dominasi stablecoin">
         <div className="p-2">
-          <Treemap items={data.stables.slice(0, 25).map((s) => ({ id: s.symbol + s.name, weight: s.supply, change: s.price != null ? (s.price - 1) * 400 : null, label: s.symbol, sub: usd(s.supply) }))} format={() => ""} range={2} className="h-[420px] rounded-xl" />
+          <Treemap items={data.stables.slice(0, 25).map((s) => ({ id: s.symbol + s.name, weight: s.supply, change: s.price != null ? (s.price - 1) * 400 : null, label: s.symbol, sub: usd(s.supply) }))} format={() => ""} range={2} groupSmall={0.012} formatWeight={usd} className="h-[460px] rounded-xl" />
         </div>
       </Panel>
       <Panel title="Semua stablecoin" meta={`Total ${usd(total)}`} className="max-h-[480px]">
@@ -282,7 +289,7 @@ function Stables() {
 }
 
 function Dex() {
-  const { data, error } = useApi<DefiData>("/api/defi", 300_000);
+  const { data, error } = useApi<DefiData>("/api/defi", 120_000);
   type D = DefiData["dexs"][number];
   const cols: Column<D>[] = [
     { key: "name", label: "DEX", sticky: true, value: (r) => r.name, render: (r) => <span className="font-medium">{r.name}</span> },
@@ -297,7 +304,7 @@ function Dex() {
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Panel title="Pangsa volume DEX 24j">
         <div className="p-2">
-          <Treemap items={data.dexs.slice(0, 40).map((d) => ({ id: d.name, weight: d.vol24h, change: d.ch1d, label: d.name, sub: usd(d.vol24h) }))} format={(n) => pct(n, 1)} range={30} className="h-[420px] rounded-xl" />
+          <Treemap items={data.dexs.slice(0, 40).map((d) => ({ id: d.name, weight: d.vol24h, change: d.ch1d, label: d.name, sub: usd(d.vol24h) }))} format={(n) => pct(n, 1)} range={30} groupSmall={0.012} formatWeight={usd} className="h-[460px] rounded-xl" />
         </div>
       </Panel>
       <Panel title="Peringkat DEX" className="max-h-[480px]">

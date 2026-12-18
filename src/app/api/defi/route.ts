@@ -128,7 +128,7 @@ async function load(): Promise<Omit<DefiData, "at" | "stale">> {
 
 export async function GET() {
   try {
-    const { value, at, stale } = await cached("defi", 5 * 60_000, load);
+    const { value, at, stale } = await cached("defi", 2 * 60_000, load);
     return Response.json({ ...value, at, stale } satisfies DefiData);
   } catch (error) {
     return failure(error);

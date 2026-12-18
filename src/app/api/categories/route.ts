@@ -20,7 +20,7 @@ export interface CategoriesData {
 
 export async function GET() {
   try {
-    const { value, at, stale } = await cached("categories", 600_000, async () => {
+    const { value, at, stale } = await cached("categories", 180_000, async () => {
       const rows = await getJson<
         {
           id: string;

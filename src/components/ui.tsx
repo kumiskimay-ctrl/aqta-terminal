@@ -38,9 +38,13 @@ export function useApi<T>(url: string | null, refreshMs = 60_000) {
     };
     void load();
     const id = setInterval(load, refreshMs);
+    // Saat tab dibuka kembali, langsung ambil data terbaru tanpa menunggu putaran berikutnya.
+    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [url, refreshMs]);
 

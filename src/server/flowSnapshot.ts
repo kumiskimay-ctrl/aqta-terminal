@@ -1,0 +1,127 @@
+import type { FlowGraph } from "@/lib/onchainFlow";
+import { discover, type RadarAnalysis, type RadarItem, summarize } from "./flowRadar";
+import { flowReport, withDeadline } from "./onchainFlow";
+
+/**
+ * Snapshot On-Chain Flow (Ethereum) yang dibuat cron tiap 30 menit dan dibaca semua pengunjung.
+ * Penyimpanan: Upstash Redis (REST, tanpa dependensi). Snapshot lama TIDAK pernah ditimpa bila pembaruan gagal.
+ */
+
+const KEY = "onchain-flow:ethereum:v1";
+const BUDGET_MS = 45_000; // sisakan ruang dari batas 60 detik fungsi
+const MAX_BYTES = 800_000; // batas aman < 1 MB per permintaan Upstash
+
+export interface SnapWallet {
+  item: RadarItem;
+  active: boolean;
+  analysis: RadarAnalysis;
+  /** graf 2 hop (24 jam); null bila wallet diam */
+  graph: FlowGraph | null;
+  /** kapan wallet ini terakhir berhasil dianalisis */
+  asOf: number;
+}
+export interface Snapshot {
+  v: 1;
+  chain: "ethereum";
+  lastUpdated: number;
+  wallets: SnapWallet[];
+  notes: string[];
+}
+
+export class StoreError extends Error {}
+
+async function redis<T>(command: unknown[]): Promise<T> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) throw new StoreError("Penyimpanan snapshot belum dikonfigurasi (isi UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN di Vercel).");
+  const res = await fetch(url, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(command), cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const body = (await res.json().catch(() => ({}))) as { result?: T; error?: string };
+  if (!res.ok || body.error) throw new StoreError(`Upstash: ${body.error ?? res.status}`);
+  return body.result as T;
+}
+
+export async function readSnapshot(): Promise<Snapshot | null> {
+  const raw = await redis<string | null>(["GET", KEY]);
+  return raw ? (JSON.parse(raw) as Snapshot) : null;
+}
+
+/** Pangkas daftar tx per garis sampai muat di batas ukuran penyimpanan. */
+function fit(snap: Snapshot): string {
+  for (const cap of [10, 5, 2]) {
+    const slim: Snapshot = { ...snap, wallets: snap.wallets.map((w) => (w.graph ? { ...w, graph: { ...w.graph, edges: w.graph.edges.map((e) => ({ ...e, txs: e.txs.slice(0, cap) })) } } : w)) };
+    const json = JSON.stringify(slim);
+    if (json.length <= MAX_BYTES) return json;
+  }
+  throw new StoreError("Snapshot terlalu besar untuk disimpan.");
+}
+
+const RISK = { High: 2, Medium: 1, Low: 0 } as const;
+const size = (w: SnapWallet) => Math.max(w.analysis.totalIn, w.analysis.totalOut);
+
+export interface RefreshResult {
+  status: "updated" | "kept";
+  lastUpdated: number | null;
+  wallets: number;
+  refreshed: number;
+  error?: string;
+}
+
+/**
+ * Bangun snapshot baru dari Blockscout. Wallet yang gagal dianalisis memakai data lamanya;
+ * bila seluruh pembaruan gagal, snapshot lama dibiarkan utuh dan dikembalikan apa adanya.
+ */
+export async function refreshSnapshot(): Promise<RefreshResult> {
+  const started = Date.now();
+  const prev = await readSnapshot(); // gagal baca penyimpanan = berhenti, jangan menimpa apa pun
+  const kept = (error: string): RefreshResult => {
+    console.error("[onchain-flow cron] snapshot lama dipertahankan:", error);
+    return { status: "kept", lastUpdated: prev?.lastUpdated ?? null, wallets: prev?.wallets.length ?? 0, refreshed: 0, error };
+  };
+
+  let list;
+  try {
+    list = await discover("ethereum");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!prev) throw e;
+    return kept(`penemuan wallet gagal: ${msg}`);
+  }
+
+  const old = new Map((prev?.wallets ?? []).map((w) => [w.item.address, w]));
+  const fresh = new Map<string, SnapWallet>();
+  let i = 0;
+  const lastErr: string[] = [];
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      while (i < list.items.length) {
+        const item = list.items[i++];
+        if (Date.now() - started > BUDGET_MS) return;
+        try {
+          const g = await withDeadline(flowReport({ address: item.address, chain: "ethereum", window: "24h", depth: 2, asset: "all", minUsd: 10_000 }, { fast: true }), 25_000);
+          const active = g.edges.length > 0;
+          fresh.set(item.address, { item, active, analysis: summarize(g), graph: active ? g : null, asOf: Date.now() });
+        } catch (e) {
+          lastErr.push(e instanceof Error ? e.message : String(e));
+        }
+      }
+    }),
+  );
+
+  if (fresh.size === 0) {
+    if (!prev) throw new Error(`semua analisis gagal${lastErr[0] ? `: ${lastErr[0]}` : ""}`);
+    return kept(`semua analisis gagal${lastErr[0] ? `: ${lastErr[0]}` : ""}`);
+  }
+
+  const wallets = list.items
+    .map((it) => fresh.get(it.address) ?? (old.get(it.address) ? { ...old.get(it.address)!, item: it } : null))
+    .filter((w): w is SnapWallet => !!w)
+    .sort((a, b) => Number(b.active) - Number(a.active) || RISK[b.analysis.risk] - RISK[a.analysis.risk] || size(b) - size(a) || (b.item.balanceUsd ?? 0) - (a.item.balanceUsd ?? 0));
+
+  const notes = [...list.notes];
+  const stale = wallets.length - fresh.size;
+  if (stale > 0) notes.push(`${stale} wallet memakai data pembaruan sebelumnya (analisis ulang gagal atau waktu habis).`);
+
+  const snap: Snapshot = { v: 1, chain: "ethereum", lastUpdated: Date.now(), wallets, notes };
+  await redis(["SET", KEY, fit(snap)]);
+  return { status: "updated", lastUpdated: snap.lastUpdated, wallets: wallets.length, refreshed: fresh.size };
+}

@@ -321,7 +321,7 @@ function Inner() {
       {tab === "portfolio" && <Portfolio address={state.wallet} />}
       {tab === "explorer" && <Explorer initial={params.get("q") ?? ""} />}
       {tab === "watch" && <Watch />}
-      {tab === "flow" && <OnChainFlow initial={state.wallet ?? ""} />}
+      {tab === "flow" && <OnChainFlow />}
     </div>
   );
 }

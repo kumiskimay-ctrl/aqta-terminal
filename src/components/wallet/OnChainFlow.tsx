@@ -1,34 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { OnChainRadar, OnChainRadarAnalysis } from "@/app/api/onchain-flow/radar/route";
-import type { OnChainFlowData } from "@/app/api/onchain-flow/route";
 import { Icon } from "@/components/icons";
 import { Notice, Panel, SkeletonRows, Tabs } from "@/components/ui";
-import { isEvmAddress, shortAddress } from "@/lib/assets";
+import { shortAddress } from "@/lib/assets";
 import { amount, dateWib, timeWib, usd } from "@/lib/format";
-import { ADDRESS_LABELS } from "@/lib/labels";
-import type { Destination, EntityKind, FlowAsset, FlowEdge, FlowNode, FlowTx, FlowWindow, RiskLevel } from "@/lib/onchainFlow";
-import type { RadarAnalysis, RadarItem } from "@/server/flowRadar";
+import type { Destination, EntityKind, FlowEdge, FlowGraph, FlowNode, FlowTx, RiskLevel } from "@/lib/onchainFlow";
+import type { SnapWallet, Snapshot } from "@/server/flowSnapshot";
 
 /**
- * Tab "On-Chain Flow": graf aliran dana multi-hop (sumber → wallet dilacak → cabang → titik kumpul)
- * dari transaksi asli, dengan Live Update dan panel kesimpulan.
+ * Tab "On-Chain Flow": membaca snapshot bersama (dibuat cron tiap 30 menit) dan menampilkan radar wallet besar
+ * serta graf aliran dana multi-hop-nya. Tidak pernah memanggil Blockscout dari klien.
  */
-
-const CHAINS: [string, string][] = [
-  ["ethereum", "Ethereum"],
-  ["base", "Base"],
-  ["arbitrum", "Arbitrum"],
-  ["optimism", "Optimism"],
-  ["polygon", "Polygon"],
-  ["bsc", "BNB Chain"],
-];
-const WINDOWS: [FlowWindow, string][] = [["24h", "24H"], ["7d", "7D"], ["30d", "30D"]];
-const DEPTHS: [string, string][] = [["1", "1 Hop"], ["2", "2 Hop"], ["3", "3 Hop"]];
-const ASSETS: [FlowAsset, string][] = [["all", "Semua"], ["native", "Native"], ["erc20", "ERC-20"]];
-const MINS: [string, string][] = [["0", "Semua"], ["10000", ">$10K"], ["50000", ">$50K"], ["100000", ">$100K"]];
-const LIVE_SECONDS: [string, string][] = [["30", "30 dtk"], ["60", "60 dtk"]];
 
 const NODE_W = 176;
 const NODE_H = 46;
@@ -52,7 +35,6 @@ const KIND_COLOR: Record<EntityKind, string> = {
 };
 
 type Sel = { type: "node" | "edge"; id: string } | null;
-type Applied = { address: string; chain: string };
 type Side = "ai" | "tx";
 
 const fmtPct = (x: number) => (x >= 0.995 ? "100%" : x > 0 && x < 0.01 ? "<1%" : `${Math.round(x * 100)}%`);
@@ -65,8 +47,6 @@ async function readJson<T>(res: Response): Promise<T> {
     throw new Error(res.status === 504 || res.status === 500 || /timeout|error occurred/i.test(raw) ? "Server terlalu lama menjawab (timeout). Tekan Refresh sebentar lagi." : `Server membalas format tak dikenal (status ${res.status}).`);
   }
 }
-
-type Ana = { state: "pending" } | { state: "fail" } | { state: "ok"; a: RadarAnalysis; active: boolean; at: number };
 
 const nodeName = (n: Pick<FlowNode, "label" | "address">) => n.label ?? (n.address ? shortAddress(n.address) : "–");
 
@@ -118,254 +98,53 @@ function CopyBtn({ value }: { value: string }) {
   );
 }
 
-export default function OnChainFlow({ initial = "" }: { initial?: string }) {
-  const [addr, setAddr] = useState(initial);
-  const [chain, setChain] = useState("ethereum");
-  const [applied, setApplied] = useState<Applied | null>(null);
-  const [addrError, setAddrError] = useState<string | null>(null);
-  const [win, setWin] = useState<FlowWindow>("7d");
-  const [depth, setDepth] = useState("2");
-  const [asset, setAsset] = useState<FlowAsset>("all");
-  const [minUsd, setMinUsd] = useState("0");
-  const [live, setLive] = useState(false);
-  const [liveSec, setLiveSec] = useState("30");
-
-  const [data, setData] = useState<OnChainFlowData | null>(null);
-  const [dataQuery, setDataQuery] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+export default function OnChainFlow() {
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [pollError, setPollError] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<{ edges: Set<string>; nodes: Set<string> } | null>(null);
-
-  const [radar, setRadar] = useState<OnChainRadar | null>(null);
-  const [radarLoading, setRadarLoading] = useState(false);
-  const [radarError, setRadarError] = useState<string | null>(null);
   const [onlyActive, setOnlyActive] = useState(false);
-  const radarSeq = useRef(0);
-  const [ana, setAna] = useState<Record<string, Ana>>({});
-  const anaRef = useRef<Record<string, Ana>>({});
-  const anaBusy = useRef(new Set<string>());
-
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [sel, setSel] = useState<Sel>(null);
   const [side, setSide] = useState<Side>("ai");
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
 
-  const query = useMemo(() => {
-    if (!applied) return null;
-    const p = new URLSearchParams({ address: applied.address, chain: applied.chain, window: win, depth, asset, min: minUsd });
-    return `/api/onchain-flow?${p.toString()}`;
-  }, [applied, win, depth, asset, minUsd]);
-
-  const queryRef = useRef<string | null>(null);
-  queryRef.current = query;
-  const seq = useRef(0);
-  const lastTrack = useRef("");
-  const prevSnap = useRef<{ key: string; edges: Map<string, string>; nodes: Set<string> } | null>(null);
-  const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const fetchNow = useCallback(async (kind: "load" | "refresh" | "poll") => {
-    const q = queryRef.current;
-    if (!q) return;
-    const id = ++seq.current;
-    if (kind === "load") {
+  // baca snapshot dari API internal (murah); segarkan senyap tiap 5 menit untuk mengambil snapshot baru
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      setPollError(null);
-    } else setRefreshing(true);
+    }
     try {
-      const res = await fetch(q);
+      const res = await fetch("/api/onchain-flow");
       if (res.status === 401) {
         window.location.href = "/login";
         return;
       }
-      const body = await readJson<OnChainFlowData & { error?: string }>(res);
-      if (id !== seq.current) return;
+      const body = await readJson<Snapshot & { error?: string }>(res);
       if (!res.ok || body.error) throw new Error(body.error ?? `Permintaan gagal (${res.status})`);
-
-      // tandai cabang/nilai yang baru bergerak sejak pembaruan sebelumnya (hanya untuk query yang sama)
-      const edges = new Map(body.edges.map((e) => [e.id, `${e.count}:${e.lastT}`]));
-      const nodes = new Set(body.nodes.map((n) => n.id));
-      const prev = prevSnap.current;
-      if (kind !== "load" && prev && prev.key === q) {
-        const fe = new Set(body.edges.filter((e) => prev.edges.get(e.id) !== edges.get(e.id)).map((e) => e.id));
-        const fn = new Set(body.nodes.filter((n) => !prev.nodes.has(n.id)).map((n) => n.id));
-        if (fe.size || fn.size) {
-          setFresh({ edges: fe, nodes: fn });
-          if (freshTimer.current) clearTimeout(freshTimer.current);
-          freshTimer.current = setTimeout(() => setFresh(null), 25_000);
-        }
-      } else setFresh(null);
-      prevSnap.current = { key: q, edges, nodes };
-
-      setData(body);
-      setDataQuery(q);
+      setSnap(body);
       setError(null);
-      setPollError(null);
     } catch (e) {
-      if (id !== seq.current) return;
-      const msg = e instanceof Error ? e.message : "Server terminal tidak menjawab.";
-      if (kind === "load") {
-        setData(null);
-        setDataQuery(null);
-        setError(msg);
-      } else setPollError(msg);
+      if (!silent) setError(e instanceof Error ? e.message : "Server terminal tidak menjawab.");
     } finally {
-      if (id === seq.current) {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      setLoading(false);
     }
   }, []);
 
-  // Radar: sistem mencari sendiri wallet berdana besar lalu menelusuri pergerakannya (tanpa perlu alamat)
-  const loadRadar = useCallback(async (chainId: string, silent = false) => {
-    const id = ++radarSeq.current;
-    if (!silent) {
-      setRadarLoading(true);
-      setRadarError(null);
-    }
-    try {
-      const res = await fetch(`/api/onchain-flow/radar?chain=${chainId}`);
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return;
-      }
-      const body = await readJson<OnChainRadar & { error?: string }>(res);
-      if (id !== radarSeq.current) return;
-      if (!res.ok || body.error) throw new Error(body.error ?? `Permintaan gagal (${res.status})`);
-      setRadar(body);
-      setRadarError(null);
-    } catch (e) {
-      if (id !== radarSeq.current) return;
-      const msg = e instanceof Error ? e.message : "Server terminal tidak menjawab.";
-      if (!silent) setRadarError(msg);
-    } finally {
-      if (id === radarSeq.current) setRadarLoading(false);
-    }
-  }, []);
-
-  const putAna = useCallback((id: string, v: Ana) => {
-    anaRef.current = { ...anaRef.current, [id]: v };
-    setAna(anaRef.current);
-  }, []);
-
-  // Tahap 2: telusuri tiap wallet secara paralel (4 sekaligus); kartu terisi satu per satu
-  const analyzeOne = useCallback(
-    async (it: RadarItem) => {
-      if (anaBusy.current.has(it.id)) return;
-      anaBusy.current.add(it.id);
-      if (anaRef.current[it.id]?.state !== "ok") putAna(it.id, { state: "pending" });
-      try {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            const res = await fetch(`/api/onchain-flow/radar?chain=${it.chain}&address=${it.address}`);
-            const body = await readJson<OnChainRadarAnalysis & { error?: string }>(res);
-            if (!res.ok || body.error) throw new Error(body.error ?? `status ${res.status}`);
-            putAna(it.id, { state: "ok", a: body.analysis, active: body.active, at: Date.now() });
-            return;
-          } catch {
-            if (attempt === 0) await new Promise((r) => setTimeout(r, 900));
-          }
-        }
-        if (anaRef.current[it.id]?.state !== "ok") putAna(it.id, { state: "fail" });
-      } finally {
-        anaBusy.current.delete(it.id);
-      }
-    },
-    [putAna],
-  );
-
-  const analyzeAll = useCallback(
-    async (items: RadarItem[]) => {
-      const todo = items.filter((it) => {
-        const cur = anaRef.current[it.id];
-        return !cur || cur.state === "fail" || (cur.state === "ok" && Date.now() - cur.at > 150_000);
-      });
-      let i = 0;
-      await Promise.all(
-        Array.from({ length: Math.min(4, todo.length) }, async () => {
-          while (i < todo.length) await analyzeOne(todo[i++]);
-        }),
-      );
-    },
-    [analyzeOne],
-  );
-
   useEffect(() => {
-    if (!applied) void loadRadar(chain);
-  }, [applied, chain, loadRadar]);
-
-  useEffect(() => {
-    if (!applied && radar) void analyzeAll(radar.items);
-  }, [applied, radar, analyzeAll]);
-
-  useEffect(() => {
-    if (applied || !live) return;
+    void load();
     const id = setInterval(() => {
-      if (!document.hidden) void loadRadar(chain, true);
-    }, Math.max(Number(liveSec), 60) * 1000);
+      if (!document.hidden) void load(true);
+    }, 300_000);
     return () => clearInterval(id);
-  }, [applied, live, liveSec, chain, loadRadar]);
+  }, [load]);
 
-  const backToRadar = () => {
-    seq.current++;
-    setApplied(null);
-    setData(null);
-    setDataQuery(null);
-    setError(null);
-    setPollError(null);
-    setSel(null);
-    setFresh(null);
-    prevSnap.current = null;
-    lastTrack.current = "";
-  };
-
-  // muat saat alamat/chain/filter berubah; data lama tetap tampil bila masih wallet yang sama
-  useEffect(() => {
-    if (!query) return;
-    const track = `${applied?.chain}:${applied?.address}`;
-    if (track !== lastTrack.current) {
-      lastTrack.current = track;
-      setData(null);
-      setDataQuery(null);
-      setSel(null);
-      setFresh(null);
-      prevSnap.current = null;
-    }
-    void fetchNow("load");
-  }, [query, applied, fetchNow]);
-
-  // Live Update: polling berkala, berhenti saat tab browser tidak terlihat
-  useEffect(() => {
-    if (!live || !query) return;
-    const id = setInterval(() => {
-      if (!document.hidden) void fetchNow("poll");
-    }, Number(liveSec) * 1000);
-    return () => clearInterval(id);
-  }, [live, liveSec, query, fetchNow]);
-
-  useEffect(
-    () => () => {
-      if (freshTimer.current) clearTimeout(freshTimer.current);
-    },
-    [],
-  );
-
-  const track = (value: string, chainId: string) => {
-    const a = value.trim();
-    if (!isEvmAddress(a)) {
-      setAddrError("Alamat EVM tidak valid. Format: 0x diikuti 40 karakter heksadesimal.");
-      return;
-    }
-    setAddrError(null);
-    setAddr(a);
-    setApplied({ address: a.toLowerCase(), chain: chainId });
-  };
+  const picked = snap?.wallets.find((w) => w.item.id === pickedId) ?? null;
+  const graph = picked?.graph ?? null;
+  const dataQuery = picked ? picked.item.id : null;
 
   /* ------------------------------------------------------------ layout graf */
 
-  const graph = data;
   const orderRef = useRef<{ key: string | null; seq: number; map: Map<string, number> }>({ key: null, seq: 0, map: new Map() });
   const layout = useMemo(() => {
     if (!graph) return null;
@@ -549,130 +328,48 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
   const showLabels = (g?.edges.length ?? 0) <= 40 || view.k >= 0.7;
   const hasFlow = !!g && g.edges.length > 0;
   const dim = (id: string, kind: "node" | "edge") => (hl && !(kind === "node" ? hl.nodes : hl.edges).has(id) ? 0.12 : 1);
-
-  const statusBadge = !applied ? (
-    live ? (
-      <span className="chip border border-tick/40 text-tick">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-tick" /> LIVE · radar
-      </span>
-    ) : (
-      <span className="chip">Live off</span>
-    )
-  ) : loading && !g ? (
-    <span className="chip text-fg-dim">Memuat…</span>
-  ) : pollError ? (
-    <span className="chip border border-down/40 text-down">Update gagal</span>
-  ) : live ? (
-    <span className="chip border border-tick/40 text-tick">
-      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-tick" /> LIVE · {liveSec} dtk
-    </span>
-  ) : (
-    <span className="chip">Live off</span>
-  );
-
-  const example = Object.entries(ADDRESS_LABELS).find(([, l]) => l.kind === "whale");
+  const ageMin = snap ? Math.round((Date.now() - snap.lastUpdated) / 60_000) : 0;
 
   return (
     <div className="flex flex-col gap-3">
-      {/* ---------------------------------------------------------- filter bar */}
-      <div className="panel flex flex-col gap-3 p-3 sm:p-4">
-        <form
-          className="flex flex-col gap-2 md:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            track(addr, chain);
-          }}
-        >
-          <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Atau tempel alamat EVM untuk dilacak manual (0x…)" className="input h-10 flex-1 font-mono text-[12.5px]" spellCheck={false} aria-label="Alamat EVM" />
-          <select value={chain} onChange={(e) => setChain(e.target.value)} className="input h-10 md:w-40" aria-label="Chain">
-            {CHAINS.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="btn btn-primary h-10">
-            <Icon name="search" size={16} /> Track
-          </button>
-        </form>
-        {addrError && <p className="text-[12px] text-down">{addrError}</p>}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Seg label="Periode" options={WINDOWS} value={win} onChange={setWin} />
-          <Seg label="Depth" options={DEPTHS} value={depth} onChange={setDepth} />
-          <Seg label="Aset" options={ASSETS} value={asset} onChange={setAsset} />
-          <Seg label="Min / tx" options={MINS} value={minUsd} onChange={setMinUsd} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line/60 pt-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {picked && (
           <button
             type="button"
-            role="switch"
-            aria-checked={live}
-            onClick={() => setLive((v) => !v)}
-            className={`flex h-8 items-center gap-2 rounded-lg border px-3 text-[12px] font-semibold transition ${live ? "border-tick/50 bg-tick/10 text-tick" : "border-line-strong bg-raised text-fg-dim hover:text-fg"}`}
+            className="btn h-8 text-[12px]"
+            onClick={() => {
+              setPickedId(null);
+              setSel(null);
+            }}
           >
-            <span className={`h-2 w-2 rounded-full ${live ? "animate-pulse bg-tick" : "bg-fg-faint"}`} />
-            Live Update
+            ← Radar wallet besar
           </button>
-          {live && <Seg label="Setiap" options={LIVE_SECONDS} value={liveSec} onChange={setLiveSec} />}
-          <button type="button" className="btn h-8 text-[12px]" disabled={applied ? loading || refreshing : radarLoading} onClick={() => (applied ? void fetchNow(g ? "refresh" : "load") : void loadRadar(chain))}>
-            <span className={refreshing || (!applied && radarLoading) ? "inline-block animate-spin" : ""}>⟳</span> Refresh
-          </button>
-          {applied && (
-            <button type="button" className="btn h-8 text-[12px]" onClick={backToRadar}>
-              ← Radar wallet besar
-            </button>
-          )}
-          {statusBadge}
-          <span className="ml-auto text-[11.5px] text-fg-faint">{applied ? (g ? `Last updated ${timeWib(g.at)} WIB${g.stale ? " (data lama)" : ""}` : "") : radar && radar.chain === chain ? `Last updated ${timeWib(radar.at)} WIB${radar.stale ? " (data lama)" : ""}` : ""}</span>
-        </div>
-        {pollError && g && <p className="text-[12px] text-down">Update otomatis gagal: {pollError}. Menampilkan data terakhir yang berhasil dimuat.</p>}
+        )}
+        <p className="text-[11.5px] text-fg-faint">
+          Auto-update every 30 min • Last updated: {snap ? `${dateWib(snap.lastUpdated)} WIB` : "–"}
+          {snap && ageMin > 90 && <span className="ml-1.5 text-[#f0b90b]">(data {Math.round(ageMin / 60)} jam lalu, pembaruan terjadwal mungkin tertunda)</span>}
+        </p>
+        <button type="button" className="btn ml-auto h-8 text-[12px]" disabled={loading} onClick={() => void load()}>
+          <span className={loading ? "inline-block animate-spin" : ""}>⟳</span> Muat ulang
+        </button>
       </div>
 
-      {/* ---------------------------------------------------------- isi */}
-      {!applied ? (
-        <RadarView
-          radar={radar && radar.chain === chain ? radar : null}
-          loading={radarLoading}
-          error={radarError}
-          onlyActive={onlyActive}
-          setOnlyActive={setOnlyActive}
-          ana={ana}
-          onRetry={() => void loadRadar(chain)}
-          onRetryOne={(it) => void analyzeOne(it)}
-          onPick={(it) => {
-            setChain(it.chain);
-            track(it.address, it.chain);
-          }}
-        />
+      {!picked ? (
+        <RadarView snap={snap} loading={loading} error={error} onlyActive={onlyActive} setOnlyActive={setOnlyActive} onRetry={() => void load()} onPick={(w) => setPickedId(w.item.id)} />
       ) : (
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
-        <Panel
-          title="Peta aliran dana"
-          meta={g ? `${g.chainName} · ${g.nodes.length} node · ${g.edges.length} jalur` : ""}
-        >
-          {error && !g ? (
-            <div className="flex min-h-[320px] flex-col items-start justify-center gap-3 p-6">
-              <Notice error>{error}</Notice>
-              <button type="button" className="btn h-8 text-[12px]" onClick={() => void fetchNow("load")}>
-                Coba lagi
-              </button>
-            </div>
-          ) : !g ? (
-            <div className="min-h-[420px]">
-              <p className="px-4 pt-4 text-fg-dim">Menelusuri aliran dana sampai {depth} hop… untuk wallet yang sangat aktif ini bisa memakan 10–30 detik.</p>
-              <SkeletonRows rows={9} />
-            </div>
-          ) : !hasFlow ? (
-            <div className="flex min-h-[320px] flex-col items-start justify-center gap-2 p-6">
-              <p className="font-semibold">Belum ada aliran dana yang cocok.</p>
-              <p className="max-w-lg text-fg-dim">{g.conclusion}</p>
-            </div>
-          ) : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+          <Panel title="Peta aliran dana" meta={g ? `${picked.item.label ?? shortAddress(picked.item.address)} · ${g.nodes.length} node · ${g.edges.length} jalur` : ""}>
+            {!g || !hasFlow ? (
+              <div className="flex min-h-[320px] flex-col items-start justify-center gap-2 p-6">
+                <p className="font-semibold">Tidak ada aliran dana ≥$10K dalam 24 jam terakhir.</p>
+                <p className="max-w-lg text-fg-dim">{picked.analysis.conclusion}</p>
+              </div>
+            ) : (
             <div className="relative">
               {(g.coverage.truncated || g.coverage.partial) && <p className="border-b border-line/60 bg-[#f0b90b]/5 px-4 py-2 text-[11.5px] text-[#f0b90b]">Data sebagian: {g.coverage.notes[0]}</p>}
               <div
                 ref={boxRef}
-                className={`relative h-[64dvh] min-h-[440px] cursor-grab touch-none overflow-hidden active:cursor-grabbing ${loading ? "opacity-60" : ""}`}
+                className={`relative h-[64dvh] min-h-[440px] cursor-grab touch-none overflow-hidden active:cursor-grabbing `}
                 onPointerDown={onPointerDown}
               >
                 {layout && (
@@ -699,17 +396,16 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
                         const dx = (x2 - x1) / 2;
                         const w = Math.min(18, Math.max(1.5, 1.5 + 16 * Math.sqrt(e.usd / maxEdgeUsd)));
                         const color = e.target === "r" ? "var(--color-wallet)" : tgt.kind === "cex" ? "var(--color-down)" : tgt.kind === "dex" ? "var(--color-violet)" : tgt.kind === "bridge" ? "#f0b90b" : "var(--color-tick)";
-                        const isNew = fresh?.edges.has(e.id);
                         const share = e.target === "r" ? e.pct : e.flowPct;
                         const label = `${fmtPct(share)} · ${usd(e.usd)} ${e.tokens[0]?.symbol ?? ""}${e.tokens.length > 1 ? "+" : ""}`;
                         const tw = label.length * 6.1;
-                        const pw = tw + 16 + (isNew ? 34 : 0);
+                        const pw = tw + 16;
                         const mx = (x1 + x2) / 2;
                         const my = (y1 + y2) / 2;
                         const picked = selValid?.type === "edge" && selValid.id === e.id;
                         return (
                           <g key={e.id} opacity={dim(e.id, "edge")} className="transition-opacity">
-                            <path d={`M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`} fill="none" stroke={color} strokeWidth={w} strokeOpacity={picked ? 0.85 : 0.42} strokeLinecap="round" className={isNew ? "animate-pulse" : ""} />
+                            <path d={`M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`} fill="none" stroke={color} strokeWidth={w} strokeOpacity={picked ? 0.85 : 0.42} strokeLinecap="round" />
                             <path d={`M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`} fill="none" stroke="transparent" strokeWidth={Math.max(w, 16)} className="cursor-pointer" onClick={click(() => choose({ type: "edge", id: e.id }))}>
                               <title>{`${nodeName(nodeById.get(e.source)!)} → ${nodeName(tgt)}\n${usd(e.usd)} · ${e.count} tx · ${fmtPct(e.pct)} dari dana node asal`}</title>
                             </path>
@@ -719,11 +415,6 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
                                 <text x={mx - pw / 2 + 8 + tw / 2} y={my + 4} textAnchor="middle" fontSize={10.5} className="fill-fg font-mono">
                                   {label}
                                 </text>
-                                {isNew && (
-                                  <text x={mx + pw / 2 - 8} y={my + 3.5} textAnchor="end" fontSize={9} fontWeight={700} className="fill-tick">
-                                    NEW
-                                  </text>
-                                )}
                               </g>
                             )}
                           </g>
@@ -736,7 +427,6 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
                         const isRoot = n.id === "r";
                         const stroke = isRoot ? "var(--color-tick)" : n.converge ? "var(--color-tick)" : KIND_COLOR[n.kind];
                         const picked = selValid?.type === "node" && selValid.id === n.id;
-                        const isNew = fresh?.nodes.has(n.id);
                         return (
                           <g
                             key={n.id}
@@ -765,14 +455,6 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
                                 </text>
                               </g>
                             )}
-                            {isNew && (
-                              <g transform={`translate(${NODE_W - 34},-9)`} className="animate-pulse">
-                                <rect width={34} height={14} rx={7} fill="var(--color-tick)" />
-                                <text x={17} y={10.5} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#03140c">
-                                  NEW
-                                </text>
-                              </g>
-                            )}
                             <title>{`${nodeName(n)}${n.address ? `\n${n.address}` : ""}\nMasuk ${usd(n.inUsd)} · Keluar ${usd(n.outUsd)} · ${n.txCount} tx`}</title>
                           </g>
                         );
@@ -791,7 +473,6 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
                     Fit
                   </button>
                 </div>
-                {loading && <div className="pointer-events-none absolute top-3 left-3 chip text-tick">Memperbarui…</div>}
                 <div className="pointer-events-none absolute bottom-3 left-3 hidden flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-fg-faint sm:flex">
                   <span>Scroll = zoom · seret = geser · klik node/garis = sorot jalur</span>
                 </div>
@@ -811,23 +492,22 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
                 ))}
               </div>
             </div>
-          )}
-        </Panel>
+            )}
+          </Panel>
 
-        {/* ---------------------------------------------------------- panel kanan */}
-        <div className="flex flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:self-start lg:overflow-y-auto">
-          <Tabs tabs={[["ai", "Kesimpulan AI"], ["tx", `Detail Tx${selValid ? ` (${pathTotals.count})` : ""}`]] as [Side, string][]} value={side} onChange={setSide} className="self-start max-w-full" />
-          {!g ? (
-            <Panel title={side === "ai" ? "Kesimpulan" : "Detail transaksi"}>
-              <Notice>{applied ? (error ? "Menunggu data yang berhasil dimuat." : "Menunggu hasil penelusuran…") : "Track sebuah alamat untuk melihat kesimpulan dan transaksinya."}</Notice>
-            </Panel>
-          ) : side === "ai" ? (
-            <AiPanel g={g} pick={(id) => choose({ type: "node", id })} />
-          ) : (
-            <TxPanel g={g} sel={selValid} nodeById={nodeById} txs={pathTxs} totals={pathTotals} clear={() => setSel(null)} />
-          )}
+          <div className="flex flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:self-start lg:overflow-y-auto">
+            <Tabs tabs={[["ai", "Kesimpulan AI"], ["tx", `Detail Tx${selValid ? ` (${pathTotals.count})` : ""}`]] as [Side, string][]} value={side} onChange={setSide} className="max-w-full self-start" />
+            {!g ? (
+              <Panel title="Kesimpulan">
+                <Notice>Wallet ini tidak punya aliran dana pada periode snapshot.</Notice>
+              </Panel>
+            ) : side === "ai" ? (
+              <AiPanel g={g} pick={(id) => choose({ type: "node", id })} />
+            ) : (
+              <TxPanel g={g} sel={selValid} nodeById={nodeById} txs={pathTxs} totals={pathTotals} clear={() => setSel(null)} />
+            )}
+          </div>
         </div>
-      </div>
       )}
     </div>
   );
@@ -835,71 +515,43 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
 
 /* ---------------------------------------------------------------------- radar wallet besar */
 
-const RISK_RANK: Record<RiskLevel, number> = { High: 2, Medium: 1, Low: 0 };
-
-function RadarView({ radar, loading, error, onlyActive, setOnlyActive, ana, onRetry, onRetryOne, onPick }: { radar: OnChainRadar | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; ana: Record<string, Ana>; onRetry: () => void; onRetryOne: (it: RadarItem) => void; onPick: (it: RadarItem) => void }) {
-  const all = radar?.items ?? [];
-  const total = all.length;
-  const done = all.filter((i) => ana[i.id]?.state === "ok" || ana[i.id]?.state === "fail").length;
-  const settled = total > 0 && done === total;
-  // urutan tetap selama masih menelusuri (kartu tidak berpindah-pindah); setelah selesai: yang aktif & berisiko paling atas
-  const sorted = settled
-    ? [...all].sort((a, b) => {
-        const x = ana[a.id];
-        const y = ana[b.id];
-        const ax = x?.state === "ok" && x.active;
-        const ay = y?.state === "ok" && y.active;
-        if (ax !== ay) return Number(ay) - Number(ax);
-        if (ax && ay && x?.state === "ok" && y?.state === "ok") return RISK_RANK[y.a.risk] - RISK_RANK[x.a.risk] || Math.max(y.a.totalIn, y.a.totalOut) - Math.max(x.a.totalIn, x.a.totalOut);
-        return (b.balanceUsd ?? 0) - (a.balanceUsd ?? 0);
-      })
-    : all;
-  const items = sorted.filter((i) => {
-    if (!onlyActive) return true;
-    const st = ana[i.id];
-    return !(st?.state === "ok" && !st.active);
-  });
+function RadarView({ snap, loading, error, onlyActive, setOnlyActive, onRetry, onPick }: { snap: Snapshot | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; onRetry: () => void; onPick: (w: SnapWallet) => void }) {
+  const items = (snap?.wallets ?? []).filter((w) => !onlyActive || w.active);
   return (
-    <Panel title="Radar wallet besar" meta={radar ? `${radar.chainName} · ${total} wallet · ${done}/${total} ditelusuri` : ""}>
+    <Panel title="Radar wallet besar" meta={snap ? `Ethereum · ${snap.wallets.length} wallet` : ""}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 px-4 py-3">
         <p className="max-w-3xl flex-1 text-[12px] text-fg-dim">
-          Sistem mencari sendiri wallet berdana sangat besar (saldo native dan USDT/USDC terbesar, bursa dan kontrak disaring), lalu menelusuri otomatis ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu untuk melihat graf multi-hop-nya.
+          Wallet berdana sangat besar di Ethereum (saldo native dan USDT/USDC terbesar; bursa dan kontrak disaring) beserta ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu untuk melihat graf multi-hop-nya.
         </p>
         <Seg label="Tampilkan" options={[["all", "Semua"], ["active", "Aktif 24 jam"]] as [string, string][]} value={onlyActive ? "active" : "all"} onChange={(v) => setOnlyActive(v === "active")} />
       </div>
-      {radar && !settled && <div className="h-0.5 bg-raised"><div className="h-full bg-tick transition-all" style={{ width: `${Math.max(6, (done / total) * 100)}%` }} /></div>}
-      {error && !radar ? (
+      {error && !snap ? (
         <div className="flex min-h-[260px] flex-col items-start justify-center gap-3 p-6">
           <Notice error>{error}</Notice>
           <button type="button" className="btn h-8 text-[12px]" onClick={onRetry}>
             Coba lagi
           </button>
         </div>
-      ) : !radar ? (
+      ) : !snap ? (
         <div className="min-h-[320px]">
-          <p className="px-4 pt-4 text-fg-dim">{loading ? "Mencari wallet berdana besar…" : "Menunggu hasil pemindaian…"}</p>
+          <p className="px-4 pt-4 text-fg-dim">{loading ? "Memuat snapshot terbaru…" : "Menunggu snapshot…"}</p>
           <SkeletonRows rows={8} />
-        </div>
-      ) : total === 0 ? (
-        <div className="p-6">
-          <p className="font-semibold">Belum ada wallet besar yang ditemukan.</p>
-          <p className="mt-1 text-fg-dim">Coba chain lain atau tekan Refresh.</p>
         </div>
       ) : items.length === 0 ? (
         <div className="p-6">
-          <p className="font-semibold">Tidak ada wallet besar yang bergerak dalam 24 jam terakhir.</p>
-          <p className="mt-1 text-fg-dim">Pilih Semua untuk melihat wallet yang sedang diam, atau coba chain lain.</p>
+          <p className="font-semibold">{onlyActive ? "Tidak ada wallet besar yang bergerak dalam 24 jam terakhir." : "Snapshot belum memuat wallet."}</p>
+          {onlyActive && <p className="mt-1 text-fg-dim">Pilih Semua untuk melihat wallet yang sedang diam.</p>}
         </div>
       ) : (
-        <div className={`grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3 ${loading ? "opacity-60" : ""}`}>
-          {items.map((it) => (
-            <RadarCard key={it.id} it={it} st={ana[it.id]} onPick={() => onPick(it)} onRetry={() => onRetryOne(it)} />
+        <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((w) => (
+            <RadarCard key={w.item.id} w={w} behind={w.asOf < snap.lastUpdated - 120_000} onPick={() => onPick(w)} />
           ))}
         </div>
       )}
-      {radar && (
+      {snap && (
         <ul className="space-y-1 border-t border-line/60 px-4 py-3 text-[11px] text-fg-faint">
-          {radar.notes.map((n) => (
+          {snap.notes.map((n) => (
             <li key={n}>• {n}</li>
           ))}
         </ul>
@@ -908,12 +560,9 @@ function RadarView({ radar, loading, error, onlyActive, setOnlyActive, ana, onRe
   );
 }
 
-function RadarCard({ it, st, onPick, onRetry }: { it: RadarItem; st: Ana | undefined; onPick: () => void; onRetry: () => void }) {
-  const pending = !st || st.state === "pending";
-  const failed = st?.state === "fail";
-  const a = st?.state === "ok" ? st.a : null;
-  const active = st?.state === "ok" && st.active;
-  const net = a ? a.net : 0;
+function RadarCard({ w, behind, onPick }: { w: SnapWallet; behind: boolean; onPick: () => void }) {
+  const { item: it, analysis: a, active } = w;
+  const net = a.net;
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-raised/40 p-3.5 transition hover:border-line-strong hover:bg-raised/70">
       <div className="flex items-start justify-between gap-2">
@@ -923,18 +572,9 @@ function RadarCard({ it, st, onPick, onRetry }: { it: RadarItem; st: Ana | undef
             {shortAddress(it.address)} <CopyBtn value={it.address} />
           </p>
         </div>
-        {pending ? (
-          <span className="chip animate-pulse text-fg-dim">Menelusuri…</span>
-        ) : failed ? (
-          <span className="chip border border-[#f0b90b]/40 text-[#f0b90b]">Belum teranalisis</span>
-        ) : a && active ? (
-          <RiskBadge level={a.risk} />
-        ) : (
-          <span className="chip">Diam 24 jam</span>
-        )}
+        {active ? <RiskBadge level={a.risk} /> : <span className="chip">Diam 24 jam</span>}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <span className="chip">{it.chainName}</span>
         {it.kind !== "wallet" && <span className="chip">{KIND_LABEL[it.kind]}</span>}
         {it.balanceUsd != null && <span className="chip text-fg">Saldo ≈ {usd(it.balanceUsd)}</span>}
         {it.holdings.slice(0, 2).map((h) => (
@@ -942,26 +582,14 @@ function RadarCard({ it, st, onPick, onRetry }: { it: RadarItem; st: Ana | undef
             {h.symbol} {usd(h.usd)}
           </span>
         ))}
+        {behind && <span className="chip text-fg-faint">data {dateWib(w.asOf)}</span>}
       </div>
       {it.signal && (
         <p className="rounded-lg border border-violet/30 bg-violet/5 px-2.5 py-1.5 text-[11.5px] text-violet">
           Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB
         </p>
       )}
-      {pending ? (
-        <div className="space-y-1.5" aria-hidden>
-          <div className="h-3 w-11/12 animate-pulse rounded bg-raised" />
-          <div className="h-3 w-8/12 animate-pulse rounded bg-raised" />
-          <div className="h-9 animate-pulse rounded-lg bg-raised" />
-        </div>
-      ) : failed ? (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-[12px] text-fg-dim">Analisis pergerakan gagal dimuat (kemungkinan batas API).</p>
-          <button type="button" className="btn h-7 text-[11.5px]" onClick={onRetry}>
-            Coba lagi
-          </button>
-        </div>
-      ) : a && active ? (
+      {active ? (
         <>
           <p className="text-[12.5px] leading-snug">{a.conclusion}</p>
           <div className="grid grid-cols-3 gap-1.5 text-center">
@@ -987,20 +615,20 @@ function RadarCard({ it, st, onPick, onRetry }: { it: RadarItem; st: Ana | undef
             {a.pattern !== "Tidak ada pola dominan" && a.pattern !== "Belum ada aliran" && <span className="chip">{a.pattern}</span>}
             {a.truncated && <span className="chip text-fg-faint">riwayat dipangkas</span>}
           </div>
+          <button type="button" className="btn btn-primary mt-auto h-8 text-[12px]" onClick={onPick}>
+            Lihat aliran multi-hop →
+          </button>
         </>
       ) : (
         <p className="text-[12px] text-fg-dim">Tidak ada pergerakan ≥$10K dalam 24 jam terakhir. Dana diam; bisa jadi simpanan jangka panjang.</p>
       )}
-      <button type="button" className="btn btn-primary mt-auto h-8 text-[12px]" onClick={onPick}>
-        Lihat aliran multi-hop →
-      </button>
     </div>
   );
 }
 
 /* ---------------------------------------------------------------------- panel kesimpulan */
 
-function AiPanel({ g, pick }: { g: OnChainFlowData; pick: (id: string) => void }) {
+function AiPanel({ g, pick }: { g: FlowGraph; pick: (id: string) => void }) {
   const s = g.summary;
   return (
     <div className="flex flex-col gap-3">
@@ -1101,7 +729,7 @@ function DestRow({ d, onClick }: { d: Destination; onClick: () => void }) {
 
 /* ---------------------------------------------------------------------- panel detail transaksi */
 
-function TxPanel({ g, sel, nodeById, txs, totals, clear }: { g: OnChainFlowData; sel: Sel; nodeById: Map<string, FlowNode>; txs: FlowTx[]; totals: { count: number; usd: number }; clear: () => void }) {
+function TxPanel({ g, sel, nodeById, txs, totals, clear }: { g: FlowGraph; sel: Sel; nodeById: Map<string, FlowNode>; txs: FlowTx[]; totals: { count: number; usd: number }; clear: () => void }) {
   if (!sel) {
     return (
       <Panel title="Detail transaksi">

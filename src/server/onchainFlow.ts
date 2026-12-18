@@ -125,6 +125,23 @@ const BSC_PRICED: Record<string, number | string> = {
 
 /* ---------------------------------------------------------------- Blockscout */
 
+/** Panggil Blockscout dengan 2x ulang cepat bila server menjawab 5xx atau koneksi gagal (4xx tidak diulang). */
+export async function scoutRetry<T>(host: string, path: string): Promise<T> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await scout<T>(host, path);
+    } catch (error) {
+      last = error;
+      const msg = error instanceof Error ? error.message : "";
+      const status = /menjawab (\d{3})/.exec(msg)?.[1];
+      if (status && Number(status) < 500) throw error;
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+    }
+  }
+  throw last;
+}
+
 interface Page<T> {
   items: T[];
   next_page_params: Record<string, string | number> | null;
@@ -159,7 +176,7 @@ async function pagesSince<T extends { timestamp: string }>(host: string, path: s
   const items: T[] = [];
   let q = "";
   for (let i = 0; i < maxPages; i++) {
-    const page = await scout<Page<T>>(host, `${path}${q ? (path.includes("?") ? "&" : "?") + q : ""}`);
+    const page = await scoutRetry<Page<T>>(host, `${path}${q ? (path.includes("?") ? "&" : "?") + q : ""}`);
     items.push(...page.items);
     const last = page.items[page.items.length - 1];
     if (!page.next_page_params) return { items, truncated: false };
@@ -346,7 +363,9 @@ async function getRaw(chain: FlowChain, addr: string, mode: "both" | "out", wind
   const maxPages = fast ? 2 : mode === "both" ? 6 : 2;
   const nativePx = px[chain.gecko] ?? null;
   const key = `flow:raw:${chain.id}:${addr}:${mode}:${windowId}${fast ? ":f" : ""}`;
-  const { value } = await cached(key, mode === "both" ? RAW_TTL_ROOT : RAW_TTL_HOP, () => (chain.host ? bsRaw(chain, addr, mode, since, maxPages, nativePx) : esRaw(chain, addr, mode, since, maxPages, px)));
+  const { value, stale } = await cached(key, mode === "both" ? RAW_TTL_ROOT : RAW_TTL_HOP, () => (chain.host ? bsRaw(chain, addr, mode, since, maxPages, nativePx) : esRaw(chain, addr, mode, since, maxPages, px)));
+  // data lama dari cache memori tidak boleh menyamar sebagai data baru (penting untuk waktu "terakhir diperbarui" snapshot)
+  if (stale) throw new FlowError("Sumber data gagal; data lama tidak dipakai.", 502);
   return value;
 }
 

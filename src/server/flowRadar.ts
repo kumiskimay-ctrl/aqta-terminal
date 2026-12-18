@@ -1,9 +1,8 @@
 import { isEvmAddress } from "@/lib/assets";
 import { labelOf } from "@/lib/labels";
-import type { EntityKind } from "@/lib/onchainFlow";
-import { SCOUTS, scout, units } from "./blockscout";
-import { cached } from "./cache";
-import { type BsAddr, entityOf, FLOW_CHAINS, flowReport, geckoPrices } from "./onchainFlow";
+import type { EntityKind, FlowGraph } from "@/lib/onchainFlow";
+import { units } from "./blockscout";
+import { type BsAddr, entityOf, FLOW_CHAINS, geckoPrices, scoutRetry } from "./onchainFlow";
 import { ensureWhaleWatcher, whaleSnapshot } from "./whales";
 
 /**
@@ -67,10 +66,6 @@ export interface RadarItem {
   holdings: { symbol: string; usd: number }[];
   signal: { text: string; usd: number; t: number } | null;
 }
-export interface RadarAnalysisResult {
-  analysis: RadarAnalysis;
-  active: boolean;
-}
 export interface RadarData {
   chain: string;
   chainName: string;
@@ -98,7 +93,7 @@ async function listPages<T>(host: string, path: string, pages: number): Promise<
   let q = "";
   let rate: number | null = null;
   for (let i = 0; i < pages; i++) {
-    const page = await scout<Page<T>>(host, `${path}${q ? (path.includes("?") ? "&" : "?") + q : ""}`);
+    const page = await scoutRetry<Page<T>>(host, `${path}${q ? (path.includes("?") ? "&" : "?") + q : ""}`);
     items.push(...page.items);
     if (i === 0 && page.exchange_rate) rate = Number(page.exchange_rate);
     if (!page.next_page_params) break;
@@ -115,7 +110,7 @@ interface Cand {
   signal: { text: string; usd: number; t: number } | null;
 }
 
-export async function radar(chainId: string): Promise<RadarData> {
+export async function discover(chainId: string): Promise<RadarData> {
   const chain = FLOW_CHAINS.find((c) => c.id === chainId);
   if (!chain) throw new Error("chain tidak didukung");
   const notes: string[] = [];
@@ -214,30 +209,22 @@ export async function radar(chainId: string): Promise<RadarData> {
   return { chain: chain.id, chainName: chain.name, items, universe, at: Date.now(), notes };
 }
 
-/** Tahap 2: telusuri satu wallet (24 jam, 1 hop, mode cepat) dan ringkas jadi analisis kartu. */
-export async function analyzeWallet(chainId: string, address: string): Promise<RadarAnalysisResult> {
-  const g = await flowReport({ address, chain: chainId, window: "24h", depth: 1, asset: "all", minUsd: 10_000 }, { fast: true });
+/** Ringkas satu graf aliran dana menjadi analisis untuk kartu radar. */
+export function summarize(g: FlowGraph): RadarAnalysis {
   const top = g.destinations[0];
   return {
-    active: g.edges.length > 0,
-    analysis: {
-      conclusion: g.conclusion,
-      risk: g.risk.level,
-      totalIn: g.summary.totalIn,
-      totalOut: g.summary.totalOut,
-      net: g.summary.net,
-      cexShare: g.summary.cexShare,
-      dexShare: g.summary.dexShare,
-      bridgeShare: g.summary.bridgeShare,
-      pattern: g.primaryPattern,
-      topDest: top ? { name: top.label ?? `${top.address?.slice(0, 6)}…${top.address?.slice(-4)}`, pct: top.pct, kind: top.kind } : null,
-      txCount: g.edges.reduce((sum, e) => sum + e.count, 0),
-      lastT: g.summary.lastT,
-      truncated: g.coverage.truncated,
-    },
+    conclusion: g.conclusion,
+    risk: g.risk.level,
+    totalIn: g.summary.totalIn,
+    totalOut: g.summary.totalOut,
+    net: g.summary.net,
+    cexShare: g.summary.cexShare,
+    dexShare: g.summary.dexShare,
+    bridgeShare: g.summary.bridgeShare,
+    pattern: g.primaryPattern,
+    topDest: top ? { name: top.label ?? `${top.address?.slice(0, 6)}…${top.address?.slice(-4)}`, pct: top.pct, kind: top.kind } : null,
+    txCount: g.edges.reduce((sum, e) => sum + e.count, 0),
+    lastT: g.summary.lastT,
+    truncated: g.coverage.truncated,
   };
 }
-
-export const radarCached = (chainId: string) => cached(`flow:radar:${chainId}`, 180_000, () => radar(chainId));
-export const analyzeCached = (chainId: string, address: string) => cached(`flow:ana:${chainId}:${address}`, 180_000, () => analyzeWallet(chainId, address));
-export const RADAR_CHAINS = SCOUTS.map((c) => c.id as string).concat("bsc");

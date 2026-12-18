@@ -7,7 +7,7 @@ import type { ProtocolDetail } from "@/app/api/defi/protocol/route";
 import type { YieldData, YieldRow } from "@/app/api/defi/yields/route";
 import { Icon } from "@/components/icons";
 import { LwChart } from "@/components/LwChart";
-import { Treemap } from "@/components/Treemap";
+import { RankBars } from "@/components/RankBars";
 import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { pct, price, usd } from "@/lib/format";
 import type { DefiData } from "@/lib/types";
@@ -51,16 +51,8 @@ function Overview({ onOpen }: { onOpen: (slug: string) => void }) {
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel title="TVL per chain" meta={freshness(data, error)}>
           <div className="p-2">
-            <Treemap
-              items={data.chains.slice(0, 40).map((c) => ({ id: c.name, weight: c.tvl, change: null, label: c.name, sub: usd(c.tvl), color: `color-mix(in srgb, var(--color-tick) ${Math.round(16 + 52 * Math.sqrt(c.tvl / data.chains[0].tvl))}%, var(--color-raised))` }))}
-              format={() => ""}
-              groupSmall={0.012}
-              formatWeight={usd}
-              className="h-[460px] rounded-xl"
-            />
-            <p className="px-2 pb-1 pt-2 text-xs text-fg-dim">
-              Total TVL {usd(data.chains.reduce((t, c) => t + c.tvl, 0))}. Tiga chain teratas menguasai {((data.chains.slice(0, 3).reduce((t, c) => t + c.tvl, 0) / data.chains.reduce((t, c) => t + c.tvl, 0)) * 100).toFixed(0)}%. Semakin terang warna, semakin besar TVL. Arahkan kursor untuk detail. Diperbarui otomatis tiap 2 menit.
-            </p>
+            <RankBars items={data.chains.slice(0, 40).map((c) => ({ id: c.name, label: c.name, value: c.tvl }))} format={usd} valueLabel="TVL" />
+            <p className="px-3 pb-1 pt-1 text-xs text-fg-faint">Diperbarui otomatis tiap 2 menit. Arahkan kursor ke baris untuk detail.</p>
           </div>
         </Panel>
         <Panel title="Protokol berdasarkan TVL" meta={`${protos.length} protokol`} className="max-h-[520px]">
@@ -278,7 +270,7 @@ function Stables() {
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Panel title="Dominasi stablecoin">
         <div className="p-2">
-          <Treemap items={data.stables.slice(0, 25).map((s) => ({ id: s.symbol + s.name, weight: s.supply, change: s.price != null ? (s.price - 1) * 400 : null, label: s.symbol, sub: usd(s.supply) }))} format={() => ""} range={2} groupSmall={0.012} formatWeight={usd} className="h-[460px] rounded-xl" />
+          <RankBars items={data.stables.slice(0, 40).map((x) => ({ id: x.symbol + x.name, label: x.symbol, sub: x.name, value: x.supply, change: x.price != null ? (x.price - 1) * 100 : null }))} format={usd} valueLabel="Suplai" changeLabel="Peg" />
         </div>
       </Panel>
       <Panel title="Semua stablecoin" meta={`Total ${usd(total)}`} className="max-h-[480px]">
@@ -304,7 +296,7 @@ function Dex() {
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Panel title="Pangsa volume DEX 24j">
         <div className="p-2">
-          <Treemap items={data.dexs.slice(0, 40).map((d) => ({ id: d.name, weight: d.vol24h, change: d.ch1d, label: d.name, sub: usd(d.vol24h) }))} format={(n) => pct(n, 1)} range={30} groupSmall={0.012} formatWeight={usd} className="h-[460px] rounded-xl" />
+          <RankBars items={data.dexs.slice(0, 40).map((d) => ({ id: d.name, label: d.name, value: d.vol24h, change: d.ch1d }))} format={usd} valueLabel="Volume 24j" changeLabel="1j" />
         </div>
       </Panel>
       <Panel title="Peringkat DEX" className="max-h-[480px]">

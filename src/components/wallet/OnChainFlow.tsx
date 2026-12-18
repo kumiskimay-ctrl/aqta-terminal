@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { OnChainRadar } from "@/app/api/onchain-flow/radar/route";
 import type { OnChainFlowData } from "@/app/api/onchain-flow/route";
 import { Icon } from "@/components/icons";
 import { Notice, Panel, SkeletonRows, Tabs } from "@/components/ui";
@@ -8,6 +9,7 @@ import { isEvmAddress, shortAddress } from "@/lib/assets";
 import { amount, dateWib, timeWib, usd } from "@/lib/format";
 import { ADDRESS_LABELS } from "@/lib/labels";
 import type { Destination, EntityKind, FlowAsset, FlowEdge, FlowNode, FlowTx, FlowWindow, RiskLevel } from "@/lib/onchainFlow";
+import type { RadarItem } from "@/server/flowRadar";
 
 /**
  * Tab "On-Chain Flow": graf aliran dana multi-hop (sumber → wallet dilacak → cabang → titik kumpul)
@@ -124,6 +126,12 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
   const [pollError, setPollError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<{ edges: Set<string>; nodes: Set<string> } | null>(null);
 
+  const [radar, setRadar] = useState<OnChainRadar | null>(null);
+  const [radarLoading, setRadarLoading] = useState(false);
+  const [radarError, setRadarError] = useState<string | null>(null);
+  const [onlyActive, setOnlyActive] = useState(false);
+  const radarSeq = useRef(0);
+
   const [sel, setSel] = useState<Sel>(null);
   const [side, setSide] = useState<Side>("ai");
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
@@ -194,6 +202,58 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
       }
     }
   }, []);
+
+  // Radar: sistem mencari sendiri wallet berdana besar lalu menelusuri pergerakannya (tanpa perlu alamat)
+  const loadRadar = useCallback(async (chainId: string, silent = false) => {
+    const id = ++radarSeq.current;
+    if (!silent) {
+      setRadarLoading(true);
+      setRadarError(null);
+    }
+    try {
+      const res = await fetch(`/api/onchain-flow/radar?chain=${chainId}`);
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+      const body = (await res.json()) as OnChainRadar & { error?: string };
+      if (id !== radarSeq.current) return;
+      if (!res.ok || body.error) throw new Error(body.error ?? `Permintaan gagal (${res.status})`);
+      setRadar(body);
+      setRadarError(null);
+    } catch (e) {
+      if (id !== radarSeq.current) return;
+      const msg = e instanceof Error ? e.message : "Server terminal tidak menjawab.";
+      if (!silent) setRadarError(msg);
+    } finally {
+      if (id === radarSeq.current) setRadarLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!applied) void loadRadar(chain);
+  }, [applied, chain, loadRadar]);
+
+  useEffect(() => {
+    if (applied || !live) return;
+    const id = setInterval(() => {
+      if (!document.hidden) void loadRadar(chain, true);
+    }, Math.max(Number(liveSec), 60) * 1000);
+    return () => clearInterval(id);
+  }, [applied, live, liveSec, chain, loadRadar]);
+
+  const backToRadar = () => {
+    seq.current++;
+    setApplied(null);
+    setData(null);
+    setDataQuery(null);
+    setError(null);
+    setPollError(null);
+    setSel(null);
+    setFresh(null);
+    prevSnap.current = null;
+    lastTrack.current = "";
+  };
 
   // muat saat alamat/chain/filter berubah; data lama tetap tampil bila masih wallet yang sama
   useEffect(() => {
@@ -424,7 +484,15 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
   const hasFlow = !!g && g.edges.length > 0;
   const dim = (id: string, kind: "node" | "edge") => (hl && !(kind === "node" ? hl.nodes : hl.edges).has(id) ? 0.12 : 1);
 
-  const statusBadge = !applied ? null : loading && !g ? (
+  const statusBadge = !applied ? (
+    live ? (
+      <span className="chip border border-tick/40 text-tick">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-tick" /> LIVE · radar
+      </span>
+    ) : (
+      <span className="chip">Live off</span>
+    )
+  ) : loading && !g ? (
     <span className="chip text-fg-dim">Memuat…</span>
   ) : pollError ? (
     <span className="chip border border-down/40 text-down">Update gagal</span>
@@ -449,7 +517,7 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
             track(addr, chain);
           }}
         >
-          <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Alamat EVM yang dilacak (0x…)" className="input h-10 flex-1 font-mono text-[12.5px]" spellCheck={false} aria-label="Alamat EVM" />
+          <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Atau tempel alamat EVM untuk dilacak manual (0x…)" className="input h-10 flex-1 font-mono text-[12.5px]" spellCheck={false} aria-label="Alamat EVM" />
           <select value={chain} onChange={(e) => setChain(e.target.value)} className="input h-10 md:w-40" aria-label="Chain">
             {CHAINS.map(([id, name]) => (
               <option key={id} value={id}>
@@ -480,39 +548,41 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
             Live Update
           </button>
           {live && <Seg label="Setiap" options={LIVE_SECONDS} value={liveSec} onChange={setLiveSec} />}
-          <button type="button" className="btn h-8 text-[12px]" disabled={!applied || loading || refreshing} onClick={() => void fetchNow(g ? "refresh" : "load")}>
-            <span className={refreshing ? "inline-block animate-spin" : ""}>⟳</span> Refresh
+          <button type="button" className="btn h-8 text-[12px]" disabled={applied ? loading || refreshing : radarLoading} onClick={() => (applied ? void fetchNow(g ? "refresh" : "load") : void loadRadar(chain))}>
+            <span className={refreshing || (!applied && radarLoading) ? "inline-block animate-spin" : ""}>⟳</span> Refresh
           </button>
+          {applied && (
+            <button type="button" className="btn h-8 text-[12px]" onClick={backToRadar}>
+              ← Radar wallet besar
+            </button>
+          )}
           {statusBadge}
-          <span className="ml-auto text-[11.5px] text-fg-faint">{g ? `Last updated ${timeWib(g.at)} WIB${g.stale ? " (data lama)" : ""}` : ""}</span>
+          <span className="ml-auto text-[11.5px] text-fg-faint">{applied ? (g ? `Last updated ${timeWib(g.at)} WIB${g.stale ? " (data lama)" : ""}` : "") : radar && radar.chain === chain ? `Last updated ${timeWib(radar.at)} WIB${radar.stale ? " (data lama)" : ""}` : ""}</span>
         </div>
         {pollError && g && <p className="text-[12px] text-down">Update otomatis gagal: {pollError}. Menampilkan data terakhir yang berhasil dimuat.</p>}
       </div>
 
       {/* ---------------------------------------------------------- isi */}
+      {!applied ? (
+        <RadarView
+          radar={radar && radar.chain === chain ? radar : null}
+          loading={radarLoading}
+          error={radarError}
+          onlyActive={onlyActive}
+          setOnlyActive={setOnlyActive}
+          onRetry={() => void loadRadar(chain)}
+          onPick={(it) => {
+            setChain(it.chain);
+            track(it.address, it.chain);
+          }}
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
         <Panel
           title="Peta aliran dana"
           meta={g ? `${g.chainName} · ${g.nodes.length} node · ${g.edges.length} jalur` : ""}
         >
-          {!applied ? (
-            <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 p-6 text-center">
-              <Icon name="pulse" size={34} />
-              <p className="max-w-md text-fg-dim">Tempel alamat wallet EVM lalu klik Track untuk menelusuri ke mana dananya mengalir: sumber, wallet perantara, sampai titik kumpul seperti bursa, DEX, atau bridge.</p>
-              {example && (
-                <button
-                  type="button"
-                  className="btn h-8 text-[12px]"
-                  onClick={() => {
-                    setChain("ethereum");
-                    track(example[0], "ethereum");
-                  }}
-                >
-                  Coba: {example[1].name} ({shortAddress(example[0])})
-                </button>
-              )}
-            </div>
-          ) : error && !g ? (
+          {error && !g ? (
             <div className="flex min-h-[320px] flex-col items-start justify-center gap-3 p-6">
               <Notice error>{error}</Notice>
               <button type="button" className="btn h-8 text-[12px]" onClick={() => void fetchNow("load")}>
@@ -690,6 +760,124 @@ export default function OnChainFlow({ initial = "" }: { initial?: string }) {
           )}
         </div>
       </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- radar wallet besar */
+
+function RadarView({ radar, loading, error, onlyActive, setOnlyActive, onRetry, onPick }: { radar: OnChainRadar | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; onRetry: () => void; onPick: (it: RadarItem) => void }) {
+  const items = (radar?.items ?? []).filter((i) => !onlyActive || i.active);
+  return (
+    <Panel
+      title="Radar wallet besar"
+      meta={radar ? `${radar.chainName} · ${radar.scanned} wallet ditelusuri dari ±${radar.universe} kandidat` : ""}
+    >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 px-4 py-3">
+        <p className="max-w-3xl flex-1 text-[12px] text-fg-dim">
+          Sistem mencari sendiri wallet berdana sangat besar (saldo native dan USDT/USDC terbesar, bursa dan kontrak disaring), lalu menelusuri otomatis ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu untuk melihat graf multi-hop-nya.
+        </p>
+        <Seg label="Tampilkan" options={[["all", "Semua"], ["active", "Aktif 24 jam"]] as [string, string][]} value={onlyActive ? "active" : "all"} onChange={(v) => setOnlyActive(v === "active")} />
+      </div>
+      {error && !radar ? (
+        <div className="flex min-h-[260px] flex-col items-start justify-center gap-3 p-6">
+          <Notice error>{error}</Notice>
+          <button type="button" className="btn h-8 text-[12px]" onClick={onRetry}>
+            Coba lagi
+          </button>
+        </div>
+      ) : !radar ? (
+        <div className="min-h-[320px]">
+          <p className="px-4 pt-4 text-fg-dim">{loading ? "Memindai wallet terbesar dan menelusuri pergerakannya… pemindaian pertama bisa memakan 15–40 detik." : "Menunggu hasil pemindaian…"}</p>
+          <SkeletonRows rows={8} />
+        </div>
+      ) : items.length === 0 ? (
+        <div className="p-6">
+          <p className="font-semibold">{onlyActive ? "Tidak ada wallet besar yang bergerak dalam 24 jam terakhir." : "Belum ada wallet besar yang ditemukan."}</p>
+          <p className="mt-1 text-fg-dim">{onlyActive ? "Pilih Semua untuk melihat wallet yang sedang diam, atau coba chain lain." : "Coba chain lain atau tekan Refresh."}</p>
+        </div>
+      ) : (
+        <div className={`grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3 ${loading ? "opacity-60" : ""}`}>
+          {items.map((it) => (
+            <RadarCard key={it.id} it={it} onPick={() => onPick(it)} />
+          ))}
+        </div>
+      )}
+      {radar && (
+        <ul className="space-y-1 border-t border-line/60 px-4 py-3 text-[11px] text-fg-faint">
+          {radar.notes.map((n) => (
+            <li key={n}>• {n}</li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function RadarCard({ it, onPick }: { it: RadarItem; onPick: () => void }) {
+  const a = it.analysis;
+  const net = a ? a.net : 0;
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-raised/40 p-3.5 transition hover:border-line-strong hover:bg-raised/70">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{it.label ?? shortAddress(it.address)}</p>
+          <p className="flex items-center gap-1 font-mono text-[11px] text-fg-faint">
+            {shortAddress(it.address)} <CopyBtn value={it.address} />
+          </p>
+        </div>
+        {a && it.active ? <RiskBadge level={a.risk} /> : !a ? <span className="chip border border-[#f0b90b]/40 text-[#f0b90b]">Belum teranalisis</span> : <span className="chip">Diam 24 jam</span>}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <span className="chip">{it.chainName}</span>
+        {it.kind !== "wallet" && <span className="chip">{KIND_LABEL[it.kind]}</span>}
+        {it.balanceUsd != null && <span className="chip text-fg">Saldo ≈ {usd(it.balanceUsd)}</span>}
+        {it.holdings.slice(0, 2).map((h) => (
+          <span key={h.symbol} className="chip">
+            {h.symbol} {usd(h.usd)}
+          </span>
+        ))}
+      </div>
+      {it.signal && (
+        <p className="rounded-lg border border-violet/30 bg-violet/5 px-2.5 py-1.5 text-[11.5px] text-violet">
+          Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB
+        </p>
+      )}
+      {a && it.active ? (
+        <>
+          <p className="text-[12.5px] leading-snug">{a.conclusion}</p>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            {[
+              ["In", usd(a.totalIn), "text-wallet"],
+              ["Out", usd(a.totalOut), "text-tick"],
+              ["Net", `${net > 0 ? "+" : net < 0 ? "−" : ""}${usd(Math.abs(net))}`, net > 0 ? "text-up" : net < 0 ? "text-down" : "text-fg-dim"],
+            ].map(([k, v, c]) => (
+              <div key={k} className="rounded-lg bg-panel/70 px-2 py-1.5">
+                <p className="text-[10px] text-fg-faint">{k}</p>
+                <p className={`font-mono text-[12.5px] font-semibold ${c}`}>{v}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {a.topDest && (
+              <span className="chip">
+                → {a.topDest.name} {fmtPct(a.topDest.pct)}
+              </span>
+            )}
+            {a.cexShare > 0 && <span className="chip border border-down/40 text-down">Bursa {fmtPct(a.cexShare)}</span>}
+            {a.dexShare > 0 && <span className="chip border border-violet/40 text-violet">DEX {fmtPct(a.dexShare)}</span>}
+            {a.pattern !== "Tidak ada pola dominan" && a.pattern !== "Belum ada aliran" && <span className="chip">{a.pattern}</span>}
+          </div>
+        </>
+      ) : !a ? (
+        <p className="text-[12px] text-fg-dim">Analisis pergerakan gagal dimuat (kemungkinan batas API). Tekan Refresh, atau klik tombol di bawah untuk menelusurinya langsung.</p>
+      ) : (
+        <p className="text-[12px] text-fg-dim">Tidak ada pergerakan ≥$10K dalam 24 jam terakhir. Dana diam; bisa jadi simpanan jangka panjang.</p>
+      )}
+      <button type="button" className="btn btn-primary mt-auto h-8 text-[12px]" onClick={onPick}>
+        Lihat aliran multi-hop →
+      </button>
     </div>
   );
 }

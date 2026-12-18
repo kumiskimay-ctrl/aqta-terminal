@@ -72,7 +72,7 @@ const KNOWN: Record<string, { name: string; kind: EntityKind }> = {
   "0x000000000000000000000000000000000000dead": { name: "Burn (dead)", kind: "burn" },
 };
 
-interface BsAddr {
+export interface BsAddr {
   hash: string;
   is_contract?: boolean | null;
   name?: string | null;
@@ -102,7 +102,7 @@ function mergeEntity(map: Map<string, Entity>, address: string, next: Entity) {
 /* ---------------------------------------------------------------- harga */
 
 const GECKO_IDS = "ethereum,polygon-ecosystem-token,binancecoin,bitcoin,pancakeswap-token";
-async function geckoPrices(): Promise<Record<string, number>> {
+export async function geckoPrices(): Promise<Record<string, number>> {
   try {
     const { value } = await cached("flow:px", 120_000, () => getJson<Record<string, { usd?: number }>>(`${GECKO}/simple/price?ids=${GECKO_IDS}&vs_currencies=usd`, { headers: geckoHeaders() }));
     return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => (typeof v.usd === "number" ? [[k, v.usd]] : [])));
@@ -334,7 +334,7 @@ const RAW_TTL_HOP = 60_000;
 const BUDGET_MS = 24_000;
 const MAX_EXTRA_FETCH = 22;
 
-async function pool<T>(items: T[], size: number, fn: (x: T) => Promise<void>) {
+export async function pool<T>(items: T[], size: number, fn: (x: T) => Promise<void>) {
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
     while (i < items.length) await fn(items[i++]);

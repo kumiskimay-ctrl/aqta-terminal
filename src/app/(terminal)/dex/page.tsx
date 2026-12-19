@@ -6,16 +6,14 @@ import type { PoolDetail, PoolTrade } from "@/app/api/dex/pool/route";
 import type { PoolsData } from "@/app/api/dex/pools/route";
 import type { DexSearchData, SearchPair } from "@/app/api/dex/search/route";
 import { ago } from "@/components/alerts/time";
-import { AlphaScanner } from "@/components/AlphaScanner";
 import { Icon } from "@/components/icons";
 import { LwChart } from "@/components/LwChart";
 import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { price, usd } from "@/lib/format";
 import type { PoolRow } from "@/server/gecko-terminal";
 
-type Tab = "alpha" | "trending" | "new" | "top" | "search";
+type Tab = "trending" | "new" | "top" | "search";
 const TABS: [Tab, string][] = [
-  ["alpha", "Alpha scanner"],
   ["trending", "Trending"],
   ["new", "Pool baru"],
   ["top", "Volume teratas"],
@@ -93,7 +91,7 @@ function Pressure({ buys, sells, wide = false }: { buys: number; sells: number; 
   );
 }
 
-/** Tautan swap resmi (Uniswap, Jupiter, PancakeSwap, dll). AQUANT LABS tidak menyimpan kunci atau dana. */
+/** Tautan swap resmi (Uniswap, Jupiter, PancakeSwap, dll). AQUANT LAB tidak menyimpan kunci atau dana. */
 function swapLink(net: string, token: string): [string, string] | null {
   const uni: Record<string, string> = { eth: "mainnet", ethereum: "mainnet", base: "base", arbitrum: "arbitrum", polygon_pos: "polygon", polygon: "polygon", avax: "avalanche", avalanche: "avalanche" };
   if (uni[net]) return ["Uniswap", `https://app.uniswap.org/swap?chain=${uni[net]}&outputCurrency=${token}`];
@@ -490,7 +488,7 @@ function PoolView({ net, addr, onBack }: { net: string; addr: string; onBack: ()
                   {
                     kind: "histogram",
                     scale: "vol",
-                    color: "#9aa7a1",
+                    color: "#8b96a8",
                     data: data.candles.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(34,211,154,0.35)" : "rgba(255,79,107,0.35)" })),
                   },
                 ]}
@@ -539,7 +537,7 @@ function Inner() {
       ) : (
         <>
           <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/dex?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
-          {tab === "alpha" ? <AlphaScanner onOpen={open} /> : tab === "search" ? <Search initial={params.get("q") ?? ""} onOpen={open} /> : <PoolList key={tab} kind={tab} onOpen={open} />}
+          {tab === "search" ? <Search initial={params.get("q") ?? ""} onOpen={open} /> : <PoolList key={tab} kind={tab} onOpen={open} />}
         </>
       )}
     </div>

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Kebijakan privasi · AQUANT LABS" };
+export const metadata: Metadata = { title: "Kebijakan privasi · AQUANT LAB" };
 
 export default function PrivacyPage() {
   return (
     <LegalPage title="Kebijakan privasi" updated="26 November 2026">
       <p>
-        AQUANT LABS adalah dasbor data pasar kripto, saham IDX, dan makro yang gratis. Halaman ini menjelaskan data apa yang kami pakai saat Anda masuk dengan
+        AQUANT LAB adalah dasbor data pasar kripto, saham IDX, dan makro yang gratis. Halaman ini menjelaskan data apa yang kami pakai saat Anda masuk dengan
         akun Google, dan apa yang tidak kami lakukan dengan data itu.
       </p>
       <h2>Data yang kami terima dari Google</h2>
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         <li>Nama dan foto profil yang ditampilkan Google.</li>
       </ul>
       <p>
-        Kami hanya meminta izin dasar <code>openid</code>, <code>email</code>, dan <code>profile</code>. AQUANT LABS tidak bisa membaca Gmail, Drive, kontak, kalender,
+        Kami hanya meminta izin dasar <code>openid</code>, <code>email</code>, dan <code>profile</code>. AQUANT LAB tidak bisa membaca Gmail, Drive, kontak, kalender,
         atau data Google lain milik Anda.
       </p>
       <h2>Cara kami memakai data itu</h2>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
       </p>
       <h2>Menghapus akses</h2>
       <p>
-        Anda bisa mencabut akses AQUANT LABS kapan saja di <a className="text-tick underline" href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+        Anda bisa mencabut akses AQUANT LAB kapan saja di <a className="text-tick underline" href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
         Karena kami tidak menyimpan data Anda di server, tidak ada data lain yang perlu dihapus.
       </p>
       <h2>Perubahan</h2>

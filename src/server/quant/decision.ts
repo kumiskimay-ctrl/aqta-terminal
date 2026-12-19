@@ -28,7 +28,7 @@ export interface Calib {
   bucket: string;
   n: number;
   nEff: number;
-  /** win-rate setelah shrinkage ke 50% (prior 'tidak ada edge', kekuatan 60 sampel efektif) */
+  /** win-rate setelah shrinkage ke 50% (prior 'tidak ada edge', kekuatan 120 sampel efektif) */
   winRate: number;
   rawWinRate: number;
   rawExpectancy: number;
@@ -214,7 +214,8 @@ function compositeAt(F: FactorSet, t: number, w: number[]): number {
     num += w[i] * v;
     den += Math.abs(w[i]);
   }
-  return den > 0 ? num / den : 0;
+  // penyusutan halus: bila total bobot (kekuatan bukti) kecil, skor otomatis mendekati 0
+  return den > 0 ? num / (den + 0.05) : 0;
 }
 
 const TH = 0.25;
@@ -265,7 +266,7 @@ async function compute(coin: string): Promise<QuantDecision> {
     const nEff = Math.max(1, n / H);
     const wins = xs.filter((v) => v > 0).length;
     const raw = n ? wins / n : 0.5;
-    const lam = nEff / (nEff + 60);
+    const lam = nEff / (nEff + 120);
     const shr = 0.5 + lam * (raw - 0.5);
     const w = wilson(Math.round(shr * nEff), nEff);
     const ws = xs.filter((v) => v > 0);

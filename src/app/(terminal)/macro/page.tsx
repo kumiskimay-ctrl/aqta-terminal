@@ -271,7 +271,7 @@ function CurveChart({ points }: { points: CurvePoint[] }) {
         </text>
       ))}
       <polygon points={`${x(0)},${H - pad.b} ${line("now")} ${x(points.length - 1)},${H - pad.b}`} fill="url(#yc)" />
-      <polyline points={line("y1")} fill="none" stroke="#9aa7a1" strokeWidth="1.5" strokeDasharray="2 4" />
+      <polyline points={line("y1")} fill="none" stroke="#8b96a8" strokeWidth="1.5" strokeDasharray="2 4" />
       <polyline points={line("m1")} fill="none" stroke="#38d4f5" strokeWidth="1.5" strokeDasharray="6 4" />
       <polyline points={line("now")} fill="none" stroke="#ffab2e" strokeWidth="2.5" />
       {points.map((p, i) =>
@@ -368,15 +368,42 @@ const CAL_COUNTRIES: [string, string][] = [
   ["jp,kr,sg,my,th,ph,in,au", "Asia Pasifik"],
 ];
 
+interface CalRow {
+  id: string;
+  ts: number;
+  country: string;
+  title: string;
+  period: string | null;
+  importance: -1 | 0 | 1;
+  actual: string | null;
+  forecast: string | null;
+  previous: string | null;
+}
+const CAL_NAME: Record<string, string> = { ID: "Indonesia", US: "AS", CN: "Tiongkok", EU: "Zona Euro", DE: "Jerman", FR: "Prancis", IT: "Italia", ES: "Spanyol", GB: "Inggris", JP: "Jepang", KR: "Korsel", SG: "Singapura", MY: "Malaysia", TH: "Thailand", PH: "Filipina", IN: "India", AU: "Australia", NZ: "Selandia Baru", HK: "Hong Kong", TW: "Taiwan", VN: "Vietnam", CA: "Kanada", CH: "Swiss", BR: "Brasil", MX: "Meksiko", TR: "Turki", ZA: "Afrika Selatan", SA: "Arab Saudi", RU: "Rusia" };
+const dayFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long" });
+const timeFmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false });
+const wibDay = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
+const numOf = (v: string | null) => (v === null ? NaN : parseFloat(v.replace(/,/g, "")));
+
 function Calendar() {
   const [countries, setCountries] = useState(CAL_COUNTRIES[0][0]);
   const [imp, setImp] = useState("0,1");
-  const config = useMemo(
-    () => ({ colorTheme: "dark", isTransparent: true, locale: "id", width: "100%", height: "100%", importanceFilter: imp, countryFilter: countries }),
-    [countries, imp],
-  );
+  const { data, error } = useApi<{ at: number; events: CalRow[] }>(`/api/calendar?countries=${encodeURIComponent(countries)}&imp=${encodeURIComponent(imp)}`, 5 * 60_000);
+  const now = Date.now();
+  const today = wibDay(now);
+  const groups = useMemo(() => {
+    const g = new Map<string, CalRow[]>();
+    for (const e of data?.events ?? []) {
+      const k = wibDay(e.ts);
+      const a = g.get(k) ?? [];
+      a.push(e);
+      g.set(k, a);
+    }
+    return [...g.entries()];
+  }, [data]);
+  const dot = (i: number) => (i === 1 ? "bg-down" : i === 0 ? "bg-tick" : "bg-fg-faint");
   return (
-    <Panel title="Kalender ekonomi" meta="jadwal rilis, konsensus, aktual" className="h-[calc(100dvh-190px)] min-h-[560px]">
+    <Panel title="Kalender ekonomi" meta="jadwal rilis, konsensus, aktual · WIB" className="h-[calc(100dvh-190px)] min-h-[560px]">
       <div className="flex flex-col gap-2 border-b border-line/70 px-3 py-2 sm:flex-row sm:items-center">
         <Pills options={CAL_COUNTRIES} value={countries} onChange={setCountries} />
         <div className="sm:ml-auto">
@@ -391,8 +418,55 @@ function Calendar() {
           />
         </div>
       </div>
-      <div className="min-h-0 flex-1">
-        <TvWidget key={countries + imp} script="embed-widget-events" config={config} />
+      <div className="min-h-0 flex-1 overflow-auto">
+        {error && <Notice error>Jadwal belum bisa dimuat. Coba lagi sebentar atau muat ulang halaman.</Notice>}
+        {!data && !error && <SkeletonRows rows={10} />}
+        {data && groups.length === 0 && <Notice>Tidak ada jadwal rilis untuk filter ini.</Notice>}
+        {data && groups.length > 0 && (
+          <div className="sticky top-0 z-20 hidden grid-cols-[3.2rem_5.5rem_1fr_6rem_6rem_6rem] gap-x-3 border-b border-line/70 bg-panel px-4 py-1.5 text-[11px] font-semibold text-fg-faint sm:grid">
+            <span>WIB</span>
+            <span>Negara</span>
+            <span>Event</span>
+            <span className="text-right">Aktual</span>
+            <span className="text-right">Konsensus</span>
+            <span className="text-right">Sebelumnya</span>
+          </div>
+        )}
+        {groups.map(([day, rows]) => (
+          <section key={day}>
+            <h3 className={`sticky top-0 z-10 sm:top-[29px] border-b border-line/70 bg-panel px-4 py-1.5 text-[12px] font-semibold ${day === today ? "text-tick" : "text-fg-dim"}`}>
+              {dayFmt.format(new Date(rows[0].ts))}
+              {day === today ? " · hari ini" : ""}
+            </h3>
+            <div className="divide-y divide-line/50">
+              {rows.map((e) => {
+                const past = e.ts < now;
+                const a = numOf(e.actual);
+                const f = numOf(e.forecast);
+                const arrow = Number.isFinite(a) && Number.isFinite(f) && a !== f ? (a > f ? "▲" : "▼") : "";
+                return (
+                  <div key={e.id} className={`grid grid-cols-[3.2rem_2.2rem_1fr] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-[12.5px] sm:grid-cols-[3.2rem_5.5rem_1fr_6rem_6rem_6rem] ${past ? "opacity-70" : ""}`}>
+                    <span className="font-mono text-fg-dim">{timeFmt.format(new Date(e.ts))}</span>
+                    <span className="flex items-center gap-1.5 text-[11.5px] text-fg-dim" title={CAL_NAME[e.country] ?? e.country}>
+                      <span className={`inline-block h-2 w-2 rounded-full ${dot(e.importance)}`} />
+                      <span className="font-mono font-semibold">{e.country}</span>
+                      <span className="hidden sm:inline">{CAL_NAME[e.country] ?? ""}</span>
+                    </span>
+                    <span className="min-w-0 truncate" title={e.title}>
+                      {e.title}
+                      {e.period ? <span className="ml-1.5 text-fg-faint">{e.period}</span> : null}
+                    </span>
+                    <span className="col-span-3 flex gap-4 font-mono text-[12px] sm:col-span-3 sm:contents">
+                      <span className="text-right sm:text-right"><span className="mr-1 text-[10.5px] text-fg-faint sm:hidden">aktual</span>{e.actual ? <b>{e.actual} <span className="text-tick">{arrow}</span></b> : <span className="text-fg-faint">–</span>}</span>
+                      <span className="text-right text-fg-dim"><span className="mr-1 text-[10.5px] text-fg-faint sm:hidden">konsensus</span>{e.forecast ?? "–"}</span>
+                      <span className="text-right text-fg-dim"><span className="mr-1 text-[10.5px] text-fg-faint sm:hidden">sebelumnya</span>{e.previous ?? "–"}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </Panel>
   );

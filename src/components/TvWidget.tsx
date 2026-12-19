@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-/** Widget embed resmi TradingView. `config` harus stabil (useMemo) agar tidak dimuat ulang tiap render. */
+/** Widget embed. `config` harus stabil (useMemo) agar tidak dimuat ulang tiap render. */
 export function TvWidget({ script, config }: { script: string; config: Record<string, unknown> }) {
   const host = useRef<HTMLDivElement>(null);
   const json = JSON.stringify(config);
@@ -26,7 +26,7 @@ export function TvWidget({ script, config }: { script: string; config: Record<st
   return (
     <div className="relative min-h-0 flex-1">
       <p className="absolute inset-0 grid place-items-center px-4 text-center text-fg-dim">
-        Memuat dari TradingView. Bila tetap kosong, periksa koneksi internet.
+        Memuat…
       </p>
       <div ref={host} className="tradingview-widget-container absolute inset-0" />
     </div>

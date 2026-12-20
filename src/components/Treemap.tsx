@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 export interface TreeItem {
   id: string;
   weight: number;
+  /** Nilai asli untuk menghitung pangsa bila `weight` sudah ditransformasi (mis. akar kuadrat) */
+  value?: number;
   /** Nilai warna, biasanya persen perubahan */
   change: number | null;
   label: string;
@@ -127,16 +129,18 @@ export function Treemap({
     return () => ro.disconnect();
   }, []);
 
-  const { sorted, total } = useMemo(() => {
+  const { sorted, rawTotal } = useMemo(() => {
     const all = [...items].filter((i) => i.weight > 0).sort((a, b) => b.weight - a.weight);
     const total = all.reduce((s, i) => s + i.weight, 0);
-    if (!groupSmall || all.length < 4) return { sorted: all, total };
+    const rawTotal = all.reduce((s, i) => s + (i.value ?? i.weight), 0);
+    if (!groupSmall || all.length < 4) return { sorted: all, total, rawTotal };
     const keep = all.filter((i, k) => k < 3 || i.weight / total >= groupSmall);
     const rest = all.slice(keep.length);
-    if (rest.length < 2) return { sorted: all, total };
+    if (rest.length < 2) return { sorted: all, total, rawTotal };
     const sum = rest.reduce((s, i) => s + i.weight, 0);
-    const other: TreeItem = { id: "__lainnya", weight: sum, change: null, label: `Lainnya (${rest.length})`, sub: formatWeight?.(sum), color: "var(--color-raised)" };
-    return { sorted: [...keep, other], total };
+    const rawSum = rest.reduce((s, i) => s + (i.value ?? i.weight), 0);
+    const other: TreeItem = { id: "__lainnya", weight: sum, value: rawSum, change: null, label: `Lainnya (${rest.length})`, sub: formatWeight?.(sum), color: "var(--color-raised)" };
+    return { sorted: [...keep, other], total, rawTotal };
   }, [items, groupSmall, formatWeight]);
 
   const rects = useMemo(
@@ -157,7 +161,7 @@ export function Treemap({
     >
       {rects.map((r, k) => {
         const item = sorted[k];
-        const share = (item.weight / total) * 100;
+        const share = ((item.value ?? item.weight) / rawTotal) * 100;
         const fv = format(item.change);
         const hasValue = r.h > 52 && r.w > 52;
         const { fs, label } = fitText(item, r, hasValue ? (item.sub ? 2 : 1) : 0);
@@ -202,7 +206,7 @@ export function Treemap({
         >
           <p className="mb-1 font-semibold text-fg">{tip.label}</p>
           {tip.sub && <p className="flex justify-between gap-4"><span className="text-fg-dim">Nilai</span><span className="font-mono">{tip.sub}</span></p>}
-          <p className="flex justify-between gap-4"><span className="text-fg-dim">Pangsa</span><span className="font-mono">{((tip.weight / total) * 100).toFixed(2)}%</span></p>
+          <p className="flex justify-between gap-4"><span className="text-fg-dim">Pangsa</span><span className="font-mono">{(((tip.value ?? tip.weight) / rawTotal) * 100).toFixed(2)}%</span></p>
           {typeof tip.change === "number" && <p className="flex justify-between gap-4"><span className="text-fg-dim">Perubahan</span><span className="font-mono">{tip.change.toFixed(2)}%</span></p>}
           <p className="flex justify-between gap-4"><span className="text-fg-dim">Peringkat</span><span className="font-mono">#{hover.i + 1} dari {sorted.length}</span></p>
         </div>

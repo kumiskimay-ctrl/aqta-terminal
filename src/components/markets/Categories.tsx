@@ -163,7 +163,7 @@ export function Categories() {
           ) : view === "heatmap" ? (
             <div>
               <Treemap
-                items={rows.slice(0, 40).map((r) => ({ id: r.id, weight: Math.sqrt(r.mcap ?? 0), change: r.ch24h, label: short(r.name), sub: usd(r.mcap) }))}
+                items={rows.slice(0, 40).map((r) => ({ id: r.id, weight: Math.sqrt(r.mcap ?? 0), value: r.mcap ?? 0, change: r.ch24h, label: short(r.name), sub: usd(r.mcap) }))}
                 range={5}
                 groupSmall={0.012}
                 format={(n) => pct(n)}

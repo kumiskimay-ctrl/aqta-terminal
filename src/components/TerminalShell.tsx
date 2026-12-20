@@ -8,7 +8,6 @@ import { shortAddress } from "@/lib/assets";
 import { MODULES, moduleFor } from "@/lib/modules";
 import { useTerminal } from "@/lib/store";
 import { TOOLS } from "@/lib/tools";
-import { CommandBar } from "./CommandBar";
 import { GlobalStrip } from "./GlobalStrip";
 import { Icon } from "./icons";
 
@@ -82,18 +81,12 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
   const { state, asset, message, run } = useTerminal();
   const pathname = usePathname();
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [mod, setMod] = useState("Ctrl");
   const [sheet, setSheet] = useState(false);
   const current = moduleFor(pathname);
 
   const [leader, setLeader] = useState(false);
   const leaderRef = useRef(false);
   const leaderTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => {
-    if (/Mac|iPhone|iPad/.test(navigator.platform)) setMod("⌘");
-  }, []);
 
   useEffect(() => setSheet(false), [pathname]);
 
@@ -104,17 +97,8 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
       clearTimeout(leaderTimer.current);
       if (on) leaderTimer.current = setTimeout(() => arm(false), LEADER_TIMEOUT_MS);
     };
-    const focusCommand = () => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    };
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && key === "k") {
-        e.preventDefault();
-        focusCommand();
-        return;
-      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
@@ -127,10 +111,7 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
         }
         return;
       }
-      if (key === "/") {
-        e.preventDefault();
-        focusCommand();
-      } else if (key === "g") arm(true);
+      if (key === "g") arm(true);
       else if (key === "[") run({ type: "cycle", dir: -1 });
       else if (key === "]") run({ type: "cycle", dir: 1 });
       else if (/^[0-9]$/.test(key)) {
@@ -184,9 +165,7 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
             <p className="text-[11px] leading-none text-fg-dim">{current.desc}</p>
             <h1 className="mt-0.5 text-[15px] font-semibold leading-none tracking-tight">{current.name}</h1>
           </div>
-          <div className="min-w-0 flex-1 md:px-4">
-            <CommandBar inputRef={inputRef} mod={mod} />
-          </div>
+          <div className="min-w-0 flex-1" />
           <div className="hidden items-baseline gap-3 sm:flex">
             <span className="flex items-baseline gap-2">
               <span className="font-mono text-[12.5px] font-semibold text-tick">{asset.symbol}</span>
@@ -208,15 +187,10 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
             {leader ? (
               <span className="text-tick">g ditekan, lanjutkan dengan huruf tool</span>
             ) : (
-              (message ?? `Tekan ${mod} K, lalu ketik ticker, nama koin, atau alamat 0x.`)
+              (message ?? "")
             )}
           </p>
           <ul className="flex shrink-0 items-center gap-4">
-            <li className="flex items-center gap-1">
-              <kbd className="kbd">{mod}</kbd>
-              <kbd className="kbd">K</kbd>
-              <span className="ml-0.5">perintah</span>
-            </li>
             <li className="flex items-center gap-1">
               <kbd className="kbd">1</kbd>
               <kbd className="kbd">0</kbd>

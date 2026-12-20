@@ -4,15 +4,15 @@ jobs:
   d:
     runs-on: ubuntu-latest
     steps:
-      - name: cek blockscout
+      - name: probe sumber data
         run: |
-          U="https://eth.blockscout.com/api/v2/addresses"
-          t() { c=$(curl -sS -m 25 -o b.txt -D h.txt -w "%{http_code}" "${@:2}" "$U" 2>&1) || c="err"; srv=$(grep -iE '^(server|cf-ray|cf-mitigated|retry-after|x-ratelimit-[a-z]+)' h.txt | tr -d '\r' | tr '\n' ';'); echo "::notice title=$1::HTTP $c | ${srv} | $(head -c 160 b.txt | tr '\n\r' '  ')"; }
-          t "curl-default"
-          t "ua-node" -A "node"
-          t "ua-undici" -A "undici"
-          t "ua-aplikasi" -A "AquantLabs/1.0 (+https://aquant-labs.vercel.app)"
-          t "ua-browser" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
-          t "accept-json-saja" -H "accept: application/json" -A "node"
-          U="https://eth.blockscout.com/api/v2/tokens/0xdac17f958d2ee523a2206206994597c13d831ec7/holders"; t "holders-default"
-          U="https://base.blockscout.com/api/v2/addresses"; t "base-default"
+          t() { n="$1"; shift; c=$(curl -sS -m 25 -o b.txt -D h.txt -w "%{http_code}" "$@" 2>&1) || c="err"; m=$(grep -iE '^cf-mitigated' h.txt | tr -d '\r'); echo "::notice title=$n::HTTP $c ${m} | $(head -c 140 b.txt | tr '\n\r' '  ')"; }
+          t "1 etherscan-v2 tanpa key" "https://api.etherscan.io/v2/api?chainid=1&module=account&action=balance&address=0xde0b295669a9fd93d5f28d9ec85e40f4cb697bae&tag=latest"
+          t "2 blockchair stats" "https://api.blockchair.com/ethereum/stats"
+          t "3 blockchair top saldo" "https://api.blockchair.com/ethereum/addresses?s=balance(desc)&limit=5"
+          t "4 ethplorer holders USDT" "https://api.ethplorer.io/getTopTokenHolders/0xdac17f958d2ee523a2206206994597c13d831ec7?apiKey=freekey&limit=5"
+          t "5 blockscout stats" "https://eth.blockscout.com/api/v2/stats"
+          t "6 blockscout etherscan-compat" "https://eth.blockscout.com/api?module=account&action=balance&address=0xde0b295669a9fd93d5f28d9ec85e40f4cb697bae"
+          t "7 blockscout + apikey palsu" "https://eth.blockscout.com/api/v2/addresses?apikey=test"
+          t "8 RPC publicnode" -X POST -H "content-type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' "https://ethereum-rpc.publicnode.com"
+          t "9 coingecko ping" "https://api.coingecko.com/api/v3/ping"

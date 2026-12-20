@@ -13,7 +13,7 @@ export const MODULES: { name: string; short: string; href: string; icon: IconNam
   { name: "Wallet & Explorer", short: "Wallet", href: "/wallet", icon: "wallet", desc: "Portofolio, tx, alamat, label" },
   { name: "Makro", short: "Makro", href: "/macro", icon: "globe", desc: "Kalender, indeks, yield, FX" },
   { name: "AI Analyst", short: "AI", href: "/analyst", icon: "spark", desc: "LONG/SHORT, scanner semua pair, ringkasan AI" },
-  { name: "Quant Engine", short: "Quant", href: "/quant", icon: "flask", desc: "Stat-arb, carry, momentum, volatilitas, backtest walk-forward" },
+  { name: "Quant Lab", short: "Quant", href: "/quant", icon: "flask", desc: "Stat-arb, carry, momentum, volatilitas, backtest walk-forward" },
   { name: "Tools Trading", short: "Tools", href: "/tools", icon: "tools", desc: "Kalkulator, paper trading, backtest, jurnal, alert" },
 ];
 

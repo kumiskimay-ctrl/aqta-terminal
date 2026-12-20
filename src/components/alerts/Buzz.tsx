@@ -31,7 +31,7 @@ export function Buzz() {
       <div className="border-b border-line/70 px-3 py-2.5">
         <Pills options={people.map((p) => [p, p === "all" ? "Semua" : p] as [string, string])} value={person} onChange={setPerson} />
         <p className="mt-2 text-[11.5px] text-fg-faint">
-          API X/Twitter tidak punya akses baca gratis, jadi tweet tidak diambil langsung. Sebagai gantinya, AQUANT LAB memindai berita (Google News, Cointelegraph, Decrypt, CryptoSlate) yang
+          API X/Twitter tidak punya akses baca gratis, jadi tweet tidak diambil langsung. Sebagai gantinya, AQUANT LABS memindai berita (Google News, Cointelegraph, Decrypt, CryptoSlate) yang
           memberitakan cuitan atau aksi tokoh berpengaruh, lalu mendeteksi koin yang disebut.
         </p>
       </div>

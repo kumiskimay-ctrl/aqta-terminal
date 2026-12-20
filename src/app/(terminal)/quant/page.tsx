@@ -44,12 +44,12 @@ function Inner() {
       {tab === "events" && <EventsTab coin={coin} />}
       {tab === "lab" && <LabTab allowed={["tsmom", "xsmom", "rotation", "pairs", "carry", "cvd"]} coin={coin} />}
       {tab === "data" && <DataTab />}
-      <p className="px-1 text-[11px] text-fg-faint">Quant Engine: perhitungan dari data publik nyata, dievaluasi out-of-sample. Bukan saran investasi; tidak ada eksekusi order ke bursa.</p>
+      <p className="px-1 text-[11px] text-fg-faint">Quant Lab: perhitungan dari data publik nyata, dievaluasi out-of-sample. Bukan saran investasi; tidak ada eksekusi order ke bursa.</p>
     </div>
   );
 }
 
-/** Quant Engine: statistical arbitrage, carry, momentum, volatilitas, microstructure, event study, dan backtest walk-forward. */
+/** Quant Lab: statistical arbitrage, carry, momentum, volatilitas, microstructure, event study, dan backtest walk-forward. */
 export default function QuantPage() {
   return (
     <Suspense>

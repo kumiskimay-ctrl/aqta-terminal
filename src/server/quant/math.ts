@@ -1,5 +1,5 @@
 /**
- * Inti matematika kuantitatif AQUANT LAB. Semua fungsi murni dan deterministik (tanpa data pasar),
+ * Inti matematika kuantitatif AQUANT LABS. Semua fungsi murni dan deterministik (tanpa data pasar),
  * sehingga dapat diuji dengan jawaban yang diketahui (lihat selftest.ts).
  * Konvensi: ret[t] = ln(c[t]/c[t-1]), ret[0] = 0. Bobot w[t] ditentukan pada close bar t dan
  * menghasilkan return ret[t+1] (tanpa look-ahead).

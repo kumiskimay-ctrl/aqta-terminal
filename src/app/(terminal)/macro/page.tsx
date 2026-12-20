@@ -271,7 +271,7 @@ function CurveChart({ points }: { points: CurvePoint[] }) {
         </text>
       ))}
       <polygon points={`${x(0)},${H - pad.b} ${line("now")} ${x(points.length - 1)},${H - pad.b}`} fill="url(#yc)" />
-      <polyline points={line("y1")} fill="none" stroke="#8b96a8" strokeWidth="1.5" strokeDasharray="2 4" />
+      <polyline points={line("y1")} fill="none" stroke="#9aa7a1" strokeWidth="1.5" strokeDasharray="2 4" />
       <polyline points={line("m1")} fill="none" stroke="#38d4f5" strokeWidth="1.5" strokeDasharray="6 4" />
       <polyline points={line("now")} fill="none" stroke="#ffab2e" strokeWidth="2.5" />
       {points.map((p, i) =>

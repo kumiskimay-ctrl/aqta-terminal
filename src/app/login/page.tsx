@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LogoMark } from "@/components/Logo";
 
-export const metadata: Metadata = { title: "Masuk · AQUANT LAB" };
+export const metadata: Metadata = { title: "Masuk · AQUANT LABS" };
 
 const ERRORS: Record<string, string> = {
   ditolak: "Akun Google ini tidak ada di daftar yang diizinkan. Hubungi pemilik terminal.",
@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="flex items-center gap-3">
           <LogoMark size={44} className="drop-shadow-[0_8px_24px_rgba(0,230,138,0.35)]" />
           <div>
-            <h1 className="text-[18px] font-semibold tracking-tight">AQUANT LAB</h1>
+            <h1 className="text-[18px] font-semibold tracking-tight">AQUANT LABS</h1>
             <p className="text-fg-dim">Kripto, saham IDX, on-chain, dan makro</p>
           </div>
         </div>

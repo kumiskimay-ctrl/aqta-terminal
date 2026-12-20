@@ -1,4 +1,4 @@
-# AQUANT LAB
+# AQUANT LABS
 
 Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API publik **gratis**. Hanya bisa dibuka dengan **login Google** dan hanya untuk email yang Anda izinkan. Bisa dipakai di laptop, tablet, dan HP.
 
@@ -20,7 +20,7 @@ Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API p
 | 0 | **Makro** | Trading Economics | Pasar global (indeks, valas, komoditas termasuk batu bara & CPO, obligasi, kripto), indikator ekonomi 23 negara, kurva yield 6 negara, kalender ekonomi |
 | – | **AI Analyst** (`/analyst`) | – | **AI Trading Analyst**: rekomendasi LONG/SHORT/WAIT per koin dengan entry, TP1–TP3, stop loss, R/R, confidence, validitas, skenario bullish/bearish, invalidasi (analisis 15m/1h/4h/1d: EMA, RSI, MACD, market structure, BOS, liquidity sweep, FVG, taker-buy). **Scanner semua pair** Binance, Bybit, OKX, Hyperliquid (breakout, volume spike, sweep, funding, whale) dengan peringkat peluang. **Ringkasan AI**: kondisi pasar, peluang terbaik, arus whale, sentimen berita, risiko |
 | – | **Tools Trading** (`/tools`) | – | Kalkulator position size / likuidasi / PnL, **paper trading** (akun simulasi, tanpa order sungguhan), **backtest** strategi pada candle nyata, jurnal trading (ekspor CSV), alert harga dengan notifikasi |
-| – | **Quant Engine** (`/quant`) | Binance Spot/Futures, Coin Metrics Community | Mesin riset kuantitatif walk-forward. **Keputusan AI**: LONG/SHORT/WAIT dari faktor causal berbobot IC dinamis (anti double-counting), probabilitas menang terkalibrasi dari histori nyata, expectancy, ¼-Kelly & ukuran posisi, bukti bullish/bearish/kontradiksi. **Stat-Arb**: Engle–Granger, Johansen, hedge ratio OLS, Ornstein–Uhlenbeck (half-life), z-score spread, validasi di luar sampel. **Carry & Basis**: funding arbitrage delta-neutral, basis perp vs spot. **Momentum**: time-series, cross-sectional, rotasi. **Volatilitas**: GARCH(1,1)/EWMA, rezim, ATR expansion, vol targeting. **Microstructure**: imbalance order book, OFI, CVD, Kyle's λ, market impact, klaster likuidasi. **Event Study**: abnormal return, CAR, placebo, Bonferroni; on-chain BTC/ETH (netflow bursa, transaksi abnormal). **Backtest Lab**: walk-forward + purge, purged K-fold, Monte Carlo, sensitivitas parameter, ablation, CAGR/Sharpe/Sortino/Calmar/MDD/PF/VaR/CVaR/Deflated Sharpe |
+| – | **Quant Lab** (`/quant`) | Binance Spot/Futures, Coin Metrics Community | Mesin riset kuantitatif walk-forward. **Keputusan AI**: LONG/SHORT/WAIT dari faktor causal berbobot IC dinamis (anti double-counting), probabilitas menang terkalibrasi dari histori nyata, expectancy, ¼-Kelly & ukuran posisi, bukti bullish/bearish/kontradiksi. **Stat-Arb**: Engle–Granger, Johansen, hedge ratio OLS, Ornstein–Uhlenbeck (half-life), z-score spread, validasi di luar sampel. **Carry & Basis**: funding arbitrage delta-neutral, basis perp vs spot. **Momentum**: time-series, cross-sectional, rotasi. **Volatilitas**: GARCH(1,1)/EWMA, rezim, ATR expansion, vol targeting. **Microstructure**: imbalance order book, OFI, CVD, Kyle's λ, market impact, klaster likuidasi. **Event Study**: abnormal return, CAR, placebo, Bonferroni; on-chain BTC/ETH (netflow bursa, transaksi abnormal). **Backtest Lab**: walk-forward + purge, purged K-fold, Monte Carlo, sensitivitas parameter, ablation, CAGR/Sharpe/Sortino/Calmar/MDD/PF/VaR/CVaR/Deflated Sharpe |
 
 **Yang tidak bisa gratis (dibatasi):**
 - Membaca tweet X/Twitter langsung: API X tidak lagi gratis. Diganti "Buzz influencer" yang memindai berita tentang tweet tokoh-tokoh tersebut.
@@ -33,10 +33,10 @@ Bukan saran investasi. Memecoin dan pool baru sangat berisiko.
 
 ## Langkah 1: Buat login Google (sekali saja, ±10 menit)
 
-1. Buka <https://console.cloud.google.com/>, login, lalu buat project baru (mis. "AQUANT LAB").
+1. Buka <https://console.cloud.google.com/>, login, lalu buat project baru (mis. "AQUANT LABS").
 2. Menu **APIs & Services → OAuth consent screen** (di tampilan baru: **Google Auth Platform → Branding**):
    - User type: **External**.
-   - Isi nama aplikasi "AQUANT LAB" dan email Anda.
+   - Isi nama aplikasi "AQUANT LABS" dan email Anda.
    - Di **Audience / Test users**, tambahkan semua email yang boleh login. Selama status "Testing", hanya email ini yang bisa masuk (maks. 100), dan itu sudah cukup untuk pemakaian pribadi.
 3. Menu **Credentials → Create credentials → OAuth client ID** (atau **Clients → Create client**):
    - Application type: **Web application**.
@@ -149,7 +149,7 @@ Region sudah diatur ke Singapura (`vercel.json`). Feed whale diperbarui saat hal
 - Paper trading, jurnal, dan alert tersimpan di browser (localStorage). Alert hanya dipantau selama terminal terbuka. Tidak ada eksekusi order ke bursa dan tidak ada API key bursa.
 - Tidak ada variabel lingkungan baru. Route yang memanggil Binance memakai region Singapura (`vercel.json`).
 
-## Catatan Quant Engine (validitas)
+## Catatan Quant Lab (validitas)
 
 - **Tanpa data sintetis.** Semua histori dari API publik Binance (spot sejak 2017, futures sejak kontrak tersedia, funding & premium index lengkap) dan Coin Metrics Community (on-chain harian BTC/ETH). Tiap laporan menampilkan asal-usul data (simbol, rentang tanggal, jumlah bar, celah).
 - **Tanpa look-ahead.** Sinyal hanya memakai data sampai close bar t, dieksekusi di open bar t+1 (+fee & slippage); fungsi uji `Data & Validitas` membuktikan memotong data masa depan tidak mengubah sinyal masa lalu.

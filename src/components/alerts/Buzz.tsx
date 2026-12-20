@@ -3,11 +3,10 @@
 import { useMemo, useState } from "react";
 import type { BuzzData } from "@/app/api/buzz/route";
 import { Notice, Panel, Pills, SkeletonRows, freshness, useApi } from "@/components/ui";
-import { analyzeBuzz, isSpam, type BuzzRow } from "@/lib/buzzAnalysis";
+import { analyzeBuzz, detectCoins, isSpam, type BuzzRow } from "@/lib/buzzAnalysis";
 import type { MarketsData } from "@/lib/types";
 import { BuzzAnalysisPanel } from "./BuzzAnalysis";
 import { catalog } from "@/lib/assets";
-import { mentions } from "@/lib/news";
 import { useTerminal } from "@/lib/store";
 import { ago } from "./time";
 
@@ -21,12 +20,12 @@ export function Buzz() {
 
   const people = useMemo(() => ["all", ...new Set((data?.items ?? []).flatMap((i) => i.people))], [data]);
   const rows = useMemo<BuzzRow[]>(() => {
-    const crypto = catalog().filter((a) => a.cls === "crypto" && a.base.length >= 3).slice(0, 320);
+    const crypto = catalog().filter((a) => a.cls === "crypto" && a.base.length >= 3).slice(0, 320).map((a) => ({ base: a.base, name: a.name }));
     return (data?.items ?? [])
       .filter((i) => person === "all" || i.people.includes(person))
       .map((i) => ({
         ...i,
-        coins: [...new Set([...i.tickers, ...crypto.filter((a) => mentions(i.title, a.base, a.name)).map((a) => a.base)])].slice(0, 6),
+        coins: detectCoins(i.title, i.tickers, crypto),
       }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, person, coins]);
@@ -49,7 +48,7 @@ export function Buzz() {
       ) : !data ? (
         <SkeletonRows rows={10} />
       ) : (
-        <div className="grid gap-4 p-3 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-4 p-3 lg:grid-cols-[minmax(0,1fr)_440px]">
           <div className="order-first lg:order-last lg:sticky lg:top-3 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto">
             <BuzzAnalysisPanel a={analysis} active={coin} onPick={setCoin} />
           </div>

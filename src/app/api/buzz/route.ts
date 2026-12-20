@@ -43,7 +43,7 @@ export interface BuzzData {
 }
 
 const TAGS: [string, RegExp][] = [
-  ["Listing", /\b(list|listing|lists)\b/i],
+  ["Listing", /\b(will list|to list|lists|listing|listed)\b/i],
   ["Memecoin", /\b(meme ?coin|memecoin|doge|shib|pepe|bonk|wif)\b/i],
   ["Whale", /\bwhale/i],
   ["ETF", /\betf\b/i],

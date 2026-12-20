@@ -15,6 +15,14 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ vars.APP_URL }}
         run: |
-          curl --fail-with-body -sS --max-time 90 --retry 2 --retry-delay 10 \
+          code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 90 --retry 2 --retry-delay 10 \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${APP_URL:-https://aquant-labs.vercel.app}/api/cron/onchain-flow"
+            "${APP_URL:-https://aquant-labs.vercel.app}/api/cron/onchain-flow") || code=000
+          msg=$(head -c 600 body.txt 2>/dev/null | tr '\n\r' '  ')
+          echo "HTTP ${code}: ${msg}"
+          if [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; then
+            echo "::notice title=Snapshot HTTP ${code}::${msg}"
+          else
+            echo "::error title=Respon HTTP ${code}::${msg}"
+            exit 1
+          fi

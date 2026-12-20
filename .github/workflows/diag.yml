@@ -1,0 +1,16 @@
+name: diag
+on: workflow_dispatch
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - name: cek
+        run: |
+          U="https://aquant-labs.vercel.app"
+          h=$(curl -sSI -m 30 "$U/login" | tr -d '\r' | grep -iE '^(HTTP|x-vercel-id|x-vercel-cache|age|server|x-matched-path|x-nextjs)' | tr '\n' ';')
+          echo "::notice title=header /login::$h"
+          body=$(curl -sS -m 30 "$U/login")
+          dpl=$(echo "$body" | grep -oE 'dpl[_=][A-Za-z0-9]+' | sort -u | head -3 | tr '\n' ' ')
+          bid=$(echo "$body" | grep -oE '"b":"[^"]+"' | head -1)
+          echo "::notice title=penanda deployment::dpl=[$dpl] buildId=[$bid] panjang_html=${#body}"
+          c=$(curl -sS -m 30 -o b.txt -w "%{http_code}" "$U/api/cron/onchain-flow"); echo "::notice title=cron tanpa header::HTTP $c $(head -c 400 b.txt)"

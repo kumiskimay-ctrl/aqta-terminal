@@ -18,7 +18,18 @@ function authorized(req: NextRequest): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  if (!process.env.CRON_SECRET) return Response.json({ error: "CRON_SECRET belum diisi di environment." }, { status: 500 });
+  if (!process.env.CRON_SECRET) {
+    // diagnosis salah konfigurasi: hanya status ada/kosong (tanpa nilai) dan deployment yang melayani
+    const state = (v: string | undefined) => (v === undefined ? "tidak ada" : v === "" ? "kosong" : "terisi");
+    return Response.json(
+      {
+        error: "CRON_SECRET belum diisi di environment.",
+        env: { CRON_SECRET: state(process.env.CRON_SECRET), UPSTASH_REDIS_REST_URL: state(process.env.UPSTASH_REDIS_REST_URL), UPSTASH_REDIS_REST_TOKEN: state(process.env.UPSTASH_REDIS_REST_TOKEN) },
+        deployment: { env: process.env.VERCEL_ENV ?? null, commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null },
+      },
+      { status: 500 },
+    );
+  }
   if (!authorized(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401 });
   try {
     return Response.json(await refreshSnapshot());

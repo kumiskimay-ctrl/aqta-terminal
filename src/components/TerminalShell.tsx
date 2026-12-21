@@ -4,7 +4,6 @@ import Link from "next/link";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { shortAddress } from "@/lib/assets";
 import { MODULES, moduleFor } from "@/lib/modules";
 import { useTerminal } from "@/lib/store";
 import { TOOLS } from "@/lib/tools";
@@ -78,7 +77,7 @@ function UserMenu({ email }: { email: string | null }) {
 }
 
 export function TerminalShell({ children, email }: { children: ReactNode; email: string | null }) {
-  const { state, asset, message, run } = useTerminal();
+  const { message, run } = useTerminal();
   const pathname = usePathname();
   const router = useRouter();
   const [sheet, setSheet] = useState(false);
@@ -167,12 +166,6 @@ export function TerminalShell({ children, email }: { children: ReactNode; email:
           </div>
           <div className="min-w-0 flex-1" />
           <div className="hidden items-baseline gap-3 sm:flex">
-            <span className="flex items-baseline gap-2">
-              <span className="font-mono text-[12.5px] font-semibold text-tick">{asset.symbol}</span>
-              {state.wallet && (
-                <span className="font-mono text-[11.5px] text-wallet">{shortAddress(state.wallet)}</span>
-              )}
-            </span>
             <Clock />
           </div>
           <UserMenu email={email} />

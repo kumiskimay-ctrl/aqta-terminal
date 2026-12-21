@@ -5,8 +5,10 @@ import type { WhaleData } from "@/app/api/whales/route";
 import { Icon } from "@/components/icons";
 import { Notice, Panel, Pills, SkeletonRows, useApi } from "@/components/ui";
 import { usd } from "@/lib/format";
+import { analyzeWhales } from "@/lib/whaleAnalysis";
 import type { WhaleEvent } from "@/server/whales";
 import { ago } from "./time";
+import { WhaleAnalysisPanel } from "./WhaleAnalysis";
 
 type Kind = "all" | "position" | "trade" | "onchain";
 const PREF_KEY = "aqta:alerts:v1";
@@ -28,6 +30,7 @@ export function LiveFeed() {
   const [min, setMin] = useState("1000000");
   const [coin, setCoin] = useState("");
   const [notify, setNotify] = useState(false);
+  const [win, setWin] = useState("1");
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
@@ -72,16 +75,10 @@ export function LiveFeed() {
     setNotify(p === "granted");
   };
 
-  const sums = useMemo(() => {
-    const hour = Date.now() - 3600_000;
-    const recent = (data?.events ?? []).filter((e) => e.t > hour);
-    const buy = recent.filter((e) => e.side === "buy" || e.side === "long").reduce((a, b) => a + b.usd, 0);
-    const sell = recent.filter((e) => e.side === "sell" || e.side === "short").reduce((a, b) => a + b.usd, 0);
-    return { buy, sell, n: recent.length };
-  }, [data]);
+  const analysis = useMemo(() => analyzeWhales(data?.events ?? [], data?.positions ?? [], Number(win)), [data, win]);
 
   return (
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_28rem]">
       <Panel
         title="Live whale feed"
         meta={data?.warming ? "memanaskan pengawas… event pertama muncul dalam 1–2 menit" : `${events.length} event`}
@@ -160,33 +157,36 @@ export function LiveFeed() {
           </ul>
         )}
       </Panel>
-      <div className="flex flex-col gap-3">
-        <Panel title="Arus whale 1 jam terakhir">
+      <div className="flex flex-col gap-3 xl:sticky xl:top-3 xl:max-h-[calc(100dvh-7rem)] xl:self-start xl:overflow-y-auto">
+        <Panel title={`Arus whale ${win} jam terakhir`}>
           <div className="space-y-3 px-4 py-3">
+            <Pills
+              options={[
+                ["1", "1 jam"],
+                ["6", "6 jam"],
+                ["24", "24 jam"],
+              ]}
+              value={win}
+              onChange={setWin}
+            />
             <div>
               <div className="flex justify-between text-[12px]">
-                <span className="text-up">Beli / long {usd(sums.buy)}</span>
-                <span className="text-down">Jual / short {usd(sums.sell)}</span>
+                <span className="text-up">Beli / long {usd(analysis.flowBull)}</span>
+                <span className="text-down">Jual / short {usd(analysis.flowBear)}</span>
               </div>
               <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-raised">
-                <div className="bg-up" style={{ width: `${sums.buy + sums.sell ? (sums.buy / (sums.buy + sums.sell)) * 100 : 50}%` }} />
+                <div className="bg-up" style={{ width: `${analysis.flowBull + analysis.flowBear ? (analysis.flowBull / (analysis.flowBull + analysis.flowBear)) * 100 : 50}%` }} />
                 <div className="flex-1 bg-down" />
               </div>
             </div>
-            <p className="text-[12px] text-fg-dim">{sums.n} event whale dalam 1 jam terakhir.</p>
+            <p className="text-[12px] text-fg-dim">
+              {analysis.total} event whale, {analysis.directionalN} di antaranya punya arah jelas.
+              {analysis.unknown.n > 0 && ` ${analysis.unknown.n} transfer (${usd(analysis.unknown.usd)}) tanpa arah tidak dihitung.`}
+              {analysis.roundTrips.pairs > 0 && ` ${analysis.roundTrips.pairs} pasang transfer bolak-balik dibuang.`}
+            </p>
           </div>
         </Panel>
-        <Panel title="Sumber yang dipantau">
-          <ul className="space-y-2 px-4 py-3 text-[12px] text-fg-dim">
-            <li>• <b className="text-fg">Hyperliquid</b>: {data?.whales ?? 0} akun terbesar, dicek tiap ±1 menit (buka, tambah, kurangi, balik, tutup posisi ≥ $1M).</li>
-            <li>• <b className="text-fg">OKX perp</b>: market order besar BTC, ETH, SOL, XRP, DOGE, SUI, PEPE, HYPE.</li>
-            <li>• <b className="text-fg">Coinbase spot</b>: beli/jual besar BTC, ETH, SOL (arus institusi AS).</li>
-            <li>• <b className="text-fg">On-chain</b>: transfer USDT/USDC ≥ $2M di Ethereum, BNB Chain, Arbitrum, Base; ETH & BTC besar. Label bursa dikenali otomatis.</li>
-          </ul>
-          {data && Object.keys(data.errors).length > 0 && (
-            <p className="border-t border-line/50 px-4 py-2 text-[11px] text-down">Sedang gagal: {Object.keys(data.errors).join(", ")}</p>
-          )}
-        </Panel>
+        <WhaleAnalysisPanel a={analysis} activeCoin={coin} onPickCoin={setCoin} />
       </div>
     </div>
   );

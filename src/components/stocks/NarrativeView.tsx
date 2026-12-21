@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Notice, Panel, Pills, useApi } from "@/components/ui";
 import { median } from "@/lib/stocks/market";
 import { assess, DIM_LABEL, EMPTY_EVIDENCE, THEMES, themeSentences, WEIGHTS, type Dim, type Evidence, type ThemeId } from "@/lib/stocks/narrative";
+import type { StoredNarrative } from "@/lib/stocks/narrativeAuto";
 import type { NewsData } from "@/lib/stocks/newsApi";
 import { useLocal } from "@/lib/useLocal";
 import { CodePicker, useDetail } from "./useDetail";
@@ -38,8 +39,32 @@ function Detector({ code, theme }: { code: string; theme: ThemeId }) {
   });
   const found = themeSentences(saved.text, theme);
   const ttm = detail?.fund?.usable ? (detail.fund.values.revenue ?? null) : null;
-  const eff: Evidence = { ...e, annualRevenueRp: e.annualRevenueRp ?? ttm };
-  const a = assess(eff, { news: hits.length, planSentences: found.filter((f) => f.level === "wacana").length, excessReturn3m: excess });
+  // Bukti otomatis (dihitung harian di server dari dokumen resmi IDX). Isian manual, bila ada, menimpa otomatis per dimensi.
+  const auto = useApi<{ pending: boolean; result?: StoredNarrative }>(`/api/stocks/narrative?kode=${code}`, 10 * 60_000);
+  const stored = auto.data?.result;
+  const at = stored?.themes[theme];
+  const ae = at?.evidence ?? EMPTY_EVIDENCE;
+  const manualSet: Record<Dim, boolean> = { revenue: e.revenuePct != null, contract: e.contractRp != null, capex: e.capexPct != null, capacity: e.capacity != null, operations: e.operations != null };
+  const eff: Evidence = {
+    revenuePct: e.revenuePct ?? ae.revenuePct,
+    contractRp: e.contractRp ?? ae.contractRp,
+    annualRevenueRp: e.annualRevenueRp ?? ttm,
+    capexPct: e.capexPct ?? ae.capexPct,
+    capacity: e.capacity ?? ae.capacity,
+    operations: e.operations ?? ae.operations,
+    sources: Object.fromEntries((Object.keys(WEIGHTS) as Dim[]).map((d) => [d, manualSet[d] ? e.sources[d] : ae.sources[d]]).filter(([, v]) => typeof v === "string" && v.trim())) as Evidence["sources"],
+  };
+  const a = assess(eff, {
+    news: Math.max(hits.length, stored?.signals.news30d[theme] ?? 0),
+    planSentences: found.filter((f) => f.level === "wacana").length + (at?.planCount ?? 0),
+    excessReturn3m: excess ?? stored?.signals.excess3m ?? null,
+  });
+  const whyOf = (d: { dim: Dim; points: number | null; why: string }) => {
+    if (d.points !== null || manualSet[d.dim] || !at) return d.why;
+    const s = at.status[d.dim];
+    return s === "tidak ditemukan" ? "dicek otomatis, tidak ditemukan di dokumen" : s === "tidak dicek" ? "belum ada dokumen yang terbaca" : d.why;
+  };
+  const wib = (ms: number) => new Date(ms).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
   const tone = a.verdict === "Eksposur nyata" ? "text-up" : a.verdict === "Narasi mendahului bisnis" ? "text-down" : a.verdict === "Eksposur sebagian" ? "text-warn" : "text-fg-dim";
 
   const source = (d: Dim) => (
@@ -47,7 +72,7 @@ function Detector({ code, theme }: { code: string; theme: ThemeId }) {
   );
   const numField = (d: Dim, label: string, k: "revenuePct" | "contractRp" | "capexPct") => (
     <div className="text-[11.5px] text-fg-dim">
-      <label>{label}<input type="number" min="0" value={e[k] ?? ""} onChange={(ev) => setE({ [k]: numOrNull(ev.target.value) })} placeholder="kosong = belum diperiksa" className={`${NUM_INPUT} mt-1`} /></label>
+      <label>{label}<input type="number" min="0" value={e[k] ?? ""} onChange={(ev) => setE({ [k]: numOrNull(ev.target.value) })} placeholder={ae[k] != null ? `otomatis: ${ae[k]}` : "kosong = belum diperiksa"} className={`${NUM_INPUT} mt-1`} /></label>
       {source(d)}
     </div>
   );
@@ -55,7 +80,7 @@ function Detector({ code, theme }: { code: string; theme: ThemeId }) {
     <div className="text-[11.5px] text-fg-dim">
       <label>{label}
         <select aria-label={label} value={value ?? ""} onChange={(ev) => set((ev.target.value || null) as T | null)} className={`${NUM_INPUT} mt-1`}>
-          <option value="">belum diperiksa</option>{options.map((o) => <option key={o}>{o}</option>)}
+          <option value="">{(d === "capacity" ? ae.capacity : ae.operations) ? `otomatis: ${d === "capacity" ? ae.capacity : ae.operations}` : "belum diperiksa"}</option>{options.map((o) => <option key={o}>{o}</option>)}
         </select>
       </label>
       {source(d)}
@@ -71,12 +96,37 @@ function Detector({ code, theme }: { code: string; theme: ThemeId }) {
           <div><p className="text-[11.5px] text-fg-dim">Intensitas narasi</p><p className="font-mono text-[18px] font-semibold">{a.narrative.score}/100</p></div>
         </div>
         <div className="grid gap-4 border-t border-line/70 p-4 text-[12.5px] sm:grid-cols-2">
-          <ul className="space-y-1">{a.dims.map((d) => <li key={d.dim} className="flex justify-between gap-3"><span className="text-fg-dim">{DIM_LABEL[d.dim]}{d.why && ` · ${d.why}`}</span><span className="shrink-0 font-mono">{d.points ?? "?"}/{WEIGHTS[d.dim]}</span></li>)}</ul>
+          <ul className="space-y-1">{a.dims.map((d) => <li key={d.dim} className="flex justify-between gap-3"><span className="text-fg-dim">{DIM_LABEL[d.dim]}{d.why && ` · ${whyOf(d)}`}</span><span className="shrink-0 font-mono">{d.points ?? "?"}/{WEIGHTS[d.dim]}</span></li>)}</ul>
           <ul className="space-y-1">{a.narrative.parts.map((p) => <li key={p.label} className="flex justify-between gap-3"><span className="text-fg-dim">{p.label}</span><span className="shrink-0 font-mono">{p.points}/{p.max}</span></li>)}</ul>
         </div>
       </Panel>
 
-      <Panel title="1. Dokumen resmi" meta="kalimat bertema dipilah otomatis">
+      <Panel title="Pembaruan otomatis" meta={stored ? `dihitung ${wib(stored.at)} WIB · 1x per hari · tanpa AI` : "1x per hari · tanpa AI"}>
+        <div className="space-y-2 p-4 text-[12.5px]">
+          {auto.error && <Notice>Hasil otomatis gagal dimuat. Isian manual di bawah tetap berfungsi.</Notice>}
+          {auto.data?.pending && <Notice>{code} baru masuk antrean. Bukti dari dokumen resmi diisi otomatis pada pembaruan harian berikutnya (malam hari, setelah bursa tutup). Isian manual di bawah tetap bisa dipakai.</Notice>}
+          {stored && (
+            <>
+              <p className="text-fg-dim">
+                Dokumen terbaca: {stored.docs.length ? stored.docs.map((d) => `${d.title} (${d.pages} hlm)`).join("; ") : "belum ada"}
+                {!stored.complete && " · sebagian dokumen menunggu pembaruan berikutnya"}
+              </p>
+              {at && at.quotes.length > 0 && (
+                <ul className="space-y-1.5">
+                  {at.quotes.slice(0, 8).map((q, i) => (
+                    <li key={i} className="flex gap-2"><span className="chip h-fit shrink-0">{DIM_LABEL[q.dim as Dim] ?? q.dim}</span><span className="text-fg-dim">{q.doc}, hlm {q.page}: “{q.quote.slice(0, 240)}”</span></li>
+                  ))}
+                </ul>
+              )}
+              {at && at.quotes.length === 0 && stored.docs.length > 0 && <p className="text-fg-faint">Tidak ada bukti bisnis untuk tema ini yang bisa dipastikan otomatis dari dokumen yang terbaca. Dimensi tersebut tetap masuk rentang skor, tidak dihitung nol.</p>}
+              {stored.errors.length > 0 && <p className="text-warn">Catatan: {stored.errors.join("; ")}</p>}
+            </>
+          )}
+          <p className="text-[11.5px] text-fg-faint">Angka hanya diambil dari kalimat di dokumen resmi (laporan tahunan, laporan keuangan, paparan publik) dengan halaman sumber. Kalimat rencana, target, dan MoU tidak dihitung. Dokumen hasil pindai tanpa teks tidak terbaca.</p>
+        </div>
+      </Panel>
+
+      <Panel title="1. Dokumen resmi (opsional)" meta="tempel manual untuk menambah; kalimat bertema dipilah otomatis">
         <div className="space-y-3 p-4">
           <textarea value={saved.text} onChange={(ev) => save({ text: ev.target.value.slice(0, 100_000) })} placeholder="Tempel teks Public Expose / laporan tahunan / keterbukaan informasi..." aria-label="Teks dokumen" className="min-h-28 w-full rounded-lg border border-line-strong bg-canvas/60 p-2.5 text-[13px] outline-none focus:border-tick" />
           {saved.text && (found.length === 0 ? <Notice>Tidak ada kalimat tentang {THEMES[theme].label} di teks ini.</Notice> : (
@@ -89,7 +139,7 @@ function Detector({ code, theme }: { code: string; theme: ThemeId }) {
         </div>
       </Panel>
 
-      <Panel title="2. Bukti bisnis" meta="isi 0 atau “tidak ada” bila sudah dicek dan memang tidak ada">
+      <Panel title="2. Koreksi manual (opsional)" meta="kosong = pakai hasil otomatis; isian di sini menimpanya. Isi 0 atau “tidak ada” bila sudah dicek dan memang tidak ada">
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
           {numField("revenue", "Pendapatan dari tema (% total)", "revenuePct")}
           <div>

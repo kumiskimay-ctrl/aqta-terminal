@@ -47,6 +47,11 @@ Pengaman: paket data dihitung di server; LLM hanya menafsir. Keluaran dipaksa be
 
 - 18.27 WIB hari kerja (+ percobaan ulang 18.57 dan 19.27): `/api/cron/stocks-close` menyimpan snapshot penutupan ke Redis (dilewati bila data sama dengan hari sebelumnya, mis. libur bursa) lalu membuat Market Brief.
 - Tiap 30 menit 08.00-18.30 WIB: `/api/cron/stocks-news` memeriksa berita, menghitung yang baru dan material (tanpa LLM, tanpa biaya).
+- 1x per hari 19.45 WIB hari kerja: `/api/cron/narrative` menghitung Narrative vs Reality otomatis, tanpa LLM (biaya token nol). Satu panggilan memproses emiten ±45 detik dan melaporkan `remaining`; workflow mengulang sampai habis (maks 8 putaran).
+  - Dokumen: laporan tahunan, laporan keuangan, dan paparan publik terbaru per emiten dari daftar pengumuman IDX (PDF `idx.co.id`, maks 20 MB, teks dibaca dengan `unpdf`).
+  - Hemat: tiap dokumen dibaca sekali per URL (ringkasan kalimat bertema disimpan 400 hari di Redis, teks penuh tidak disimpan); satu dokumen dipakai untuk kelima tema; emiten yang sudah selesai hari ini dilewati.
+  - Semesta emiten: env `NARRATIVE_WATCH` (kode dipisah koma) + emiten yang pernah dibuka di halaman Narasi (masuk antrean otomatis) + emiten di berita bertema. Batas `NARRATIVE_MAX_TICKERS` (bawaan 40, maks 200).
+  - Jalankan manual: Actions > stocks-cron > Run workflow > `narrative`. Env baru tidak wajib selain `CRON_SECRET` dan Redis yang sudah ada.
 - GitHub Actions bisa tertunda beberapa menit; jadwal tidak dijamin tepat 18.27. Hari libur bursa nasional tidak ada kalendernya di sistem; dideteksi dari data yang tidak berubah.
 - Crypto: tidak diubah, tetap mengikuti provider.
 

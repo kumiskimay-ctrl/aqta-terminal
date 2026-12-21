@@ -3,25 +3,34 @@ name: stocks-cron
 # Jadwal dalam UTC. WIB = UTC+7.
 #  - penutupan IDX: 18.27 WIB = 11.27 UTC (dua percobaan ulang bila sumber terlambat), Senin-Jumat
 #  - berita: tiap 30 menit pukul 08.00-18.30 WIB, Senin-Jumat
+#  - Narrative vs Reality otomatis: 1x per hari 19.45 WIB = 12.45 UTC, Senin-Jumat (tanpa LLM, biaya token nol)
 # GitHub Actions dapat tertunda beberapa menit; endpoint aman dipanggil berulang.
 on:
   schedule:
     - cron: "27 11 * * 1-5"
     - cron: "57 11 * * 1-5"
     - cron: "27 12 * * 1-5"
+    - cron: "45 12 * * 1-5"
     - cron: "*/30 1-11 * * 1-5"
-  workflow_dispatch: # manual: jalankan penutupan + Market Brief
+  workflow_dispatch: # manual: pilih pekerjaan (bawaan: penutupan + Market Brief)
+    inputs:
+      job:
+        description: "Pekerjaan yang dijalankan"
+        type: choice
+        default: stocks-close
+        options: [stocks-close, narrative]
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - name: Panggil endpoint sesuai jadwal
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ vars.APP_URL }}
           SCHEDULE: ${{ github.event.schedule }}
+          JOB: ${{ github.event.inputs.job }}
         run: |
           base="${APP_URL:-https://aquant-labs.vercel.app}"
           call() {
@@ -29,7 +38,19 @@ jobs:
             echo "$1 -> HTTP ${code}: $(head -c 500 body.txt | tr '\n\r' '  ')"
             [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
           }
+          # Satu panggilan memproses emiten selama ±45 detik; ulangi sampai remaining = 0 (maks 8 putaran).
+          narrative() {
+            for i in 1 2 3 4 5 6 7 8; do
+              call /api/cron/narrative || return 1
+              left=$(jq -r '.remaining // 0' body.txt 2>/dev/null || echo 0)
+              [ "$left" -gt 0 ] 2>/dev/null || return 0
+              sleep 3
+            done
+            echo "masih ada emiten tersisa; dilanjutkan pada jadwal berikutnya"
+          }
+          if [ "$JOB" = "narrative" ]; then narrative; exit $?; fi
           case "$SCHEDULE" in
             ""|"27 11 * * 1-5"|"57 11 * * 1-5"|"27 12 * * 1-5") call /api/cron/stocks-close ;;
+            "45 12 * * 1-5") narrative ;;
             *) call /api/cron/stocks-news ;;
           esac

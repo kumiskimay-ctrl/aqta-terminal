@@ -10,7 +10,7 @@ on:
     - cron: "57 11 * * 1-5"
     - cron: "27 12 * * 1-5"
     - cron: "*/30 1-11 * * 1-5"
-  workflow_dispatch:
+  workflow_dispatch: # manual: jalankan penutupan + Market Brief
 
 jobs:
   run:
@@ -30,6 +30,6 @@ jobs:
             [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
           }
           case "$SCHEDULE" in
-            "27 11 * * 1-5"|"57 11 * * 1-5"|"27 12 * * 1-5") call /api/cron/stocks-close ;;
+            ""|"27 11 * * 1-5"|"57 11 * * 1-5"|"27 12 * * 1-5") call /api/cron/stocks-close ;;
             *) call /api/cron/stocks-news ;;
           esac

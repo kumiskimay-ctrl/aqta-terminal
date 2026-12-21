@@ -58,8 +58,7 @@ export function AiView() {
       {mode === "brief" && (
         <>
           {brief && brief.ok ? <AiResult res={brief} busy={false} /> : <Panel title="Market Brief harian"><Notice>{brief && !brief.ok ? brief.message : "Memuat..."}</Notice></Panel>}
-          <div><button type="button" disabled={busy} className={BTN} onClick={() => run({ kind: "brief" })}>Buat brief sekarang (memakai kuota)</button></div>
-          <AiResult res={res} busy={busy} />
+          <p className="text-[12px] text-fg-faint">Dibuat otomatis sekali per hari bursa setelah penutupan (±18.27 WIB) dan sama untuk semua pengguna. Membukanya tidak memakai kuota.</p>
         </>
       )}
       {mode === "saham" && (

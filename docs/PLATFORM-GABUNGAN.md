@@ -37,7 +37,7 @@ Aktif hanya bila ada kunci: `ANTHROPIC_API_KEY` (berbayar per token) ATAU penyed
 | Financial Forensics | hasil Beneish/Altman/Piotroski dari angka input pengguna | |
 | Smart Money | hanya proksi volume | **tidak ada data broker/asing**; AI diperintah tidak menyimpulkan akumulasi |
 | Sector / Opportunity | agregat dan skor sistem | |
-| Market Brief | ringkasan pasar + berita, dibuat otomatis setelah penutupan | tanpa IHSG/asing/global |
+| Market Brief | ringkasan pasar + berita, dibuat otomatis sekali per hari bursa setelah penutupan, sama untuk semua pengguna | tanpa IHSG/asing/global |
 | Corporate Action | hitungan deterministik (dividen, rights/TERP, buyback, split, IPO) lalu tafsir | |
 | Research Assistant | pertanyaan + data saham yang disebut | menjawab hanya dari paket data |
 

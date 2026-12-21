@@ -71,7 +71,12 @@ export interface RefreshResult {
  * bila seluruh pembaruan gagal, snapshot lama dibiarkan utuh dan dikembalikan apa adanya.
  */
 export async function refreshSnapshot(): Promise<RefreshResult> {
-  if (!process.env.ETHERSCAN_API_KEY) throw new Error("ETHERSCAN_API_KEY belum diisi. Buat kunci gratis di etherscan.io/apis, isi di Environment Variables Vercel, lalu deploy ulang.");
+  if (!process.env.ETHERSCAN_API_KEY) {
+    // diagnosis salah konfigurasi: hanya status dan nama variabel mirip (tanpa nilai rahasia)
+    const state = process.env.ETHERSCAN_API_KEY === undefined ? "tidak ada" : "kosong";
+    const similar = Object.keys(process.env).filter((n) => /ETHER|SCAN/i.test(n)).join(", ") || "tidak ada";
+    throw new Error(`ETHERSCAN_API_KEY ${state} di deployment ini (env=${process.env.VERCEL_ENV ?? "-"}, deploy=${process.env.VERCEL_DEPLOYMENT_ID?.slice(-6) ?? "-"}). Nama mirip yang terbaca: ${similar}. Buat kunci gratis di etherscan.io/apis, isi di Environment Variables Vercel (Production), lalu deploy ulang.`);
+  }
   const started = Date.now();
   const prev = await readSnapshot(); // gagal baca penyimpanan = berhenti, jangan menimpa apa pun
   const kept = (error: string): RefreshResult => {

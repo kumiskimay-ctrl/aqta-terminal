@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { aiConfig } from "./config";
 
 export interface LlmResult {
@@ -13,15 +14,18 @@ export async function callLlm(o: { system: string; user: string; maxTokens?: num
   const c = aiConfig();
   const max = o.maxTokens ?? c.maxOut;
   const anthropic = c.provider === "anthropic";
+  // Di Vercel, token OIDC dikirim lewat header permintaan dan berganti berkala, jadi dibaca setiap kali.
+  const key = c.provider === "gateway" ? ((await headers()).get("x-vercel-oidc-token") ?? process.env.VERCEL_OIDC_TOKEN ?? "") : c.key;
   const res = await fetch(anthropic ? `${c.base}/v1/messages` : `${c.base}/chat/completions`, {
     method: "POST",
-    headers: anthropic ? { "x-api-key": c.key, "anthropic-version": "2023-06-01", "content-type": "application/json" } : { authorization: `Bearer ${c.key}`, "content-type": "application/json" },
+    headers: anthropic ? { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" } : { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify(anthropic ? { model: c.model, max_tokens: max, system: o.system, messages: [{ role: "user", content: o.user }] } : { model: c.model, max_tokens: max, temperature: 0.2, messages: [{ role: "system", content: o.system }, { role: "user", content: o.user }] }),
     cache: "no-store",
     signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) {
-    const detail = (await res.text().catch(() => "")).slice(0, 200);
+    const detail = (await res.text().catch(() => "")).slice(0, 600);
+    if (c.provider === "gateway" && res.status === 403 && /credit card/i.test(detail)) throw new Error("Vercel AI Gateway meminta kartu kredit didaftarkan dulu (dashboard Vercel > AI Gateway).");
     throw new Error(`LLM menjawab ${res.status}${detail ? `: ${detail}` : ""}`);
   }
   const body = (await res.json()) as {

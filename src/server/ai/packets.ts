@@ -5,6 +5,7 @@ import type { Packet, Source } from "@/lib/ai/types";
 import * as CA from "@/lib/stocks/corpAction";
 import { analyze, FIELDS, type Year, type YearKey } from "@/lib/stocks/forensics";
 import { opportunities, sectorStats, volumeSignals } from "@/lib/stocks/market";
+import { loadGlobalMarket } from "../globalMarket";
 import { loadIdx } from "../idxData";
 import { latestClose, listDates, minutesWib, priceHistory } from "../idxHistory";
 import { loadDetail } from "../stockDetail";
@@ -21,6 +22,8 @@ export const KNOWN = new Set(IDX_STOCKS.map(([c]) => c));
 const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 const r2 = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? null : Math.round(n * 100) / 100);
 const wibTime = (ms: number) => new Date(ms).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" }) + " WIB";
+
+const globalSource = (at: number): Source => ({ id: "global", label: `IHSG dan pasar global via TradingView (tidak resmi, bisa tertunda), diambil ${wibTime(at)}`, at });
 
 const GAPS_MARKET = ["Harga dari screener publik TradingView (tidak resmi) dan tertunda sekitar 10 menit; bukan data real-time bursa.", "Tidak ada data broker summary, arus asing, atau laporan keuangan lengkap di sistem ini."];
 
@@ -240,12 +243,14 @@ export async function buildBrief(): Promise<Built> {
   const items = (news?.items ?? []).slice(0, 6);
   const sources: Source[] = [d.src, ...items.map((i, k) => ({ id: `n${k + 1}`, label: `${i.source}: ${i.title}`, at: i.at, url: i.link }))];
   const mf = await marketFacts(d.rows);
+  const g = await loadGlobalMarket();
+  if (g) sources.push(globalSource(g.at));
   const date = wibDate(d.at);
   return {
     ok: true,
     ttlSec: 20 * 3600,
-    task: `Buat Market Brief pasar saham Indonesia untuk ${date}: kondisi umum (naik/turun), sektor yang memimpin dan tertinggal, saham yang menonjol, dan tema berita. Tutup dengan apa yang perlu dipantau besok (prediksi, bersyarat).`,
-    packet: { feature: "brief", version: await marketVersion(), asOf: d.at, sources, facts: { tanggal: date, pasar: mf, berita: items.map((i, k) => ({ id: `n${k + 1}`, judul: i.title, sumber: i.source, topik: i.topics })) }, gaps: [...GAPS_MARKET, "Tidak ada data indeks (IHSG), arus asing, atau pasar global di paket ini."] },
+    task: `Buat Market Brief pasar saham Indonesia untuk ${date}: kondisi umum (naik/turun), sektor yang memimpin dan tertinggal, saham yang menonjol, IHSG dan pasar global bila datanya ada, dan tema berita. Tutup dengan apa yang perlu dipantau besok (prediksi, bersyarat).`,
+    packet: { feature: "brief", version: await marketVersion(), asOf: d.at, sources, facts: { tanggal: date, pasar: mf, indeks_dan_global: g?.quotes ?? null, berita: items.map((i, k) => ({ id: `n${k + 1}`, judul: i.title, sumber: i.source, topik: i.topics })) }, gaps: g ? GAPS_MARKET : [...GAPS_MARKET, "Data IHSG dan pasar global gagal dimuat."] },
   };
 }
 
@@ -293,12 +298,13 @@ export async function buildChat(q: string): Promise<Built> {
   if (!d) return noData;
   const codes = [...new Set([...question.matchAll(/\b([A-Z]{4})\b/g)].map((m) => m[1]).filter((c) => KNOWN.has(c)))].slice(0, 3);
   const stocks = (await Promise.all(codes.map((c) => stockFacts(c, d.rows, true)))).filter(Boolean);
-  const facts: Record<string, unknown> = { pertanyaan: question, saham_disebut: stocks, pasar: await marketFacts(d.rows) };
+  const g = await loadGlobalMarket();
+  const facts: Record<string, unknown> = { pertanyaan: question, saham_disebut: stocks, pasar: await marketFacts(d.rows), indeks_dan_global: g?.quotes ?? null };
   if (!stocks.length) facts.catatan = "Tidak ada kode saham yang dikenali dalam pertanyaan; jawaban hanya dari ringkasan pasar.";
   return {
     ok: true,
     ttlSec: 6 * 3600,
     task: "Jawab pertanyaan pengguna HANYA berdasarkan paket data. Bila pertanyaan butuh data yang tidak ada (laporan keuangan, berita spesifik, prediksi harga), katakan itu di celah_data dan jangan menebak.",
-    packet: { feature: "chat", version: `${await marketVersion()}|q:${hash(question)}`, asOf: d.at, sources: [d.src], facts, gaps: [...GAPS_MARKET, "Asisten hanya mengetahui data pada paket ini, bukan seluruh internet."] },
+    packet: { feature: "chat", version: `${await marketVersion()}|q:${hash(question)}`, asOf: d.at, sources: g ? [d.src, globalSource(g.at)] : [d.src], facts, gaps: [...GAPS_MARKET, "Asisten hanya mengetahui data pada paket ini, bukan seluruh internet."] },
   };
 }

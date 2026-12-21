@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
 import { flowStats, marketFlow, parseSummary, RULES, type Day, type FlowStat, type Signal } from "@/lib/stocks/flow";
+import { unpackDay, type PackedDay } from "@/lib/stocks/flowAuto";
 import { readCsv, readXlsx } from "@/lib/stocks/sheet";
 import { clearDays, loadDays, saveDays } from "./flowStore";
 import { DISCLAIMER, rp, sign, toneCls, useIdx } from "./shared";
@@ -21,6 +22,27 @@ export function FlowView() {
   const [window_, setWindow] = useState<"1" | "5" | "20">("5");
   const [signal, setSignal] = useState<"semua" | Signal>("semua");
   const [minValue, setMinValue] = useState<"0" | "1e9" | "1e10">("1e9");
+
+  // Data otomatis dari server (Ringkasan Saham IDX, diisi cron harian dan pengisian mandiri). Dipanggil ulang selama masih menyiapkan.
+  const [auto, setAuto] = useState<{ days: Day[]; loaded: boolean; building: boolean; have: number; target: number; error?: string }>({ days: [], loaded: false, building: false, have: 0, target: 25 });
+  useEffect(() => {
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const pull = async (n: number) => {
+      try {
+        const r = await fetch("/api/stocks/flow", { cache: "no-store" });
+        if (!r.ok) throw new Error(`server menjawab ${r.status}`);
+        const j = (await r.json()) as { days: PackedDay[]; building: boolean; have: number; target: number; status?: { ok: boolean; error?: string } | null };
+        if (stop) return;
+        setAuto({ days: j.days.map(unpackDay), loaded: true, building: j.building, have: j.have, target: j.target, error: j.status && !j.status.ok ? j.status.error : undefined });
+        if (j.building && n < 12) timer = setTimeout(() => void pull(n + 1), 4_000);
+      } catch (e) {
+        if (!stop) setAuto((a) => ({ ...a, loaded: true, building: false, error: e instanceof Error ? e.message : "gagal dimuat" }));
+      }
+    };
+    void pull(0);
+    return () => { stop = true; clearTimeout(timer); };
+  }, []);
 
   useEffect(() => { loadDays().then(setDays).catch(() => { setDays([]); setNotes(["Penyimpanan browser tidak tersedia; data hilang saat halaman ditutup."]); }); }, []);
 
@@ -43,7 +65,13 @@ export function FlowView() {
     setNotes(log);
   };
 
-  const sorted = useMemo(() => [...(days ?? [])].sort((a, b) => a.date.localeCompare(b.date)), [days]);
+  // Otomatis dan unggahan digabung per tanggal; unggahan manual menimpa bila tanggalnya sama.
+  const sorted = useMemo(() => {
+    const m = new Map<string, Day>();
+    for (const d of auto.days) m.set(d.date, d);
+    for (const d of days ?? []) m.set(d.date, d);
+    return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }, [days, auto.days]);
   const stats = useMemo(() => flowStats(sorted, Number(window_)), [sorted, window_]);
   const market = useMemo(() => marketFlow(sorted), [sorted]);
   const sectorOf = useMemo(() => new Map((idx.data?.rows ?? []).map((r) => [r.code, r.sector])), [idx.data]);
@@ -75,11 +103,19 @@ export function FlowView() {
       <Panel title="Arus Asing & Smart Money" meta={sorted.length ? `${sorted.length} hari · ${sorted[0].date} s/d ${sorted[sorted.length - 1].date}` : "belum ada data"}>
         <div className="space-y-3 p-4">
           <p className="text-[12.5px] text-fg-dim">
-            1. Buka <a href={IDX_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Ringkasan Saham di IDX</a>, pilih tanggal, centang semua kolom, unduh. 2. Unggah di sini (bisa banyak berkas sekaligus). Makin banyak hari, makin tajam sinyalnya.
+            {auto.days.length > 0
+              ? `Otomatis dari Ringkasan Saham IDX: ${auto.days.length} hari tersimpan di server, diperbarui setiap hari bursa setelah tutup.${auto.building ? " Masih menyiapkan riwayat lebih lama..." : ""}`
+              : auto.building || !auto.loaded
+                ? "Menyiapkan data otomatis dari Ringkasan Saham IDX. Halaman ini terisi sendiri, tidak perlu unggah berkas."
+                : "Data otomatis belum tersedia."}
+            {auto.error && <span className="text-warn"> Catatan sumber: {auto.error}.</span>}
+          </p>
+          <p className="text-[11.5px] text-fg-faint">
+            Opsional: tambah atau koreksi manual dengan unduhan dari <a href={IDX_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Ringkasan Saham di IDX</a> (centang semua kolom). Berkas yang tanggalnya sama menimpa data otomatis.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">
-              Unggah berkas XLSX / CSV
+              Tambah berkas manual (opsional)
               <input type="file" multiple accept=".xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
             </label>
             {sorted.length > 0 && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua riwayat yang tersimpan di browser ini?")) void clearDays().then(() => { setDays([]); setNotes([]); }); }}>Hapus riwayat</button>}
@@ -88,7 +124,7 @@ export function FlowView() {
         </div>
       </Panel>
 
-      {days === null ? <Panel title="Memuat"><Notice>Membaca riwayat...</Notice></Panel> : sorted.length === 0 ? <Panel title="Belum ada data"><Notice>Unggah minimal satu berkas. Sinyal transaksi dan volume butuh {RULES.history + 1} hari.</Notice></Panel> : (
+      {days === null || !auto.loaded ? <Panel title="Memuat"><Notice>Membaca riwayat...</Notice></Panel> : sorted.length === 0 ? <Panel title={auto.building ? "Menyiapkan data" : "Belum ada data"}><Notice>{auto.building ? "Mengambil Ringkasan Saham IDX per hari bursa. Biasanya selesai dalam beberapa menit; halaman ini memperbaruinya sendiri." : `Pengambilan otomatis dari IDX belum berhasil${auto.error ? ` (${auto.error})` : ""}. Sistem mencoba lagi sendiri; sementara itu Anda bisa menambah berkas manual. Sinyal transaksi dan volume butuh ${RULES.history + 1} hari.`}</Notice></Panel> : (
         <>
           <Pills options={[["1", "1 hari"], ["5", "5 hari"], ["20", "20 hari"]]} value={window_} onChange={setWindow} />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

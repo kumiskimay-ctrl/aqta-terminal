@@ -47,6 +47,7 @@ Pengaman: paket data dihitung di server; LLM hanya menafsir. Keluaran dipaksa be
 
 - 18.27 WIB hari kerja (+ percobaan ulang 18.57 dan 19.27): `/api/cron/stocks-close` menyimpan snapshot penutupan ke Redis (dilewati bila data sama dengan hari sebelumnya, mis. libur bursa) lalu membuat Market Brief.
 - Tiap 30 menit 08.00-18.30 WIB: `/api/cron/stocks-news` memeriksa berita, menghitung yang baru dan material (tanpa LLM, tanpa biaya).
+- 1x per hari 17.30 WIB hari kerja: `/api/cron/flow` menyimpan Ringkasan Saham IDX (arus asing, volume, frekuensi, crossing) ke Redis, ±25 hari terakhir, tanpa LLM. Halaman Arus Asing juga mengisi sendiri bila data kosong atau tertinggal (tanpa menunggu cron); unggahan manual tetap ada dan menimpa tanggal yang sama. Hari libur dicatat sekali. Bila IDX gagal, alasan asli ditampilkan di halaman. Env opsional: `IDX_SUMMARY_URL`. Memakai perantara `IDX_RELAY_URL` bila diisi.
 - 1x per hari 19.45 WIB hari kerja: `/api/cron/narrative` menghitung Narrative vs Reality otomatis, tanpa LLM (biaya token nol). Satu panggilan memproses emiten ±45 detik dan melaporkan `remaining`; workflow mengulang sampai habis (maks 8 putaran).
   - Dokumen: laporan tahunan, laporan keuangan, dan paparan publik terbaru per emiten dari daftar pengumuman IDX (PDF `idx.co.id`, maks 20 MB, teks dibaca dengan `unpdf`).
   - Hemat: tiap dokumen dibaca sekali per URL (ringkasan kalimat bertema disimpan 400 hari di Redis, teks penuh tidak disimpan); satu dokumen dipakai untuk kelima tema; emiten yang sudah selesai hari ini dilewati.

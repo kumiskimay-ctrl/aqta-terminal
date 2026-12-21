@@ -3,6 +3,7 @@ name: stocks-cron
 # Jadwal dalam UTC. WIB = UTC+7.
 #  - penutupan IDX: 18.27 WIB = 11.27 UTC (dua percobaan ulang bila sumber terlambat), Senin-Jumat
 #  - berita: tiap 30 menit pukul 08.00-18.30 WIB, Senin-Jumat
+#  - arus asing (Ringkasan Saham IDX): 17.30 WIB = 10.30 UTC, Senin-Jumat (tanpa LLM)
 #  - Narrative vs Reality otomatis: 1x per hari 19.45 WIB = 12.45 UTC, Senin-Jumat (tanpa LLM, biaya token nol)
 # GitHub Actions dapat tertunda beberapa menit; endpoint aman dipanggil berulang.
 on:
@@ -11,6 +12,7 @@ on:
     - cron: "57 11 * * 1-5"
     - cron: "27 12 * * 1-5"
     - cron: "45 12 * * 1-5"
+    - cron: "30 10 * * 1-5"
     - cron: "*/30 1-11 * * 1-5"
   workflow_dispatch: # manual: pilih pekerjaan (bawaan: penutupan + Market Brief)
     inputs:
@@ -18,7 +20,7 @@ on:
         description: "Pekerjaan yang dijalankan"
         type: choice
         default: stocks-close
-        options: [stocks-close, narrative]
+        options: [stocks-close, narrative, flow]
 
 jobs:
   run:
@@ -48,9 +50,19 @@ jobs:
             done
             echo "masih ada emiten tersisa; dilanjutkan pada jadwal berikutnya"
           }
+          # Ringkasan Saham IDX: ulangi sampai building = false (maks 6 putaran).
+          flow() {
+            for i in 1 2 3 4 5 6; do
+              call /api/cron/flow || return 1
+              [ "$(jq -r '.building // false' body.txt 2>/dev/null)" = "true" ] || return 0
+              sleep 3
+            done
+          }
           if [ "$JOB" = "narrative" ]; then narrative; exit $?; fi
+          if [ "$JOB" = "flow" ]; then flow; exit $?; fi
           case "$SCHEDULE" in
             ""|"27 11 * * 1-5"|"57 11 * * 1-5"|"27 12 * * 1-5") call /api/cron/stocks-close ;;
             "45 12 * * 1-5") narrative ;;
+            "30 10 * * 1-5") flow ;;
             *) call /api/cron/stocks-news ;;
           esac

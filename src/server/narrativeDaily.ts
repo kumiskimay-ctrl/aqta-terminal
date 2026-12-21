@@ -14,6 +14,7 @@ import { buildEvidence, digestPages, docKind, type DocDigest, type StoredNarrati
 import type { NewsItem } from "@/lib/stocks/newsParse";
 import type { IdxRow } from "@/app/api/idx/route";
 import { wibDate } from "./ai/config";
+import { idxFetch } from "./idxFetch";
 import { rGet, rSadd, rSetEx, rSmembers } from "./redis";
 
 const THEME_IDS = Object.keys(THEMES) as ThemeId[];
@@ -24,8 +25,6 @@ export const KEY = {
   res: (code: string) => `aqta:narr:res:v1:${code}`,
   doc: (url: string) => `aqta:narr:doc:v1:${sha(url)}`,
 };
-const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-const IDX_REFERER = "https://www.idx.co.id/id/perusahaan-tercatat/keterbukaan-informasi/";
 const KEYWORDS = ["Laporan Tahunan", "Paparan Publik", "Laporan Keuangan"];
 const MAX_PDF = 20 * 1024 * 1024;
 const DAY = 86_400;
@@ -87,16 +86,6 @@ function excess3m(rows: IdxRow[], code: string): number | null {
 }
 
 // ---------- dokumen IDX ----------
-
-/** Ambil dari idx.co.id: lewat perantara (IDX_RELAY_URL/IDX_RELAY_KEY, sama seperti fitur berita) bila ada, cadangan langsung. */
-async function idxFetch(url: string, accept: string, timeoutMs: number): Promise<Response> {
-  const relay = process.env.IDX_RELAY_URL;
-  const direct = () => fetch(url, { headers: { "user-agent": BROWSER_UA, accept, "accept-language": "id-ID,id;q=0.9", referer: IDX_REFERER }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-  const viaRelay = () => fetch(`${relay}?u=${encodeURIComponent(url)}`, { headers: { "x-relay-key": process.env.IDX_RELAY_KEY ?? "" }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-  let res = relay ? await viaRelay() : await direct();
-  if (!res.ok && relay) res = await direct();
-  return res;
-}
 
 async function idxList(code: string, keyword: string): Promise<NewsItem[]> {
   const base = process.env.IDX_ANN_URL || "https://www.idx.co.id/primary/ListedCompany/GetAnnouncement";

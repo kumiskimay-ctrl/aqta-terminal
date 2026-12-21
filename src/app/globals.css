@@ -29,6 +29,7 @@
   /* Arah harga */
   --color-up: #2fe08a;
   --color-down: #ff5d73;
+  --color-warn: #ffb454;
 
   --radius-panel: 14px;
 }

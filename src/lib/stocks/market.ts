@@ -78,7 +78,18 @@ export interface Opportunity {
   tags: string[];
   reasons: string[];
   risks: string[];
+  /** poin per komponen; maksimum di SCORE_PARTS */
+  parts: Record<ScorePart, number>;
+  sectorPe: number | null;
 }
+export type ScorePart = "value" | "momentum" | "dividend" | "liquidity" | "technical";
+export const SCORE_PARTS: { key: ScorePart; label: string; max: number }[] = [
+  { key: "value", label: "Value", max: 35 },
+  { key: "momentum", label: "Momentum", max: 30 },
+  { key: "dividend", label: "Dividen", max: 15 },
+  { key: "liquidity", label: "Likuiditas", max: 10 },
+  { key: "technical", label: "RSI", max: 10 },
+];
 export interface OppOptions {
   /** nilai transaksi harian minimum (Rp) agar saham dianggap cukup likuid */
   minValue: number;
@@ -98,55 +109,56 @@ export function opportunities(rows: IdxRow[], o: OppOptions = DEFAULT_OPP): Oppo
   }
   return pool
     .map((r) => {
-      let score = 0;
+      const parts: Record<ScorePart, number> = { value: 0, momentum: 0, dividend: 0, liquidity: 0, technical: 0 };
       const reasons: string[] = [];
       const risks: string[] = [];
       const tags: string[] = [];
       const secPe = peBySector.get(r.sector ?? "-");
       if (r.pe != null && r.pe > 0) {
         if (secPe && r.pe < secPe * 0.8) {
-          score += 20;
+          parts.value += 20;
           reasons.push(`PER ${r.pe.toFixed(1)}× di bawah median sektor ${secPe.toFixed(1)}×`);
           tags.push("Value");
-        } else if (r.pe < 15) score += 8;
+        } else if (r.pe < 15) parts.value += 8;
       } else if (r.pe == null || r.pe <= 0) risks.push("PER tidak tersedia atau negatif (laba negatif / data kosong)");
       if (r.pb != null && r.pb > 0 && r.pb < 1) {
-        score += 15;
+        parts.value += 15;
         reasons.push(`PBV ${r.pb.toFixed(2)}× di bawah nilai buku`);
         if (!tags.includes("Value")) tags.push("Value");
       }
       if (r.m3 != null && r.m1 != null) {
         if (r.m3 > 0 && r.m1 > 0) {
-          score += 20;
+          parts.momentum += 20;
           reasons.push(`Naik 1 bulan ${r.m1.toFixed(1)}% dan 3 bulan ${r.m3.toFixed(1)}%`);
           tags.push("Momentum");
         } else if (r.m3 < 0 && r.m1 > 3) {
-          score += 12;
+          parts.momentum += 12;
           reasons.push(`Mulai memantul: 1 bulan ${r.m1.toFixed(1)}% setelah 3 bulan ${r.m3.toFixed(1)}%`);
           tags.push("Rebound");
         }
         if (r.m3 > 80) risks.push("Naik > 80% dalam 3 bulan: rentan koreksi");
       }
-      if (r.ytd != null && r.ytd > 0) score += 10;
+      if (r.ytd != null && r.ytd > 0) parts.momentum += 10;
       if (r.dy != null && r.dy >= 4) {
-        score += 15;
+        parts.dividend += 15;
         reasons.push(`Dividen ${r.dy.toFixed(1)}%`);
         tags.push("Dividen");
       }
-      if ((r.value ?? 0) >= o.minValue * 5) score += 10;
+      if ((r.value ?? 0) >= o.minValue * 5) parts.liquidity += 10;
       if (r.rsi != null) {
         if (r.rsi < 35) {
-          score += 10;
+          parts.technical += 10;
           reasons.push(`RSI ${r.rsi.toFixed(0)} (jenuh jual)`);
-        } else if (r.rsi >= 40 && r.rsi <= 65) score += 6;
+        } else if (r.rsi >= 40 && r.rsi <= 65) parts.technical += 6;
         else if (r.rsi > 75) {
-          score -= 8;
+          parts.technical -= 8;
           risks.push(`RSI ${r.rsi.toFixed(0)} (jenuh beli)`);
         }
       }
       if (r.ch != null && r.ch > 15) risks.push("Naik > 15% hari ini: kemungkinan lonjakan sesaat");
       if (r.pe != null && r.pe > 40) risks.push(`PER tinggi ${r.pe.toFixed(0)}×`);
-      return { code: r.code, name: r.name, sector: r.sector, score: Math.max(0, Math.min(100, score)), tags, reasons, risks };
+      const score = Object.values(parts).reduce((a, b) => a + b, 0);
+      return { code: r.code, name: r.name, sector: r.sector, score: Math.max(0, Math.min(100, score)), tags, reasons, risks, parts, sectorPe: secPe ?? null };
     })
     .filter((x) => x.reasons.length > 0)
     .sort((a, b) => b.score - a.score);

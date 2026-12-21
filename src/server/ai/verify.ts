@@ -28,6 +28,8 @@ export function parseAnalysis(text: string): Analysis | null {
       .filter((p) => p.t && p.syarat),
     risiko: strings(raw.risiko),
     celah_data: strings(raw.celah_data),
+    sentimen: raw.sentimen === "positif" || raw.sentimen === "negatif" || raw.sentimen === "netral" ? raw.sentimen : undefined,
+    saham_terkait: list(raw.saham_terkait).map(obj).map((s) => ({ kode: str(s.kode).toUpperCase(), alasan: str(s.alasan) })).filter((s) => s.kode && s.alasan).slice(0, 5),
   };
 }
 
@@ -53,6 +55,8 @@ export function verifyAnalysis(a: Analysis, p: Packet): { analysis: Analysis; dr
   const one = (text: string, fallback: string) => (clean(text) ? text : (dropped++, fallback));
 
   const analysis: Analysis = {
+    sentimen: a.sentimen,
+    saham_terkait: keep(a.saham_terkait ?? [], (s) => clean(s.alasan)),
     judul: one(a.judul, "Analisis"),
     ringkasan: one(a.ringkasan, "Ringkasan dibuang karena tidak lolos pemeriksaan data."),
     fakta: keep(a.fakta.map((f) => ({ t: f.t, src: f.src.filter((id) => ids.has(id)) })), (f) => f.src.length > 0 && clean(f.t)),

@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { headlineSentiment, mentionedStocks } from "../src/lib/stocks/newsInsight.ts";
+assert.equal(headlineSentiment("IHSG ditutup menguat dipicu pulihnya sektor teknologi").label, "positif");
+assert.equal(headlineSentiment("IHSG melemah seiring moneter ketat tekan emerging market").label, "negatif");
+assert.equal(headlineSentiment("Pemerintah terbitkan rincian APBN").label, "netral");
+const s = [["BBCA", "Bank Central Asia"], ["BBRI", "Bank Rakyat Indonesia"], ["ADMF", "Adira Dinamika Multi Finance T"]];
+assert.deepEqual(mentionedStocks("Laba BCA naik", [], s), ["BBCA"]);
+assert.deepEqual(mentionedStocks("Adira Dinamika Multi Finance bagi dividen", [], s), ["ADMF"]);
+assert.deepEqual(mentionedStocks("Asuransi Rama segera IPO", [], s), []);
+console.log("ok insight berita");

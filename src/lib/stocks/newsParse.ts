@@ -6,6 +6,8 @@ export interface NewsItem {
   at: number;
   topics: string[];
   tickers: string[];
+  /** ringkasan dari RSS, bila ada; dipakai sebagai masukan AI */
+  summary?: string;
 }
 const TOPICS: [string, RegExp][] = [
   ["Aksi korporasi", /\b(akuisisi|merger|rights issue|right issue|buyback|stock split|tender offer|ipo|delisting|private placement|hmetd)\b/i],
@@ -34,7 +36,8 @@ export function parseFeed(xml: string, source: string, known: Set<string>): News
       const c = t[1] ?? t[2];
       if (known.has(c)) tickers.add(c);
     }
-    items.push({ title, link, source, at, tickers: [...tickers], topics: TOPICS.filter(([, re]) => re.test(title)).map(([n]) => n) });
+    const summary = tag(b, "description").slice(0, 600);
+    items.push({ title, link, source, at, summary, tickers: [...tickers], topics: TOPICS.filter(([, re]) => re.test(title)).map(([n]) => n) });
   }
   return items;
 }

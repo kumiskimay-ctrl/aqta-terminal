@@ -21,6 +21,8 @@ export interface Analysis {
   prediksi: { t: string; keyakinan: "rendah" | "sedang" | "tinggi"; syarat: string }[];
   risiko: string[];
   celah_data: string[];
+  sentimen?: "positif" | "netral" | "negatif";
+  saham_terkait?: { kode: string; alasan: string }[];
 }
 
 export interface AiMeta {

@@ -25,13 +25,36 @@ Dokumen ini menjelaskan apa yang sudah ada, apa yang belum, dan biayanya. Dituli
 | E. Valuation | Tersedia | Dari input pengguna; hitungan deterministik |
 | F. Opportunity Finder | Tersedia | Skor aturan dari kolom screener |
 
-Tidak ada LLM. Semua "analisis" adalah rumus atau aturan yang dapat diperiksa.
+## AI Stock Intelligence (LLM opsional)
+
+Aktif hanya bila ada kunci: `ANTHROPIC_API_KEY` (berbayar per token) ATAU penyedia gratis berformat OpenAI-compatible (`AI_PROVIDER=openai`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`; syarat dan batas tingkat gratisnya harus Anda cek sendiri). `AI_DAILY_CALL_LIMIT` (bawaan 200 untuk penyedia gratis) melindungi kuota. Tanpa kunci, AI tampil "belum aktif" dan fakta deterministik tetap tersedia.
+
+| Fitur | Masukan | Catatan |
+|---|---|---|
+| Analis Saham | data screener + riwayat penutupan tersimpan | tanpa laporan keuangan/keterbukaan (tidak tersedia) |
+| News Intelligence | judul RSS | isi artikel tidak dibaca |
+| Disclosure Analyzer | teks yang ditempel pengguna | belum ada pengambilan otomatis dari BEI |
+| Financial Forensics | hasil Beneish/Altman/Piotroski dari angka input pengguna | |
+| Smart Money | hanya proksi volume | **tidak ada data broker/asing**; AI diperintah tidak menyimpulkan akumulasi |
+| Sector / Opportunity | agregat dan skor sistem | |
+| Market Brief | ringkasan pasar + berita, dibuat otomatis setelah penutupan | tanpa IHSG/asing/global |
+| Corporate Action | hitungan deterministik (dividen, rights/TERP, buyback, split, IPO) lalu tafsir | |
+| Research Assistant | pertanyaan + data saham yang disebut | menjawab hanya dari paket data |
+
+Pengaman: paket data dihitung di server; LLM hanya menafsir. Keluaran dipaksa berbentuk JSON dan diperiksa: fakta wajib merujuk id sumber sah, angka (2 digit ke atas) yang tidak ada di paket data dibuang, janji keuntungan dibuang, celah data dari sistem selalu ditampilkan. Pemeriksaan angka bersifat heuristik, bukan jaminan mutlak. Cache per fitur+masukan+versi data (versi berubah saat penutupan baru tersimpan atau ada berita baru; saat bursa buka, tiap 3 jam), permintaan identik serentak digabung. Batas: `AI_USER_DAILY_LIMIT` analisis baru/pengguna/hari, `AI_DAILY_BUDGET_USD` anggaran harian global; pemakaian dan biaya perkiraan tampil di /admin.
+
+## Otomatisasi (GitHub Actions: `.github/workflows/stocks-cron.yml`)
+
+- 18.27 WIB hari kerja (+ percobaan ulang 18.57 dan 19.27): `/api/cron/stocks-close` menyimpan snapshot penutupan ke Redis (dilewati bila data sama dengan hari sebelumnya, mis. libur bursa) lalu membuat Market Brief.
+- Tiap 30 menit 08.00-18.30 WIB: `/api/cron/stocks-news` memeriksa berita, menghitung yang baru dan material (tanpa LLM, tanpa biaya).
+- GitHub Actions bisa tertunda beberapa menit; jadwal tidak dijamin tepat 18.27. Hari libur bursa nasional tidak ada kalendernya di sistem; dideteksi dari data yang tidak berubah.
+- Crypto: tidak diubah, tetap mengikuti provider.
 
 ## Yang belum dikerjakan (jujur)
 
 - Data broker/asing, laporan keuangan otomatis, dan keterbukaan informasi resmi: butuh penyedia data berlisensi.
 - Worker terpisah untuk whale watcher/ingestion: whale watcher masih memakai state memori (berjalan baik di server persisten seperti Docker, tidak andal di Vercel serverless).
-- Antrean, cache jawaban AI, dan pemantauan biaya token: tidak relevan selama tanpa LLM; perlu dibuat bila LLM ditambahkan.
+- Antrean pekerjaan terpisah: belum ada; analisis AI berjalan langsung di permintaan (maks 60 dtk).
 - Watchlist/preferensi Stocks per pengguna di server: baru "ekosistem terakhir" yang disimpan di server. Watchlist crypto masih di browser.
 - Pembatas laju API bersifat per instance (bukan global). Pembatas login memakai Redis (global).
 - Penangguhan akun berlaku paling lambat `BLOCK_CACHE_SECONDS` (60 dtk).
@@ -39,7 +62,7 @@ Tidak ada LLM. Semua "analisis" adalah rumus atau aturan yang dapat diperiksa.
 
 ## Estimasi biaya (kasar, belum divalidasi dengan harga terbaru)
 
-Tanpa LLM dan tanpa data berlisensi, kebutuhan utama: hosting + Redis.
+Tanpa LLM dan tanpa data berlisensi, kebutuhan utama: hosting + Redis. Dengan AI aktif, tambahkan biaya LLM: dibatasi `AI_DAILY_BUDGET_USD` (mis. US$2/hari = ±US$60/bln maksimum) dan terlihat di /admin.
 
 | Pengguna | Hosting | Redis | Total perkiraan |
 |---|---|---|---|

@@ -15,6 +15,32 @@ interface U {
 const when = (t: number) => new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
 
 /** Admin: daftar pengguna dan penangguhan akun. Server menolak non-admin (403), halaman ini hanya menampilkan hasilnya. */
+interface AiUsage {
+  usage: { day: string; enabled: boolean; provider: string; model: string; globalCalls: number; globalDailyLimit: number; spentUsd: number; budgetUsd: number; userDailyLimit: number; calls: Record<string, number>; priceNote: string };
+  history: { snapshots: number; latest: string | null; oldest: string | null };
+  news: { at: number; total: number; newCount: number; materialCount: number } | null;
+}
+
+function AiPanel() {
+  const [d, setD] = useState<AiUsage | null>(null);
+  useEffect(() => {
+    void fetch("/api/admin/ai", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => setD(null));
+  }, []);
+  if (!d) return null;
+  const pct = d.usage.budgetUsd > 0 ? Math.min(100, (d.usage.spentUsd / d.usage.budgetUsd) * 100) : 0;
+  return (
+    <Panel title="Pemakaian AI hari ini" meta={`${d.usage.day} · ${d.usage.enabled ? d.usage.model : "AI nonaktif"}`}>
+      <div className="space-y-2 p-4 text-[13px] text-fg-dim">
+        <p>Biaya: <b className="font-mono text-fg">${d.usage.spentUsd.toFixed(4)}</b> dari anggaran ${d.usage.budgetUsd.toFixed(2)} ({pct.toFixed(0)}%). Batas {d.usage.userDailyLimit} analisis baru/pengguna/hari.</p>
+        <p>Panggilan LLM baru hari ini: {d.usage.globalCalls}{d.usage.globalDailyLimit > 0 ? ` dari batas ${d.usage.globalDailyLimit}` : ""} ({d.usage.provider}).</p>
+        <p>Per fitur: {Object.entries(d.usage.calls).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(", ") || "belum ada"}</p>
+        <p>Riwayat penutupan IDX: {d.history.snapshots} hari tersimpan{d.history.latest ? `, terbaru ${d.history.latest}` : ""}. Berita: {d.news ? `${d.news.newCount} baru, ${d.news.materialCount} material pada pemeriksaan terakhir` : "belum diperiksa"}.</p>
+        <p className="text-[12px] text-fg-faint">{d.usage.priceNote} Biaya adalah perkiraan dari jumlah token; periksa tagihan sebenarnya di konsol penyedia.</p>
+      </div>
+    </Panel>
+  );
+}
+
 export default function AdminPage() {
   const [users, setUsers] = useState<U[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +58,8 @@ export default function AdminPage() {
     await load();
   };
   return (
-    <div className="p-3 sm:p-4">
+    <div className="flex flex-col gap-3 p-3 sm:p-4">
+      <AiPanel />
       <Panel title="Pengguna" meta={users ? `${users.length} akun` : ""}>
         {error ? (
           <Notice error>{error}</Notice>

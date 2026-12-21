@@ -1,0 +1,247 @@
+import {
+  Activity, ArrowLeftRight, ArrowUpDown, BarChart3, Bell, Bitcoin, BookOpen, Brain, Calculator, ChartCandlestick,
+  Crosshair, Eye, FileCheck2, Fish, FlaskConical, Flame, Globe, Grid3x3, History, Landmark, Layers, LayoutDashboard,
+  LineChart, Microscope, Network, Newspaper, Percent, PieChart, Radar, Radio, Rocket, ScanSearch, Scale, Sigma,
+  Sparkles, Gauge, Wallet, Wrench, Zap, type LucideIcon,
+} from "lucide-react";
+
+/**
+ * Peta navigasi AQUANT LABS. Satu-satunya sumber untuk sidebar, rail, flyout, dan drawer HP.
+ * Setiap tautan mengarah ke route dan tab yang sudah ada; tidak ada route baru dan tidak ada tautan kosong.
+ */
+export interface NavLink {
+  id: string;
+  label: string;
+  href: string;
+  icon?: LucideIcon;
+  desc?: string;
+}
+export interface NavParent {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  children: NavLink[];
+}
+export type NavEntry = NavLink | NavParent;
+export interface NavCategory {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  entries: NavEntry[];
+}
+
+export const isParent = (e: NavEntry): e is NavParent => "children" in e;
+
+const L = (id: string, label: string, href: string, icon?: LucideIcon, desc?: string): NavLink => ({ id, label, href, icon, desc });
+
+export const NAV: NavCategory[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    icon: LayoutDashboard,
+    entries: [
+      L("dashboard", "Dashboard", "/", LayoutDashboard, "Watchlist, chart, berita, penggerak pasar"),
+      L("movers", "Gainers & Losers", "/markets?tab=movers", ArrowUpDown, "Koin naik dan turun terbesar"),
+      L("trending", "Trending", "/markets?tab=trending", Flame, "Koin yang sedang ramai"),
+    ],
+  },
+  {
+    id: "markets",
+    label: "Markets",
+    icon: ChartCandlestick,
+    entries: [
+      L("screener", "Screener 300", "/markets?tab=screener", ScanSearch, "300 kripto teratas"),
+      L("heatmap", "Heatmap", "/markets?tab=heatmap", Grid3x3, "Peta pasar kripto"),
+      L("sectors", "Sektor", "/markets?tab=sectors", PieChart, "Kategori dan sektor kripto"),
+      L("idx", "Saham IDX", "/markets?tab=idx", Landmark, "Screener saham Indonesia"),
+      L("charts", "Supercharts", "/charts", LineChart, "Chart penuh, indikator, multi-layout"),
+    ],
+  },
+  {
+    id: "derivs",
+    label: "Derivatives",
+    icon: Activity,
+    entries: [
+      L("derivs-overview", "Ringkasan & Long/Short", "/derivs?tab=overview", Gauge, "OI, long/short, taker per koin"),
+      L("derivs-funding", "Funding & Open Interest", "/derivs?tab=funding", Percent, "Lintas bursa"),
+      L("derivs-heatmap", "Heatmap Likuidasi", "/derivs?tab=heatmap", Radar, "Zona likuidasi"),
+      L("derivs-liq", "Likuidasi", "/derivs?tab=liq", Zap, "Likuidasi real-time"),
+      L("derivs-options", "Opsi (Deribit)", "/derivs?tab=options", Sigma, "Opsi BTC dan ETH"),
+    ],
+  },
+  {
+    id: "onchain",
+    label: "On-Chain & Ecosystem",
+    icon: Network,
+    entries: [
+      {
+        id: "whale",
+        label: "Whale",
+        icon: Fish,
+        children: [
+          L("whale-feed", "Live Whale Feed", "/alerts?tab=feed", Radio, "Trade besar, posisi, transfer on-chain"),
+          L("whale-positions", "Posisi Whale", "/alerts?tab=positions", Eye, "Posisi terbuka Hyperliquid"),
+          L("whale-memes", "Radar Memecoin", "/alerts?tab=memes", Rocket, "Memecoin yang mulai bergerak"),
+        ],
+      },
+      {
+        id: "wallet",
+        label: "Wallet & Explorer",
+        icon: Wallet,
+        children: [
+          L("wallet-portfolio", "Portofolio", "/wallet?tab=portfolio"),
+          L("wallet-explorer", "Explorer tx & alamat", "/wallet?tab=explorer"),
+          L("wallet-watch", "Pantau wallet whale", "/wallet?tab=watch"),
+          L("wallet-flow", "On-Chain Flow", "/wallet?tab=flow"),
+        ],
+      },
+      {
+        id: "dex",
+        label: "DEX",
+        icon: ArrowLeftRight,
+        children: [
+          L("dex-alpha", "Alpha Scanner", "/dex?tab=alpha"),
+          L("dex-trending", "Trending", "/dex?tab=trending"),
+          L("dex-new", "Pool baru", "/dex?tab=new"),
+          L("dex-top", "Volume teratas", "/dex?tab=top"),
+          L("dex-search", "Cari pair", "/dex?tab=search"),
+        ],
+      },
+      {
+        id: "defi",
+        label: "DeFi",
+        icon: Layers,
+        children: [
+          L("defi-overview", "Ringkasan & TVL", "/defi?tab=overview"),
+          L("defi-protocol", "Detail protokol", "/defi?tab=protocol"),
+          L("defi-yields", "Yield", "/defi?tab=yields"),
+          L("defi-stables", "Stablecoin", "/defi?tab=stables"),
+          L("defi-dex", "Volume DEX", "/defi?tab=dex"),
+        ],
+      },
+    ],
+  },
+  {
+    id: "research",
+    label: "Research",
+    icon: FlaskConical,
+    entries: [
+      L("bitcoin", "Bitcoin Analytics", "/bitcoin", Bitcoin, "Model harga, on-chain, jaringan"),
+      {
+        id: "macro",
+        label: "Makro",
+        icon: Globe,
+        children: [
+          L("macro-markets", "Pasar global", "/macro?tab=markets"),
+          L("macro-indicators", "Indikator ekonomi", "/macro?tab=indicators"),
+          L("macro-curve", "Kurva yield", "/macro?tab=curve"),
+          L("macro-calendar", "Kalender ekonomi", "/macro?tab=calendar"),
+        ],
+      },
+      {
+        id: "quant",
+        label: "Quant Lab",
+        icon: Microscope,
+        children: [
+          L("quant-momentum", "Momentum", "/quant?tab=momentum"),
+          L("quant-pairs", "Stat-Arb", "/quant?tab=pairs"),
+          L("quant-carry", "Carry & Basis", "/quant?tab=carry"),
+          L("quant-vol", "Volatilitas", "/quant?tab=vol"),
+          L("quant-micro", "Microstructure", "/quant?tab=micro"),
+          L("quant-events", "Event Study", "/quant?tab=events"),
+          L("quant-lab", "Backtest Lab", "/quant?tab=lab"),
+          L("quant-data", "Data & Validitas", "/quant?tab=data"),
+        ],
+      },
+      L("fundamental", "Fundamental", "/defi?tab=fund", BarChart3, "Fees, revenue, dan valuasi protokol"),
+    ],
+  },
+  {
+    id: "ai",
+    label: "AI Intelligence",
+    icon: Sparkles,
+    entries: [
+      L("ai-analyst", "AI Analyst", "/analyst?tab=analyst", Brain, "Analisis LONG/SHORT per koin"),
+      L("ai-scanner", "Signal Scanner", "/analyst?tab=scanner", Crosshair, "Scanner semua pair"),
+      {
+        id: "intel",
+        label: "Market Intelligence",
+        icon: Newspaper,
+        children: [
+          L("intel-brief", "Ringkasan AI", "/analyst?tab=brief"),
+          L("intel-buzz", "Buzz & berita influencer", "/alerts?tab=buzz"),
+        ],
+      },
+      L("ai-decision", "Keputusan Quant AI", "/quant?tab=decision", Scale, "Keputusan berbasis model kuantitatif"),
+    ],
+  },
+  {
+    id: "trading",
+    label: "Trading Desk",
+    icon: Wrench,
+    entries: [
+      L("calc", "Kalkulator & Risiko", "/tools?tab=calc", Calculator, "Ukuran posisi, risk/reward, likuidasi"),
+      L("paper", "Paper Trading", "/tools?tab=paper", FileCheck2, "Latihan tanpa uang nyata"),
+      L("backtest", "Backtest", "/tools?tab=backtest", History, "Uji strategi pada data historis"),
+      L("journal", "Jurnal", "/tools?tab=journal", BookOpen, "Catatan trading"),
+      L("alerts", "Alert Harga", "/tools?tab=alerts", Bell, "Notifikasi harga"),
+    ],
+  },
+];
+
+/** Tab bawaan tiap halaman saat parameter ?tab tidak ada atau tidak dikenal. Harus sama dengan kode halamannya. */
+export const DEFAULT_TAB: Record<string, string> = {
+  "/markets": "screener",
+  "/derivs": "overview",
+  "/alerts": "feed",
+  "/dex": "trending",
+  "/defi": "overview",
+  "/wallet": "portfolio",
+  "/macro": "markets",
+  "/analyst": "analyst",
+  "/quant": "decision",
+  "/tools": "calc",
+};
+
+export function hrefParts(href: string): { path: string; tab: string | null } {
+  const [path, qs] = href.split("?");
+  return { path, tab: qs ? new URLSearchParams(qs).get("tab") : null };
+}
+
+export const links = (cat: NavCategory): NavLink[] => cat.entries.flatMap((e) => (isParent(e) ? e.children : [e]));
+export const ALL_LINKS: NavLink[] = NAV.flatMap(links);
+
+const KNOWN_TABS = new Map<string, Set<string>>();
+for (const l of ALL_LINKS) {
+  const { path, tab } = hrefParts(l.href);
+  if (tab) KNOWN_TABS.set(path, (KNOWN_TABS.get(path) ?? new Set()).add(tab));
+}
+
+export function isLinkActive(l: NavLink, pathname: string, tabParam: string | null): boolean {
+  const { path, tab: want } = hrefParts(l.href);
+  if (pathname !== path) return false;
+  if (!want) return true;
+  // Halaman jatuh ke tab bawaan bila parameternya kosong atau tidak dikenal; active state harus meniru itu.
+  const known = KNOWN_TABS.get(path);
+  const current = tabParam && known?.has(tabParam) ? tabParam : DEFAULT_TAB[path];
+  return current === want;
+}
+
+export interface NavLocation {
+  catId: string | null;
+  parentId: string | null;
+  linkId: string | null;
+}
+
+export function locate(pathname: string, tabParam: string | null): NavLocation {
+  for (const cat of NAV)
+    for (const e of cat.entries) {
+      if (isParent(e)) {
+        const hit = e.children.find((c) => isLinkActive(c, pathname, tabParam));
+        if (hit) return { catId: cat.id, parentId: e.id, linkId: hit.id };
+      } else if (isLinkActive(e, pathname, tabParam)) return { catId: cat.id, parentId: null, linkId: e.id };
+    }
+  // Halaman detail koin dianggap bagian dari Markets.
+  if (pathname.startsWith("/coin/")) return { catId: "markets", parentId: null, linkId: null };
+  return { catId: null, parentId: null, linkId: null };
+}

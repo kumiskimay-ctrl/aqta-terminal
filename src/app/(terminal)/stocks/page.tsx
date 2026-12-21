@@ -7,13 +7,15 @@ import { Panel, Tabs } from "@/components/ui";
 import { AiView } from "@/components/stocks/AiView";
 import { DetailView } from "@/components/stocks/DetailView";
 import { ForensicsView } from "@/components/stocks/ForensicsView";
+import { NarrativeView } from "@/components/stocks/NarrativeView";
 import { NewsView } from "@/components/stocks/NewsView";
 import { OpportunityView } from "@/components/stocks/OpportunityView";
+import { PromiseView } from "@/components/stocks/PromiseView";
 import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "modul";
+type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -25,6 +27,8 @@ const TABS: [Tab, string][] = [
   ["valuasi", "Valuasi"],
   ["forensik", "Forensik"],
   ["berita", "Berita"],
+  ["janji", "Janji manajemen"],
+  ["narasi", "Narasi vs realitas"],
   ["modul", "Status modul"],
 ];
 
@@ -39,6 +43,8 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
   { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
   { name: "F. Opportunity Finder", desc: "Skor transparan (value, momentum, dividen, likuiditas, RSI) dengan alasan dan risiko. Dari data screener, tanpa fundamental mendalam.", status: "Tersedia" },
+  { name: "G. Management Promise Tracker", desc: "Ekstraksi target dari teks publikasi resmi yang ditempel, pembandingan realisasi, dan Credibility Score. Dokumen tidak diambil otomatis; realisasi diisi pengguna; tersimpan di browser.", status: "Sebagian" },
+  { name: "H. Narrative vs Reality", desc: "Eksposur bisnis nyata vs intensitas narasi untuk AI, EV, nikel, data center, energi terbarukan. Bukti segmen, kontrak, capex, kapasitas diisi dari dokumen resmi.", status: "Sebagian" },
 ];
 const STATUS_CLS: Record<Status, string> = { Tersedia: "text-up", Sebagian: "text-warn", "Belum tersedia": "text-fg-faint" };
 
@@ -61,12 +67,14 @@ function StocksInner() {
       {tab === "valuasi" && <ValuationView />}
       {tab === "forensik" && <ForensicsView />}
       {tab === "berita" && <NewsView />}
+      {tab === "janji" && <PromiseView />}
+      {tab === "narasi" && <NarrativeView />}
       {tab === "ringkasan" && (
         <div className="grid gap-3 lg:grid-cols-2">
           <Panel title="AQUANT STOCKS" meta="beta">
             <div className="space-y-2 p-4 text-fg-dim">
               <p>
-                Ekosistem saham Bursa Efek Indonesia. <b className="text-fg">{done} dari {MODULES.length}</b> modul tersedia penuh, 1 sebagian, dan 1 belum tersedia (Smart Money, butuh data berlisensi).
+                Ekosistem saham Bursa Efek Indonesia. <b className="text-fg">{done} dari {MODULES.length}</b> modul tersedia penuh, {MODULES.filter((m) => m.status === "Sebagian").length} sebagian, dan 1 belum tersedia (Smart Money, butuh data berlisensi).
               </p>
               <p>Analisis memakai aturan dan rumus yang bisa diperiksa, tanpa LLM. Setiap panel menyebut sumber dan keterlambatan datanya.</p>
             </div>

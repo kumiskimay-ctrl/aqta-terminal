@@ -217,6 +217,8 @@ export const STOCKS_NAV: NavCategory[] = [
       L("s-opp", "Opportunity Finder", "/stocks?tab=peluang", Sparkles, "Kandidat dengan alasan dan risiko"),
       L("s-val", "Valuasi", "/stocks?tab=valuasi", Calculator, "DCF, reverse DCF, multiple, skenario"),
       L("s-forensik", "Forensik keuangan", "/stocks?tab=forensik", FileCheck2, "Beneish, Altman, Piotroski"),
+      L("s-janji", "Janji manajemen", "/stocks?tab=janji", ClipboardList, "Target manajemen vs realisasi"),
+      L("s-narasi", "Narasi vs realitas", "/stocks?tab=narasi", Scale, "Tema ramai vs bisnis nyata"),
       L("s-news", "Berita", "/stocks?tab=berita", Newspaper, "Berita pasar modal dari RSS publik"),
     ],
   },

@@ -87,3 +87,13 @@ Pengguna hanya memilih kode saham; semua angka disediakan sistem lewat `GET /api
 Hitungan (semua murni dan diuji): return 1h–1th, volatilitas, drawdown, VaR/CVaR historis 95%, Sharpe (rf asumsi), beta/korelasi/alpha vs IHSG, SMA20/50/200, RSI, MACD, ATR, Bollinger, z-score vs SMA200, rentang 52 minggu, support/resistance (swing), likuiditas, rezim tren, skor kuantitatif 0–100 (momentum, tren, risiko, relatif vs IHSG; tiap bagian menyebut alasannya). Valuasi otomatis: DCF (bukan untuk bank/asuransi), reverse DCF, skenario, PER/PBV median sektor, PBV wajar dari ROE; asumsi sistem (bebas risiko, premi risiko, WACC, pertumbuhan terbatas 0–15%, terminal 4%) ditampilkan di UI. Forensik otomatis satu periode (arus kas ÷ laba, akrual, leverage, rasio lancar, Altman Z″, Piotroski parsial). Beneish dan Piotroski penuh butuh dua tahun laporan: tetap tersedia sebagai mode lanjutan manual.
 
 Batasan jujur: tidak ada data broker/arus asing, tidak ada laporan dua tahun otomatis, dan semua sumber gratis bisa berhenti atau berubah. Jika sebuah metrik tidak diberikan sumber, metode yang membutuhkannya dilewati dengan alasan, bukan diisi perkiraan.
+
+## Edge Tools (tahap 1: fitur 1–2 dari 6)
+
+| Modul | Data & sumber | Biaya | Batasan |
+|---|---|---|---|
+| Management Promise Tracker (`/stocks?tab=janji`) | Teks Public Expose/laporan tahunan/keterbukaan yang ditempel pengguna; realisasi diisi pengguna | Ekstraksi aturan gratis. Ekstraksi AI opsional, memakai anggaran dan kuota AI yang sudah ada | Tidak mengambil dokumen otomatis; PDF harus disalin teksnya; ekstraksi perlu diperiksa; data di localStorage (ada ekspor/impor) |
+| Narrative vs Reality (`/stocks?tab=narasi`) | Teks dokumen + isian bukti bersumber; berita RSS, performa 3 bulan screener, pendapatan TTM yang sudah ada | Gratis | RSS hanya berita terbaru; segmen, kontrak, capex, kapasitas tidak tersedia dari screener; bobot belum diuji historis |
+
+Kode: `src/lib/stocks/{docText,promises,narrative}.ts` (murni, dites di `tests/stocks-edge.test.mjs`), `src/server/ai/extract.ts`, `/api/stocks/extract`.
+Untuk otomatisasi penuh dibutuhkan penyedia data keterbukaan/laporan keuangan berlisensi.

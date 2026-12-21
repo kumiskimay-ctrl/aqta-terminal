@@ -6,7 +6,7 @@ import { aiConfig, aiEnabled, wibDate } from "./config";
 import { callLlm } from "./llm";
 import { parseAnalysis, verifyAnalysis } from "./verify";
 
-export const AI_FEATURES = ["stock", "news", "disclosure", "forensics", "volume", "sector", "opportunity", "brief", "corpaction", "chat"] as const;
+export const AI_FEATURES = ["stock", "news", "disclosure", "forensics", "volume", "sector", "opportunity", "brief", "corpaction", "chat", "promise"] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
 const SYSTEM = `Anda analis pasar modal Indonesia untuk AQUANT LABS. Anda menerima PAKET DATA (JSON) yang sudah dihitung oleh sistem.
@@ -54,18 +54,34 @@ export async function runAnalysis(o: RunOptions): Promise<AiResponse> {
   return p;
 }
 
-async function generate(o: RunOptions, key: string): Promise<AiResponse> {
+/** Periksa anggaran dan kuota lalu catat satu pemakaian pengguna. null = boleh memanggil LLM. */
+export async function reserveAiCall(userEmail: string): Promise<{ code: "budget" | "limit" | "llm"; message: string } | null> {
   const c = aiConfig();
   const day = wibDate();
   try {
     const spent = Number((await rGet(`aqta:ai:cost:${day}`)) ?? 0);
-    if (usd(spent) >= c.dailyBudgetUsd) return { ok: false, code: "budget", message: "Anggaran AI harian sudah habis. Coba lagi besok (WIB)." };
-    if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= c.globalDaily) return { ok: false, code: "budget", message: "Kuota panggilan AI harian aplikasi sudah habis. Coba lagi besok (WIB)." };
-    const used = await rIncrWindow(`aqta:ai:user:${hashEmail(o.user)}:${day}`, 86_400);
-    if (used > c.userDaily) return { ok: false, code: "limit", message: `Batas ${c.userDaily} analisis AI baru per hari sudah tercapai. Hasil yang sudah ada tetap bisa dibuka dari cache.` };
+    if (usd(spent) >= c.dailyBudgetUsd) return { code: "budget", message: "Anggaran AI harian sudah habis. Coba lagi besok (WIB)." };
+    if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= c.globalDaily) return { code: "budget", message: "Kuota panggilan AI harian aplikasi sudah habis. Coba lagi besok (WIB)." };
+    const used = await rIncrWindow(`aqta:ai:user:${hashEmail(userEmail)}:${day}`, 86_400);
+    if (used > c.userDaily) return { code: "limit", message: `Batas ${c.userDaily} analisis AI baru per hari sudah tercapai. Hasil yang sudah ada tetap bisa dibuka dari cache.` };
   } catch {
-    return { ok: false, code: "llm", message: "Penyimpanan batas pemakaian tidak tersedia; AI dinonaktifkan sementara demi keamanan biaya." };
+    return { code: "llm", message: "Penyimpanan batas pemakaian tidak tersedia; AI dinonaktifkan sementara demi keamanan biaya." };
   }
+  return null;
+}
+export async function recordAiCost(costUsd: number) {
+  await rIncrBy(`aqta:ai:cost:${wibDate()}`, Math.round(costUsd * 1e6), 3 * 86_400).catch(() => 0);
+}
+export async function recordAiCall(feature: AiFeature) {
+  const day = wibDate();
+  await rIncrBy(`aqta:ai:calls:${day}:${feature}`, 1, 3 * 86_400).catch(() => 0);
+  await rIncrBy(`aqta:ai:gcalls:${day}`, 1, 3 * 86_400).catch(() => 0);
+}
+
+async function generate(o: RunOptions, key: string): Promise<AiResponse> {
+  const c = aiConfig();
+  const blocked = await reserveAiCall(o.user);
+  if (blocked) return { ok: false, ...blocked };
 
   let user = `TUGAS: ${o.task}\n\nPAKET DATA:\n${JSON.stringify({ sumber: o.packet.sources, fakta: o.packet.facts, celah_data: o.packet.gaps })}`;
   let cost = 0;
@@ -79,12 +95,11 @@ async function generate(o: RunOptions, key: string): Promise<AiResponse> {
       analysis = parseAnalysis(r.text);
     }
   } catch (e) {
-    await rIncrBy(`aqta:ai:cost:${day}`, Math.round(cost * 1e6), 3 * 86_400).catch(() => 0);
+    await recordAiCost(cost);
     return { ok: false, code: "llm", message: `Layanan AI gagal: ${e instanceof Error ? e.message : "tidak diketahui"}` };
   }
-  await rIncrBy(`aqta:ai:cost:${day}`, Math.round(cost * 1e6), 3 * 86_400).catch(() => 0);
-  await rIncrBy(`aqta:ai:calls:${day}:${o.feature}`, 1, 3 * 86_400).catch(() => 0);
-  await rIncrBy(`aqta:ai:gcalls:${day}`, 1, 3 * 86_400).catch(() => 0);
+  await recordAiCost(cost);
+  await recordAiCall(o.feature);
   if (!analysis) return { ok: false, code: "format", message: "Keluaran AI tidak berbentuk valid dan dibuang." };
 
   const v = verifyAnalysis(analysis, o.packet);

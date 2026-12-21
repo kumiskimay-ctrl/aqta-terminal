@@ -1,43 +1,27 @@
 import { isEvmAddress } from "@/lib/assets";
 import { labelOf } from "@/lib/labels";
 import type { EntityKind, FlowGraph } from "@/lib/onchainFlow";
-import { units } from "./blockscout";
-import { type BsAddr, entityOf, FLOW_CHAINS, geckoPrices, scoutRetry } from "./onchainFlow";
+import { entityOf, FLOW_CHAINS, geckoPrices, getJsonRetry } from "./onchainFlow";
 import { ensureWhaleWatcher, whaleSnapshot } from "./whales";
 
 /**
- * Radar wallet besar: menemukan sendiri wallet berdana sangat besar di satu chain, lalu menelusuri
- * pergerakannya otomatis. Sumber penemuan (semua publik, tanpa kunci):
- * 1) daftar wallet dengan saldo koin native terbesar (Blockscout /addresses),
- * 2) pemegang terbesar USDT dan USDC di chain itu (Blockscout /tokens/{alamat}/holders),
- * 3) transfer besar yang baru terdeteksi watcher project (jika sudah hangat).
- * Bursa, DEX, bridge, kontrak, dan alamat burn disaring; yang tersisa adalah wallet orang/lembaga.
+ * Penemuan wallet besar. Sumber (semua dapat diakses dari server, tanpa Blockscout yang diblokir Cloudflare):
+ * 1) pemegang USDT dan USDC terbesar di Ethereum (Ethplorer),
+ * 2) transfer besar yang baru terdeteksi watcher project (RPC publik).
+ * Disaring: alamat berlabel bursa/DEX/bridge/penerbit/burn, kontrak (eth_getCode), dan alamat yang terlalu
+ * "ramai" (nonce tinggi: kemungkinan bursa, bot, atau layanan). Yang tersisa adalah wallet orang/lembaga.
  */
 
-const STABLES: Record<string, { sym: string; addr: string }[]> = {
-  ethereum: [
-    { sym: "USDT", addr: "0xdac17f958d2ee523a2206206994597c13d831ec7" },
-    { sym: "USDC", addr: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48" },
-  ],
-  base: [{ sym: "USDC", addr: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" }],
-  arbitrum: [
-    { sym: "USDC", addr: "0xaf88d065e77c8cc2239327c5edb3a432268e5831" },
-    { sym: "USDT", addr: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9" },
-  ],
-  optimism: [
-    { sym: "USDC", addr: "0x0b2c639c533813f4aa9d7837caf62653d097ff85" },
-    { sym: "USDT", addr: "0x94b008aa00579c1307b0ef2c499ad98a8ce58e58" },
-  ],
-  polygon: [
-    { sym: "USDC", addr: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359" },
-    { sym: "USDT", addr: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f" },
-  ],
-};
+const HOLDER_TOKENS = [
+  { sym: "USDT", addr: "0xdac17f958d2ee523a2206206994597c13d831ec7", dec: 6 },
+  { sym: "USDC", addr: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", dec: 6 },
+];
 const WATCHER_VENUE: Record<string, string> = { Ethereum: "ethereum", "BNB Chain": "bsc", Arbitrum: "arbitrum", Base: "base" };
-
-const SCAN = 12; // wallet dari daftar saldo/holder yang ditelusuri
-const FROM_SIGNALS = 4; // tambahan dari transfer besar yang terdeteksi watcher
 const SKIP: EntityKind[] = ["cex", "dex", "bridge", "burn", "contract", "issuer", "others"];
+const SCAN = 12; // wallet dari daftar pemegang yang masuk radar
+const FROM_SIGNALS = 4; // tambahan dari transfer besar watcher
+const SHORTLIST = 40; // kandidat teratas yang dicek via RPC
+const BUSY_NONCE = 20_000; // di atas ini dianggap bursa/bot/layanan
 
 export interface RadarAnalysis {
   conclusion: string;
@@ -75,40 +59,41 @@ export interface RadarData {
   notes: string[];
 }
 
-interface Page<T> {
-  items: T[];
-  next_page_params: Record<string, string | number> | null;
-  exchange_rate?: string | null;
-}
-interface BsRich extends BsAddr {
-  coin_balance: string | null;
-}
-interface BsHolder {
-  address: BsAddr;
-  value: string;
-}
-
-async function listPages<T>(host: string, path: string, pages: number): Promise<{ items: T[]; rate: number | null }> {
-  const items: T[] = [];
-  let q = "";
-  let rate: number | null = null;
-  for (let i = 0; i < pages; i++) {
-    const page = await scoutRetry<Page<T>>(host, `${path}${q ? (path.includes("?") ? "&" : "?") + q : ""}`);
-    items.push(...page.items);
-    if (i === 0 && page.exchange_rate) rate = Number(page.exchange_rate);
-    if (!page.next_page_params) break;
-    q = new URLSearchParams(Object.entries(page.next_page_params).map(([k, v]) => [k, String(v)])).toString();
-  }
-  return { items, rate: rate != null && Number.isFinite(rate) ? rate : null };
-}
-
 interface Cand {
   address: string;
-  label: string | null;
-  kind: EntityKind;
   holdings: Map<string, number>;
-  signal: { text: string; usd: number; t: number } | null;
+  signal: RadarItem["signal"];
 }
+
+interface EpHolder {
+  address: string;
+  balance?: number | string;
+  rawBalance?: string;
+}
+async function topHolders(t: (typeof HOLDER_TOKENS)[number]): Promise<{ address: string; usd: number }[]> {
+  const key = process.env.ETHPLORER_API_KEY || "freekey";
+  const body = await getJsonRetry<{ holders?: EpHolder[]; error?: { message?: string } }>(`https://api.ethplorer.io/getTopTokenHolders/${t.addr}?apiKey=${key}&limit=100`);
+  if (body.error) throw new Error(`Ethplorer: ${body.error.message ?? "error"}`);
+  return (body.holders ?? []).map((h) => ({ address: h.address.toLowerCase(), usd: Number(h.rawBalance ?? h.balance) / 10 ** t.dec })).filter((h) => isEvmAddress(h.address) && h.usd > 0);
+}
+
+/** JSON-RPC batch (satu permintaan HTTP untuk banyak panggilan). */
+async function rpcBatch(url: string, calls: { method: string; params: unknown[] }[]): Promise<unknown[]> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(calls.map((c, id) => ({ jsonrpc: "2.0", id, method: c.method, params: c.params }))),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) throw new Error(`${new URL(url).host} menjawab ${res.status}`);
+  const arr = (await res.json()) as { id: number; result?: unknown }[];
+  const out: unknown[] = new Array(calls.length).fill(undefined);
+  for (const r of arr) out[r.id] = r.result;
+  return out;
+}
+
+const hexNum = (h: unknown) => (typeof h === "string" && /^0x[0-9a-f]+$/i.test(h) ? Number(BigInt(h)) : null);
 
 export async function discover(chainId: string): Promise<RadarData> {
   const chain = FLOW_CHAINS.find((c) => c.id === chainId);
@@ -116,96 +101,90 @@ export async function discover(chainId: string): Promise<RadarData> {
   const notes: string[] = [];
   const cands = new Map<string, Cand>();
   let universe = 0;
+  const px = await geckoPrices();
 
-  const add = (a: BsAddr | null, symbol: string, usd: number) => {
-    if (!a || !isEvmAddress(a.hash) || !(usd > 0)) return;
-    const addr = a.hash.toLowerCase();
-    universe++;
-    if (a.is_contract) return;
-    const e = entityOf(addr, a);
-    if (SKIP.includes(e.kind) || labelOf(addr)?.kind === "cex") return;
-    const c = cands.get(addr) ?? { address: addr, label: e.label, kind: e.kind, holdings: new Map(), signal: null };
+  const add = (address: string, symbol: string, usd: number) => {
+    const e = entityOf(address);
+    if (SKIP.includes(e.kind) || labelOf(address)?.kind === "cex") return;
+    const c = cands.get(address) ?? { address, holdings: new Map(), signal: null };
     c.holdings.set(symbol, (c.holdings.get(symbol) ?? 0) + usd);
-    cands.set(addr, c);
+    cands.set(address, c);
   };
 
-  // 1+2: wallet terkaya & pemegang stablecoin terbesar (hanya chain yang punya Blockscout)
-  if (chain.host) {
-    const host = chain.host;
-    const px = await geckoPrices();
-    const jobs: Promise<void>[] = [
-      listPages<BsRich>(host, "/addresses", 2).then(({ items, rate }) => {
-        const r = rate ?? px[chain.gecko] ?? null;
-        if (r == null) return void notes.push(`Harga ${chain.native} tidak tersedia, daftar saldo native dilewati.`);
-        for (const it of items) add(it, chain.native, units(it.coin_balance, 18) * r);
-      }),
-      ...(STABLES[chain.id] ?? []).map((t) =>
-        listPages<BsHolder>(host, `/tokens/${t.addr}/holders`, 2).then(({ items }) => {
-          for (const it of items) add(it.address, t.sym, units(it.value, 6));
-        }),
-      ),
-    ];
-    const res = await Promise.allSettled(jobs);
-    const failedJobs = res.filter((r) => r.status === "rejected").length;
-    if (failedJobs === res.length) throw (res[0] as PromiseRejectedResult).reason;
-    if (failedJobs) notes.push(`${failedJobs} sumber daftar wallet gagal dimuat; hasil bisa kurang lengkap.`);
-  } else {
-    notes.push("BNB Chain tidak punya daftar wallet terkaya gratis. Radar BNB hanya memakai transfer besar yang terdeteksi watcher.");
-  }
+  // 1) pemegang stablecoin terbesar (Ethereum saja)
+  if (chain.id === "ethereum") {
+    const res = await Promise.allSettled(HOLDER_TOKENS.map(topHolders));
+    const bad = res.filter((r) => r.status === "rejected").length;
+    if (bad === res.length) throw (res[0] as PromiseRejectedResult).reason;
+    if (bad) notes.push(`${bad} daftar pemegang stablecoin gagal dimuat; hasil bisa kurang lengkap.`);
+    res.forEach((r, i) => {
+      if (r.status !== "fulfilled") return;
+      for (const h of r.value) {
+        universe++;
+        add(h.address, HOLDER_TOKENS[i].sym, h.usd);
+      }
+    });
+  } else notes.push("Daftar pemegang stablecoin hanya tersedia untuk Ethereum; chain ini memakai sinyal transfer besar saja.");
 
-  const ranked = [...cands.values()]
-    .map((c) => ({ c, usd: [...c.holdings.values()].reduce((s, x) => s + x, 0) }))
-    .sort((a, b) => b.usd - a.usd)
-    .slice(0, SCAN)
-    .map((x) => x.c);
-
-  // 3: transfer besar yang baru terdeteksi watcher project (tambahan, bila sudah hangat)
+  // 2) transfer besar yang baru terdeteksi watcher project
+  const sig = new Map<string, NonNullable<RadarItem["signal"]>>();
   try {
     await ensureWhaleWatcher(1_500);
     const events = whaleSnapshot().events.filter((e) => e.kind === "onchain" && WATCHER_VENUE[e.venue] === chain.id && Date.now() - e.t <= 24 * 3_600_000);
-    const sig = new Map<string, NonNullable<Cand["signal"]> & { from: boolean }>();
     for (const e of events) {
       if (e.flow === "internal" || e.flow === "mint" || e.flow === "burn") continue;
-      const target = e.flow === "cex_out" ? e.to : e.flow === "cex_in" ? e.from : null;
-      const both = e.flow === "transfer" ? [e.from, e.to] : [target];
-      for (const a of both) {
+      const targets = e.flow === "cex_out" ? [e.to] : e.flow === "cex_in" ? [e.from] : e.flow === "transfer" ? [e.from, e.to] : [];
+      for (const a of targets) {
         if (!a || !isEvmAddress(a) || labelOf(a)) continue;
-        const cur = sig.get(a.toLowerCase());
-        if (!cur || e.usd > cur.usd) sig.set(a.toLowerCase(), { text: e.title, usd: e.usd, t: e.t, from: a === e.from });
-      }
-    }
-    const extra = [...sig.entries()].sort((a, b) => b[1].usd - a[1].usd).slice(0, FROM_SIGNALS + 6);
-    let added = 0;
-    for (const [addr, s] of extra) {
-      const existing = ranked.find((c) => c.address === addr);
-      if (existing) existing.signal = s;
-      else if (added < FROM_SIGNALS) {
-        ranked.push({ address: addr, label: null, kind: "wallet", holdings: new Map(), signal: s });
-        added++;
+        const k = a.toLowerCase();
+        const cur = sig.get(k);
+        if (!cur || e.usd > cur.usd) sig.set(k, { text: e.title, usd: e.usd, t: e.t });
       }
     }
   } catch {
     notes.push("Watcher transfer besar belum siap; sinyal tambahan dilewati.");
   }
+  const topSignals = [...sig.entries()].sort((a, b) => b[1].usd - a[1].usd).slice(0, FROM_SIGNALS + 4);
+  for (const [a, s] of topSignals) {
+    const c = cands.get(a) ?? { address: a, holdings: new Map(), signal: null };
+    c.signal = s;
+    cands.set(a, c);
+  }
 
-  // urutan: wallet dengan sinyal transfer besar dulu, lalu menurut saldo
-  const items: RadarItem[] = ranked
-    .map((c) => {
-      const holdings = [...c.holdings.entries()].map(([symbol, usd]) => ({ symbol, usd })).sort((x, y) => y.usd - x.usd);
-      return {
-        id: `${chain.id}:${c.address}`,
-        chain: chain.id,
-        chainName: chain.name,
-        address: c.address,
-        label: c.label,
-        kind: c.kind,
-        balanceUsd: holdings.length ? holdings.reduce((sum, h) => sum + h.usd, 0) : null,
-        holdings,
-        signal: c.signal,
-      } satisfies RadarItem;
-    })
-    .sort((x, y) => Number(!!y.signal) - Number(!!x.signal) || (y.balanceUsd ?? 0) - (x.balanceUsd ?? 0));
-  notes.push("Saldo dihitung dari koin native + USDT/USDC di chain ini (token lain tidak ikut dihitung). Pergerakan = 24 jam terakhir, nilai USD pada harga sekarang.");
+  // 3) saring lewat RPC: kontrak, alamat terlalu ramai (nonce), sekaligus saldo native
+  const total = (c: Cand) => [...c.holdings.values()].reduce((s, x) => s + x, 0);
+  const short = [...cands.values()].sort((a, b) => Number(!!b.signal) - Number(!!a.signal) || total(b) - total(a)).slice(0, SHORTLIST + FROM_SIGNALS);
+  const kept: Cand[] = [];
+  try {
+    for (let i = 0; i < short.length; i += 20) {
+      const part = short.slice(i, i + 20);
+      const r = await rpcBatch(chain.rpc, part.flatMap((c) => [{ method: "eth_getCode", params: [c.address, "latest"] }, { method: "eth_getTransactionCount", params: [c.address, "latest"] }, { method: "eth_getBalance", params: [c.address, "latest"] }]));
+      part.forEach((c, j) => {
+        const code = r[j * 3];
+        const nonce = hexNum(r[j * 3 + 1]);
+        const bal = hexNum(r[j * 3 + 2]);
+        if (typeof code === "string" && code !== "0x") return; // kontrak
+        if (nonce != null && nonce > BUSY_NONCE) return; // bursa/bot/layanan
+        if (bal != null && px[chain.gecko]) {
+          const eth = (bal / 1e18) * px[chain.gecko];
+          if (eth > 1) c.holdings.set(chain.native, eth);
+        }
+        kept.push(c);
+      });
+    }
+  } catch {
+    notes.push("Pengecekan kontrak/aktivitas via RPC gagal; daftar bisa memuat kontrak atau wallet bursa.");
+    kept.push(...short);
+  }
+
+  const withSignal = kept.filter((c) => c.signal).sort((a, b) => b.signal!.usd - a.signal!.usd).slice(0, FROM_SIGNALS);
+  const rest = kept.filter((c) => !withSignal.includes(c)).sort((a, b) => total(b) - total(a)).slice(0, SCAN);
+  const items: RadarItem[] = [...withSignal, ...rest].map((c) => {
+    const e = entityOf(c.address);
+    const holdings = [...c.holdings.entries()].map(([symbol, usd]) => ({ symbol, usd })).sort((x, y) => y.usd - x.usd);
+    return { id: `${chain.id}:${c.address}`, chain: chain.id, chainName: chain.name, address: c.address, label: e.label, kind: e.kind, balanceUsd: holdings.length ? holdings.reduce((s, h) => s + h.usd, 0) : null, holdings, signal: c.signal };
+  });
+  notes.push("Sumber: pemegang USDT/USDC terbesar (Ethplorer) dan transfer besar terdeteksi watcher. Bursa, kontrak, dan alamat super-ramai disaring; saldo = USDT/USDC + ETH. Pergerakan = 24 jam terakhir, nilai USD pada harga sekarang.");
   return { chain: chain.id, chainName: chain.name, items, universe, at: Date.now(), notes };
 }
 

@@ -8,7 +8,7 @@ import { flowReport, withDeadline } from "./onchainFlow";
  */
 
 const KEY = "onchain-flow:ethereum:v1";
-const BUDGET_MS = 45_000; // sisakan ruang dari batas 60 detik fungsi
+const BUDGET_MS = 48_000; // sisakan ruang dari batas 60 detik fungsi
 const MAX_BYTES = 800_000; // batas aman < 1 MB per permintaan Upstash
 
 export interface SnapWallet {
@@ -71,6 +71,7 @@ export interface RefreshResult {
  * bila seluruh pembaruan gagal, snapshot lama dibiarkan utuh dan dikembalikan apa adanya.
  */
 export async function refreshSnapshot(): Promise<RefreshResult> {
+  if (!process.env.ETHERSCAN_API_KEY) throw new Error("ETHERSCAN_API_KEY belum diisi. Buat kunci gratis di etherscan.io/apis, isi di Environment Variables Vercel, lalu deploy ulang.");
   const started = Date.now();
   const prev = await readSnapshot(); // gagal baca penyimpanan = berhenti, jangan menimpa apa pun
   const kept = (error: string): RefreshResult => {
@@ -89,23 +90,38 @@ export async function refreshSnapshot(): Promise<RefreshResult> {
 
   const old = new Map((prev?.wallets ?? []).map((w) => [w.item.address, w]));
   const fresh = new Map<string, SnapWallet>();
-  let i = 0;
   const lastErr: string[] = [];
+  const analyze = async (item: RadarItem, depth: 1 | 2): Promise<SnapWallet> => {
+    const g = await withDeadline(flowReport({ address: item.address, chain: "ethereum", window: "24h", depth, asset: "all", minUsd: 10_000 }, { fast: true, maxExpand: 4 }), 25_000);
+    const active = g.edges.length > 0;
+    return { item, active, analysis: summarize(g), graph: active ? g : null, asOf: Date.now() };
+  };
+
+  // fase A: semua wallet, 1 hop (murah: Etherscan dibatasi beberapa panggilan per detik)
+  let i = 0;
   await Promise.all(
     Array.from({ length: 3 }, async () => {
       while (i < list.items.length) {
         const item = list.items[i++];
-        if (Date.now() - started > BUDGET_MS) return;
+        if (Date.now() - started > BUDGET_MS * 0.6) return;
         try {
-          const g = await withDeadline(flowReport({ address: item.address, chain: "ethereum", window: "24h", depth: 2, asset: "all", minUsd: 10_000 }, { fast: true }), 25_000);
-          const active = g.edges.length > 0;
-          fresh.set(item.address, { item, active, analysis: summarize(g), graph: active ? g : null, asOf: Date.now() });
+          fresh.set(item.address, await analyze(item, 1));
         } catch (e) {
           lastErr.push(e instanceof Error ? e.message : String(e));
         }
       }
     }),
   );
+  // fase B: 3 wallet teraktif diperdalam jadi 2 hop (graf multi-hop); gagal = tetap pakai hasil 1 hop
+  const top = [...fresh.values()].filter((w) => w.active).sort((a, b) => size(b) - size(a)).slice(0, 3);
+  for (const w of top) {
+    if (Date.now() - started > BUDGET_MS) break;
+    try {
+      fresh.set(w.item.address, await analyze(w.item, 2));
+    } catch {
+      /* pertahankan hasil 1 hop */
+    }
+  }
 
   if (fresh.size === 0) {
     if (!prev) throw new Error(`semua analisis gagal${lastErr[0] ? `: ${lastErr[0]}` : ""}`);

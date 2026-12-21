@@ -521,7 +521,7 @@ function RadarView({ snap, loading, error, onlyActive, setOnlyActive, onRetry, o
     <Panel title="Radar wallet besar" meta={snap ? `Ethereum · ${snap.wallets.length} wallet` : ""}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 px-4 py-3">
         <p className="max-w-3xl flex-1 text-[12px] text-fg-dim">
-          Wallet berdana sangat besar di Ethereum (saldo native dan USDT/USDC terbesar; bursa dan kontrak disaring) beserta ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu untuk melihat graf multi-hop-nya.
+          Wallet berdana sangat besar di Ethereum (pemegang USDT/USDC terbesar dan pengirim transfer besar yang terdeteksi; bursa, kontrak, dan alamat super-ramai disaring) beserta ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu aktif untuk melihat graf multi-hop-nya.
         </p>
         <Seg label="Tampilkan" options={[["all", "Semua"], ["active", "Aktif 24 jam"]] as [string, string][]} value={onlyActive ? "active" : "all"} onChange={(v) => setOnlyActive(v === "active")} />
       </div>

@@ -1,6 +1,6 @@
 import { labelOf } from "@/lib/labels";
 import { buildFlow, WINDOWS, type Entity, type EntityKind, type FlowGraph, type FlowParams, type Transfer } from "@/lib/onchainFlow";
-import { SCOUTS, scout, tagsOf, units, type ScoutAddress } from "./blockscout";
+import { units } from "./blockscout";
 import { cached, getJson } from "./cache";
 import { GECKO, geckoHeaders, rpc } from "./sources";
 
@@ -25,29 +25,25 @@ export interface FlowChain {
   name: string;
   native: string;
   explorer: string;
+  /** id CoinGecko untuk koin native */
   gecko: string;
-  host: string | null;
+  /** id platform CoinGecko untuk harga token berdasarkan alamat kontrak */
+  platform: string;
   chainId: number;
+  rpc: string;
 }
 
-const CHAIN_IDS: Record<string, number> = { ethereum: 1, base: 8453, arbitrum: 42161, optimism: 10, polygon: 137 };
+/** Semua chain memakai Etherscan API v2 (satu kunci). Paket gratis Etherscan hanya mencakup sebagian chain. */
 export const FLOW_CHAINS: FlowChain[] = [
-  ...SCOUTS.map((c) => ({ id: c.id as string, name: c.name as string, native: c.native as string, explorer: c.explorer as string, gecko: c.gecko as string, host: c.host as string | null, chainId: CHAIN_IDS[c.id] })),
-  { id: "bsc", name: "BNB Chain", native: "BNB", explorer: "https://bscscan.com", gecko: "binancecoin", host: null, chainId: 56 },
+  { id: "ethereum", name: "Ethereum", native: "ETH", explorer: "https://etherscan.io", gecko: "ethereum", platform: "ethereum", chainId: 1, rpc: "https://ethereum-rpc.publicnode.com" },
+  { id: "base", name: "Base", native: "ETH", explorer: "https://basescan.org", gecko: "ethereum", platform: "base", chainId: 8453, rpc: "https://base-rpc.publicnode.com" },
+  { id: "arbitrum", name: "Arbitrum", native: "ETH", explorer: "https://arbiscan.io", gecko: "ethereum", platform: "arbitrum-one", chainId: 42161, rpc: "https://arbitrum-one-rpc.publicnode.com" },
+  { id: "optimism", name: "Optimism", native: "ETH", explorer: "https://optimistic.etherscan.io", gecko: "ethereum", platform: "optimistic-ethereum", chainId: 10, rpc: "https://optimism-rpc.publicnode.com" },
+  { id: "polygon", name: "Polygon", native: "POL", explorer: "https://polygonscan.com", gecko: "polygon-ecosystem-token", platform: "polygon-pos", chainId: 137, rpc: "https://polygon-bor-rpc.publicnode.com" },
+  { id: "bsc", name: "BNB Chain", native: "BNB", explorer: "https://bscscan.com", gecko: "binancecoin", platform: "binance-smart-chain", chainId: 56, rpc: "https://bsc-rpc.publicnode.com" },
 ];
 
 /* ---------------------------------------------------------------- label */
-
-const BRIDGE_RE = /bridge|layerzero|stargate|across protocol|wormhole|synapse|orbiter|cbridge|celer|axelar|hop protocol|socket gateway|multichain|omni ?bridge|standard bridge|rootchain|predicate|gateway router|l1 gateway|delayed inbox/i;
-const DEX_RE = /uniswap|sushi|pancake|curve\.fi|curve finance|1inch|paraswap|balancer|aerodrome|velodrome|camelot|trader joe|kyber|odos|0x exchange|0x: exchange|matcha|cow protocol|cowswap|jupiter|\bdex\b|swap router|swaprouter|universal router|aggregator|\brouter\b/i;
-const CEX_RE = /binance|coinbase|kraken|okx|okex|bybit|kucoin|bitfinex|huobi|\bhtx\b|gate\.io|bitget|mexc|crypto\.com|gemini|bitstamp|upbit|bithumb|bitmart|poloniex|bitvavo|\bexchange\b/i;
-
-function classify(label: string): EntityKind | null {
-  if (BRIDGE_RE.test(label)) return "bridge";
-  if (DEX_RE.test(label)) return "dex";
-  if (CEX_RE.test(label)) return "cex";
-  return null;
-}
 
 /** Label bawaan untuk alamat publik yang dikenal luas (selain daftar di src/lib/labels.ts). */
 const KNOWN: Record<string, { name: string; kind: EntityKind }> = {
@@ -72,24 +68,13 @@ const KNOWN: Record<string, { name: string; kind: EntityKind }> = {
   "0x000000000000000000000000000000000000dead": { name: "Burn (dead)", kind: "burn" },
 };
 
-export interface BsAddr {
-  hash: string;
-  is_contract?: boolean | null;
-  name?: string | null;
-  ens_domain_name?: string | null;
-  metadata?: ScoutAddress["metadata"];
-}
-
-export function entityOf(address: string, a?: BsAddr | null): Entity {
+export function entityOf(address: string): Entity {
   const lower = address.toLowerCase();
-  const contract = !!a?.is_contract;
   const known = labelOf(lower);
-  if (known) return { label: known.name, kind: known.kind, contract };
+  if (known) return { label: known.name, kind: known.kind, contract: false };
   const kn = KNOWN[lower];
-  if (kn) return { label: kn.name, kind: kn.kind, contract: contract || kn.kind !== "cex" };
-  const label = (a ? tagsOf(a.metadata)[0] : null) ?? (contract ? a?.name : null) ?? a?.ens_domain_name ?? null;
-  if (label) return { label, kind: classify(label) ?? (contract ? "contract" : "wallet"), contract };
-  return { label: null, kind: contract ? "contract" : "wallet", contract };
+  if (kn) return { label: kn.name, kind: kn.kind, contract: kn.kind !== "cex" };
+  return { label: null, kind: "wallet", contract: false };
 }
 
 function mergeEntity(map: Map<string, Entity>, address: string, next: Entity) {
@@ -99,93 +84,97 @@ function mergeEntity(map: Map<string, Entity>, address: string, next: Entity) {
   map.set(address, { label: cur.label ?? next.label, kind: useNext ? next.kind : cur.kind === "wallet" && next.kind !== "wallet" ? next.kind : cur.kind, contract: cur.contract || next.contract });
 }
 
-/* ---------------------------------------------------------------- harga */
+/* ---------------------------------------------------------------- HTTP dengan retry */
 
-const GECKO_IDS = "ethereum,polygon-ecosystem-token,binancecoin,bitcoin,pancakeswap-token";
-export async function geckoPrices(): Promise<Record<string, number>> {
-  try {
-    const { value } = await cached("flow:px", 120_000, () => getJson<Record<string, { usd?: number }>>(`${GECKO}/simple/price?ids=${GECKO_IDS}&vs_currencies=usd`, { headers: geckoHeaders() }));
-    return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => (typeof v.usd === "number" ? [[k, v.usd]] : [])));
-  } catch {
-    return {};
-  }
-}
-
-/** Token BNB Chain yang harganya diketahui (Etherscan tidak memberi kurs). Lainnya disembunyikan sebagai "tanpa harga". */
-const BSC_PRICED: Record<string, number | string> = {
-  "0x55d398326f99059ff775485246999027b3197955": 1, // USDT
-  "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": 1, // USDC
-  "0xe9e7cea3dedca5984780bafc599bd69add087d56": 1, // BUSD
-  "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409": 1, // FDUSD
-  "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c": "binancecoin", // WBNB
-  "0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c": "bitcoin", // BTCB
-  "0x2170ed0880ac9a755fd29b2688956bd959f933f8": "ethereum", // ETH
-  "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82": "pancakeswap-token", // CAKE
-};
-
-/* ---------------------------------------------------------------- Blockscout */
-
-/** Panggil Blockscout dengan 2x ulang cepat bila server menjawab 5xx atau koneksi gagal (4xx tidak diulang). */
-export async function scoutRetry<T>(host: string, path: string): Promise<T> {
+/** GET JSON dengan 2x ulang cepat bila server menjawab 5xx/429 atau koneksi gagal (4xx lain tidak diulang). */
+export async function getJsonRetry<T>(url: string, init: RequestInit = {}): Promise<T> {
   let last: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await scout<T>(host, path);
+      return await getJson<T>(url, init);
     } catch (error) {
       last = error;
-      const msg = error instanceof Error ? error.message : "";
-      const status = /menjawab (\d{3})/.exec(msg)?.[1];
-      if (status && Number(status) < 500) throw error;
+      const status = /menjawab (\d{3})/.exec(error instanceof Error ? error.message : "")?.[1];
+      if (status && Number(status) < 500 && status !== "429") throw error;
       if (attempt < 2) await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
     }
   }
   throw last;
 }
 
-interface Page<T> {
-  items: T[];
-  next_page_params: Record<string, string | number> | null;
-}
-interface BsTx {
-  hash: string;
-  timestamp: string;
-  from: BsAddr;
-  to: BsAddr | null;
-  value: string;
-  status: string | null;
-  exchange_rate?: string | null;
-}
-interface BsTransfer {
-  transaction_hash: string;
-  timestamp: string;
-  from: BsAddr;
-  to: BsAddr;
-  token: { address_hash: string; symbol: string | null; decimals: string | null; exchange_rate: string | null; type: string; reputation?: string | null };
-  total: { value?: string; decimals?: string | null } | null;
-}
-interface BsInternal {
-  transaction_hash: string;
-  timestamp: string;
-  from: BsAddr | null;
-  to: BsAddr | null;
-  value: string;
-  success?: boolean | null;
+/* ---------------------------------------------------------------- harga */
+
+const GECKO_IDS = "ethereum,polygon-ecosystem-token,binancecoin,bitcoin";
+export async function geckoPrices(): Promise<Record<string, number>> {
+  try {
+    const { value } = await cached("flow:px", 120_000, () => getJsonRetry<Record<string, { usd?: number }>>(`${GECKO}/simple/price?ids=${GECKO_IDS}&vs_currencies=usd`, { headers: geckoHeaders() }));
+    return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => (typeof v.usd === "number" ? [[k, v.usd]] : [])));
+  } catch {
+    return {};
+  }
 }
 
-async function pagesSince<T extends { timestamp: string }>(host: string, path: string, maxPages: number, since: number): Promise<{ items: T[]; truncated: boolean }> {
-  const items: T[] = [];
-  let q = "";
-  for (let i = 0; i < maxPages; i++) {
-    const page = await scoutRetry<Page<T>>(host, `${path}${q ? (path.includes("?") ? "&" : "?") + q : ""}`);
-    items.push(...page.items);
-    const last = page.items[page.items.length - 1];
-    if (!page.next_page_params) return { items, truncated: false };
-    // hasil diurutkan dari yang terbaru; berhenti begitu melewati batas periode
-    if (last && Date.parse(last.timestamp) < since) return { items, truncated: false };
-    q = new URLSearchParams(Object.entries(page.next_page_params).map(([k, v]) => [k, String(v)])).toString();
+/** Stablecoin yang harganya dipatok $1 (alamat kontrak, huruf kecil). Selebihnya dicari lewat CoinGecko. */
+const STABLE_USD = new Set([
+  "0xdac17f958d2ee523a2206206994597c13d831ec7", // USDT
+  "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", // USDC
+  "0x6b175474e89094c44da98b954eedeac495271d0f", // DAI
+  "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409", // FDUSD
+  "0x6c3ea9036406852006290770bedfcaba0e23a0e8", // PYUSD
+  "0x0000000000085d4780b73119b644ae5ecd22b376", // TUSD
+  "0xdc035d45d973e3ec169d2276ddab16f1e407384f", // USDS
+  "0x4c9edd5852cd905f086c759e8383e09bff1e68b3", // USDe
+  "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", // USDC Base
+  "0xaf88d065e77c8cc2239327c5edb3a432268e5831", // USDC Arbitrum
+  "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", // USDT Arbitrum
+  "0x0b2c639c533813f4aa9d7837caf62653d097ff85", // USDC Optimism
+  "0x94b008aa00579c1307b0ef2c499ad98a8ce58e58", // USDT Optimism
+  "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", // USDC Polygon
+  "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", // USDT Polygon
+  "0x55d398326f99059ff775485246999027b3197955", // USDT BNB
+  "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", // USDC BNB
+  "0xe9e7cea3dedca5984780bafc599bd69add087d56", // BUSD BNB
+]);
+/** Token bungkus yang harganya mengikuti koin dasarnya. */
+const WRAPPED: Record<string, string> = {
+  "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": "ethereum", // WETH
+  "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": "bitcoin", // WBTC
+  "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c": "binancecoin", // WBNB
+  "0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c": "bitcoin", // BTCB
+  "0x2170ed0880ac9a755fd29b2688956bd959f933f8": "ethereum", // ETH di BNB Chain
+};
+
+const tokenCache = new Map<string, { v: number | null; t: number }>();
+/** Harga USD token per alamat kontrak: stablecoin/bungkus dari tabel, sisanya CoinGecko (1 panggilan per 30 token). */
+async function tokenPrices(chain: FlowChain, contracts: string[], px: Record<string, number>): Promise<Map<string, number | null>> {
+  const out = new Map<string, number | null>();
+  const need: string[] = [];
+  for (const c of new Set(contracts)) {
+    if (STABLE_USD.has(c)) out.set(c, 1);
+    else if (WRAPPED[c]) out.set(c, px[WRAPPED[c]] ?? null);
+    else {
+      const hit = tokenCache.get(`${chain.platform}:${c}`);
+      if (hit && Date.now() - hit.t < 600_000) out.set(c, hit.v);
+      else need.push(c);
+    }
   }
-  return { items, truncated: true };
+  for (let i = 0; i < need.length; i += 30) {
+    const chunk = need.slice(i, i + 30);
+    try {
+      const body = await getJsonRetry<Record<string, { usd?: number }>>(`${GECKO}/simple/token_price/${chain.platform}?contract_addresses=${chunk.join(",")}&vs_currencies=usd`, { headers: geckoHeaders() });
+      for (const c of chunk) {
+        const v = typeof body[c]?.usd === "number" ? body[c].usd! : null;
+        tokenCache.set(`${chain.platform}:${c}`, { v, t: Date.now() });
+        out.set(c, v);
+      }
+    } catch {
+      for (const c of chunk) out.set(c, null); // gagal: anggap tanpa harga (tidak di-cache, dicoba lagi nanti)
+    }
+  }
+  return out;
 }
+
+/* ---------------------------------------------------------------- Etherscan v2 */
 
 interface Raw {
   transfers: Transfer[];
@@ -193,69 +182,7 @@ interface Raw {
   truncated: boolean;
   partial: boolean;
 }
-
 const sym = (s: string | null | undefined) => (s ?? "?").replace(/[^\w.$-]/g, "").slice(0, 12) || "?";
-
-async function bsRaw(chain: FlowChain, addr: string, mode: "both" | "out", since: number, maxPages: number, nativePx: number | null): Promise<Raw> {
-  const host = chain.host!;
-  const f = mode === "out" ? "filter=from" : "";
-  const withF = (p: string) => (f ? `${p}${p.includes("?") ? "&" : "?"}${f}` : p);
-  const [txs, xfers, ints] = await Promise.allSettled([
-    pagesSince<BsTx>(host, withF(`/addresses/${addr}/transactions`), maxPages, since),
-    pagesSince<BsTransfer>(host, withF(`/addresses/${addr}/token-transfers?type=ERC-20`), maxPages, since),
-    pagesSince<BsInternal>(host, withF(`/addresses/${addr}/internal-transactions`), maxPages, since),
-  ]);
-  if (txs.status === "rejected" && xfers.status === "rejected" && ints.status === "rejected") throw txs.reason;
-
-  const transfers: Transfer[] = [];
-  const ents = new Map<string, Entity>();
-  const seen = new Set<string>();
-  const ent = (a: BsAddr | null) => a && mergeEntity(ents, a.hash.toLowerCase(), entityOf(a.hash, a));
-  const push = (x: Transfer) => {
-    const key = `${x.hash}|${x.from}|${x.to}|${x.token}|${x.amount}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    transfers.push(x);
-  };
-  let truncated = false;
-
-  if (txs.status === "fulfilled") {
-    truncated ||= txs.value.truncated;
-    for (const t of txs.value.items) {
-      ent(t.from);
-      ent(t.to);
-      const amount = units(t.value, 18);
-      if (t.status !== "ok" || !t.to || !(amount > 0)) continue;
-      const rate = t.exchange_rate ? Number(t.exchange_rate) : nativePx;
-      push({ hash: t.hash, t: Date.parse(t.timestamp), from: t.from.hash.toLowerCase(), to: t.to.hash.toLowerCase(), symbol: chain.native, token: "native", amount, usd: rate != null && Number.isFinite(rate) ? amount * rate : null, kind: "native" });
-    }
-  }
-  if (ints.status === "fulfilled") {
-    truncated ||= ints.value.truncated;
-    for (const t of ints.value.items) {
-      ent(t.from);
-      ent(t.to);
-      const amount = units(t.value, 18);
-      if (t.success === false || !t.from || !t.to || !(amount > 0)) continue;
-      push({ hash: t.transaction_hash, t: Date.parse(t.timestamp), from: t.from.hash.toLowerCase(), to: t.to.hash.toLowerCase(), symbol: chain.native, token: "native", amount, usd: nativePx != null ? amount * nativePx : null, kind: "internal" });
-    }
-  }
-  if (xfers.status === "fulfilled") {
-    truncated ||= xfers.value.truncated;
-    for (const t of xfers.value.items) {
-      ent(t.from);
-      ent(t.to);
-      if (t.token.reputation === "scam") continue;
-      const amount = units(t.total?.value, t.total?.decimals ?? t.token.decimals);
-      if (!(amount > 0)) continue;
-      const rate = t.token.exchange_rate ? Number(t.token.exchange_rate) : null;
-      push({ hash: t.transaction_hash, t: Date.parse(t.timestamp), from: t.from.hash.toLowerCase(), to: t.to.hash.toLowerCase(), symbol: sym(t.token.symbol), token: t.token.address_hash.toLowerCase(), amount, usd: rate != null && Number.isFinite(rate) ? amount * rate : null, kind: "erc20" });
-    }
-  }
-  return { transfers: transfers.filter((x) => Number.isFinite(x.t)), ents, truncated, partial: [txs, xfers, ints].some((r) => r.status === "rejected") };
-}
-
-/* ---------------------------------------------------------------- Etherscan v2 (BNB Chain) */
 
 interface EsRow {
   hash: string;
@@ -274,25 +201,37 @@ interface EsReply {
   result: EsRow[] | string;
 }
 
+const KEY_MSG = "Etherscan butuh ETHERSCAN_API_KEY. Buat kunci gratis di etherscan.io/apis, isi di Environment Variables Vercel, lalu deploy ulang.";
 let esGate: Promise<void> = Promise.resolve();
+/** Etherscan gratis dibatasi beberapa panggilan per detik: antre semua panggilan dengan jeda 400 ms. */
 const throttle = () => {
-  const run = esGate.then(() => new Promise<void>((r) => setTimeout(r, 260)));
+  const run = esGate.then(() => new Promise<void>((r) => setTimeout(r, 400)));
   esGate = run;
   return run;
 };
 
 async function esPages(chain: FlowChain, addr: string, action: "txlist" | "txlistinternal" | "tokentx", maxPages: number, since: number): Promise<{ rows: EsRow[]; truncated: boolean }> {
   const key = process.env.ETHERSCAN_API_KEY;
-  if (!key) throw new FlowError("BNB Chain butuh ETHERSCAN_API_KEY. Isi di Environment Variables Vercel (kunci gratis dari etherscan.io/apis), lalu Redeploy.", 400);
+  if (!key) throw new FlowError(KEY_MSG, 400);
   const rows: EsRow[] = [];
   for (let page = 1; page <= maxPages; page++) {
-    await throttle();
-    const body = await getJson<EsReply>(`https://api.etherscan.io/v2/api?chainid=${chain.chainId}&module=account&action=${action}&address=${addr}&page=${page}&offset=100&sort=desc&apikey=${key}`);
+    let body: EsReply | null = null;
+    for (let attempt = 0; attempt < 3 && !body; attempt++) {
+      await throttle();
+      const reply = await getJsonRetry<EsReply>(`https://api.etherscan.io/v2/api?chainid=${chain.chainId}&module=account&action=${action}&address=${addr}&page=${page}&offset=100&sort=desc&apikey=${key}`);
+      const msg = typeof reply.result === "string" ? reply.result : reply.message;
+      if (reply.status !== "1" && !Array.isArray(reply.result) && /rate limit|max calls/i.test(msg)) {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+        continue;
+      }
+      body = reply;
+    }
+    if (!body) throw new FlowError("Batas permintaan Etherscan tercapai. Tunggu sebentar lalu coba lagi.", 429);
     if (body.status !== "1" || !Array.isArray(body.result)) {
       const msg = typeof body.result === "string" ? body.result : body.message;
       if (Array.isArray(body.result) || /no (transactions|records) found/i.test(body.message)) return { rows, truncated: false };
-      if (/upgrade|not supported|free api access/i.test(msg)) throw new FlowError("Paket Etherscan Anda tidak mencakup BNB Chain. Upgrade paket Etherscan API atau pakai chain lain.", 400);
-      if (/rate limit/i.test(msg)) throw new FlowError("Batas permintaan Etherscan tercapai. Tunggu sebentar lalu Refresh.", 429);
+      if (/upgrade|not supported|free api access/i.test(msg)) throw new FlowError(`Paket Etherscan Anda tidak mencakup ${chain.name}. Upgrade paket Etherscan API atau pakai chain lain.`, 400);
+      if (/invalid api key|missing/i.test(msg)) throw new FlowError("ETHERSCAN_API_KEY tidak valid. Periksa kunci di Environment Variables Vercel.", 400);
       throw new FlowError(`Etherscan: ${msg}`);
     }
     rows.push(...body.result);
@@ -306,7 +245,10 @@ async function esRaw(chain: FlowChain, addr: string, mode: "both" | "out", since
   const [txs, ints, toks] = await Promise.allSettled([esPages(chain, addr, "txlist", maxPages, since), esPages(chain, addr, "txlistinternal", maxPages, since), esPages(chain, addr, "tokentx", maxPages, since)]);
   const failed = [txs, ints, toks].filter((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failed.length === 3) throw failed[0].reason;
-  const bnb = px.binancecoin ?? null;
+  // salah konfigurasi (kunci/paket) harus terlihat jelas, bukan diam-diam jadi data kosong
+  const config = failed.find((r) => r.reason instanceof FlowError && r.reason.status === 400);
+  if (config) throw config.reason;
+  const nativePx = px[chain.gecko] ?? null;
   const transfers: Transfer[] = [];
   const seen = new Set<string>();
   let truncated = false;
@@ -324,18 +266,18 @@ async function esRaw(chain: FlowChain, addr: string, mode: "both" | "out", since
     for (const r of res.rows) {
       const amount = units(r.value, 18);
       if (r.isError === "1" || !r.to || !(amount > 0)) continue;
-      push({ hash: r.hash, t: Number(r.timeStamp) * 1000, from: r.from.toLowerCase(), to: r.to.toLowerCase(), symbol: "BNB", token: "native", amount, usd: bnb != null ? amount * bnb : null, kind });
+      push({ hash: r.hash, t: Number(r.timeStamp) * 1000, from: r.from.toLowerCase(), to: r.to.toLowerCase(), symbol: chain.native, token: "native", amount, usd: nativePx != null ? amount * nativePx : null, kind });
     }
   }
   const tk = ok(toks);
   if (tk) {
     truncated ||= tk.truncated;
+    const prices = await tokenPrices(chain, tk.rows.map((r) => (r.contractAddress ?? "").toLowerCase()).filter(Boolean), px);
     for (const r of tk.rows) {
       const amount = units(r.value, r.tokenDecimal ?? 18);
       const contract = (r.contractAddress ?? "").toLowerCase();
       if (!(amount > 0) || !contract) continue;
-      const p = BSC_PRICED[contract];
-      const rate = typeof p === "number" ? p : typeof p === "string" ? (px[p] ?? null) : null;
+      const rate = prices.get(contract) ?? null;
       push({ hash: r.hash, t: Number(r.timeStamp) * 1000, from: r.from.toLowerCase(), to: r.to.toLowerCase(), symbol: sym(r.tokenSymbol), token: contract, amount, usd: rate != null ? amount * rate : null, kind: "erc20" });
     }
   }
@@ -348,6 +290,7 @@ async function esRaw(chain: FlowChain, addr: string, mode: "both" | "out", since
 
 const RAW_TTL_ROOT = 15_000;
 const RAW_TTL_HOP = 60_000;
+const RAW_TTL_FAST = 120_000;
 const BUDGET_MS = 24_000;
 const MAX_EXTRA_FETCH = 22;
 
@@ -360,26 +303,35 @@ export async function pool<T>(items: T[], size: number, fn: (x: T) => Promise<vo
 
 async function getRaw(chain: FlowChain, addr: string, mode: "both" | "out", windowId: string, px: Record<string, number>, fast = false): Promise<Raw> {
   const since = Date.now() - WINDOWS[windowId as keyof typeof WINDOWS];
-  const maxPages = fast ? 2 : mode === "both" ? 6 : 2;
-  const nativePx = px[chain.gecko] ?? null;
+  const maxPages = fast ? (mode === "both" ? 2 : 1) : mode === "both" ? 6 : 2;
   const key = `flow:raw:${chain.id}:${addr}:${mode}:${windowId}${fast ? ":f" : ""}`;
-  const { value, stale } = await cached(key, mode === "both" ? RAW_TTL_ROOT : RAW_TTL_HOP, () => (chain.host ? bsRaw(chain, addr, mode, since, maxPages, nativePx) : esRaw(chain, addr, mode, since, maxPages, px)));
-  // data lama dari cache memori tidak boleh menyamar sebagai data baru (penting untuk waktu "terakhir diperbarui" snapshot)
-  if (stale) throw new FlowError("Sumber data gagal; data lama tidak dipakai.", 502);
+  let fetchError: unknown;
+  const { value, stale } = await cached(key, fast ? RAW_TTL_FAST : mode === "both" ? RAW_TTL_ROOT : RAW_TTL_HOP, async () => {
+    try {
+      return await esRaw(chain, addr, mode, since, maxPages, px);
+    } catch (error) {
+      fetchError = error;
+      throw error;
+    }
+  });
+  // data lama dari cache memori tidak boleh menyamar sebagai data baru (penting untuk waktu "terakhir diperbarui" snapshot);
+  // pesan error aslinya (mis. kunci tidak valid) harus tetap sampai ke log
+  if (stale) throw fetchError instanceof Error ? fetchError : new FlowError("Sumber data gagal; data lama tidak dipakai.", 502);
   return value;
 }
 
-async function isBscContract(addr: string): Promise<boolean> {
+/** Kontrak (router, vault, dst) bukan wallet orang: dijadikan muara, tidak diikuti lebih jauh. */
+export async function isContract(chain: FlowChain, addr: string): Promise<boolean> {
   try {
-    const code = await rpc<string>("https://bsc-rpc.publicnode.com", "eth_getCode", [addr, "latest"]);
+    const code = await rpc<string>(chain.rpc, "eth_getCode", [addr, "latest"]);
     return typeof code === "string" && code !== "0x";
   } catch {
     return false;
   }
 }
 
-/** fast = mode radar: maksimal 2 halaman per jenis transaksi supaya cepat (riwayat terbaru saja). */
-export async function flowReport(params: FlowParams, opts: { fast?: boolean } = {}): Promise<FlowGraph> {
+/** fast = mode snapshot: halaman lebih sedikit; maxExpand membatasi jumlah wallet yang diperluas per hop. */
+export async function flowReport(params: FlowParams, opts: { fast?: boolean; maxExpand?: number } = {}): Promise<FlowGraph> {
   const chain = FLOW_CHAINS.find((c) => c.id === params.chain);
   if (!chain) throw new FlowError("chain tidak didukung", 400);
   const root = params.address.toLowerCase();
@@ -408,6 +360,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean } = 
     inflows,
     out,
     entity: (a: string) => ents.get(a) ?? entityOf(a),
+    expandCap: opts.maxExpand,
   });
 
   let { graph, needs } = buildFlow(input());
@@ -421,8 +374,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean } = 
     fetched += batch.length;
     await pool(batch, 4, async (addr) => {
       try {
-        if (!chain.host && (await isBscContract(addr))) {
-          // kontrak (router, vault, dst) bukan wallet: jadikan muara dan jangan ikuti lebih jauh
+        if (await isContract(chain, addr)) {
           const cur = ents.get(addr);
           ents.set(addr, { label: cur?.label ?? null, kind: cur && cur.kind !== "wallet" ? cur.kind : "contract", contract: true });
           out.set(addr, []);
@@ -434,7 +386,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean } = 
         truncated ||= r.truncated;
         partial ||= r.partial;
       } catch (error) {
-        // satu cabang gagal tidak boleh menjatuhkan seluruh graf; tandai sebagian
+        // satu cabang gagal tidak boleh menjatuhkan seluruh graf; salah konfigurasi (400) tetap dilempar
         if (error instanceof FlowError && error.status === 400) throw error;
         out.set(addr, []);
         failed++;
@@ -448,8 +400,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean } = 
   graph.coverage.partial = partial;
   graph.coverage.failed = failed;
   if (truncated) graph.coverage.notes.unshift("Wallet sangat aktif: riwayat dipangkas ke transaksi terbaru, sehingga jumlah bisa lebih kecil dari aslinya.");
-  if (failed) graph.coverage.notes.unshift(`${failed} cabang gagal dimuat (batas API); coba Refresh.`);
-  if (!chain.host) graph.coverage.notes.push("BNB Chain: token di luar daftar harga dikenal (stablecoin, WBNB, BTCB, ETH, CAKE) disembunyikan karena tanpa harga.");
+  if (failed) graph.coverage.notes.unshift(`${failed} cabang gagal dimuat (batas API).`);
   return graph;
 }
 
@@ -457,7 +408,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean } = 
 export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new FlowError("Waktu habis: sumber data terlalu lama menjawab. Coba Refresh sebentar lagi.", 504)), ms);
+    timer = setTimeout(() => reject(new FlowError("Waktu habis: sumber data terlalu lama menjawab. Coba lagi sebentar lagi.", 504)), ms);
   });
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }

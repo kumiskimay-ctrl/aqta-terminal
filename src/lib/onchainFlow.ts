@@ -170,6 +170,8 @@ export interface BuildInput {
   /** transfer keluar per alamat (kunci = alamat huruf kecil). Alamat yang belum ada di sini masuk daftar `needs`. */
   out: Map<string, Transfer[]>;
   entity: (address: string) => Entity;
+  /** batas jumlah wallet yang diperluas per kolom (mode ringan) */
+  expandCap?: number;
 }
 
 const sum = (xs: { usd: number }[]) => xs.reduce((s, x) => s + x.usd, 0);
@@ -288,7 +290,12 @@ export function buildFlow(inp: BuildInput): { graph: FlowGraph; needs: string[] 
         if (existing) {
           const ex = nodes.get(existing)!;
           if (ex.level === level + 1) edges.push(mkEdge(p.id, existing, c.ts, level, "OUT"));
-          else loops.push({ usd: c.usd, t: Math.max(...c.ts.map((x) => x.t)) });
+          else if (ex.level <= level && existing !== "r" && (!EXPANDABLE.includes(ex.kind) || ex.contract)) {
+            // muara akhir (bursa/DEX/bridge/kontrak) yang sudah dicapai lebih dangkal tapi juga dicapai lewat perantara:
+            // pindahkan ke kolom yang lebih dalam supaya semua jalur bertemu di satu titik kumpul, bukan dianggap putar balik
+            ex.level = level + 1;
+            edges.push(mkEdge(p.id, existing, c.ts, level, "OUT"));
+          } else loops.push({ usd: c.usd, t: Math.max(...c.ts.map((x) => x.t)) });
           continue;
         }
         if (level === 1 && srcAddrs.has(c.to)) {
@@ -320,7 +327,7 @@ export function buildFlow(inp: BuildInput): { graph: FlowGraph; needs: string[] 
       })
       .filter((c) => c.usd >= floor)
       .sort((a, b) => b.usd - a.usd)
-      .slice(0, EXPAND_PER_LEVEL[nextLevel] ?? 4);
+      .slice(0, Math.min(EXPAND_PER_LEVEL[nextLevel] ?? 4, inp.expandCap ?? Infinity));
     frontier = cand.map((c) => ({ id: c.n.id, addr: c.n.address!, level: nextLevel, t0: c.t0 }));
     if (!frontier.length) break;
   }
@@ -364,18 +371,17 @@ export function buildFlow(inp: BuildInput): { graph: FlowGraph; needs: string[] 
 
   // ---- muara (leaf) dan titik kumpul
   const leaves = [...nodes.values()].filter((n) => n.level >= 2 && !(outEdges.get(n.id)?.length));
+  // "cabang" = anak langsung wallet yang dilacak (hop 1) yang dilewati jalur menuju muara; jalur langsung dihitung 1 cabang
   const ancestors2 = (id: string): Set<string> => {
     const found = new Set<string>();
     const seen = new Set<string>();
     const walk = (x: string) => {
       if (seen.has(x)) return;
       seen.add(x);
-      const node = nodes.get(x)!;
-      if (node.level === 2) {
-        found.add(x);
-        return;
+      for (const e of inEdges.get(x) ?? []) {
+        if (e.source === "r") found.add(x);
+        else walk(e.source);
       }
-      for (const e of inEdges.get(x) ?? []) walk(e.source);
     };
     walk(id);
     return found;

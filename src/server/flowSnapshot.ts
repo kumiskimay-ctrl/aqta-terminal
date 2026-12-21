@@ -63,6 +63,10 @@ export interface RefreshResult {
   lastUpdated: number | null;
   wallets: number;
   refreshed: number;
+  /** ringkasan isi snapshot untuk pemantauan di log cron */
+  active?: number;
+  tookMs?: number;
+  top?: { wallet: string; risk: string; text: string }[];
   error?: string;
 }
 
@@ -144,5 +148,14 @@ export async function refreshSnapshot(): Promise<RefreshResult> {
 
   const snap: Snapshot = { v: 1, chain: "ethereum", lastUpdated: Date.now(), wallets, notes };
   await redis(["SET", KEY, fit(snap)]);
-  return { status: "updated", lastUpdated: snap.lastUpdated, wallets: wallets.length, refreshed: fresh.size };
+  const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+  return {
+    status: "updated",
+    lastUpdated: snap.lastUpdated,
+    wallets: wallets.length,
+    refreshed: fresh.size,
+    active: wallets.filter((w) => w.active).length,
+    tookMs: Date.now() - started,
+    top: wallets.filter((w) => w.active).slice(0, 3).map((w) => ({ wallet: w.item.label ?? short(w.item.address), risk: w.analysis.risk, text: w.analysis.conclusion.slice(0, 110) })),
+  };
 }

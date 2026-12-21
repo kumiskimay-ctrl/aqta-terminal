@@ -1,7 +1,8 @@
 import type { BtcData } from "@/lib/types";
 import { cached, failure, getJson, settled } from "@/server/cache";
+import { fearGreedHistory } from "@/server/fearGreed";
 
-/** Jaringan Bitcoin dari mempool.space dan indeks Fear & Greed dari alternative.me. Cache 60 detik. */
+/** Jaringan Bitcoin dari mempool.space dan indeks Fear & Greed dari CoinMarketCap (cadangan: alternative.me). Cache 60 detik. */
 const MEMPOOL = "https://mempool.space/api";
 
 export const dynamic = "force-dynamic";
@@ -15,16 +16,14 @@ async function load(): Promise<Omit<BtcData, "at" | "stale">> {
     getJson<{ progressPercent: number; difficultyChange: number; remainingBlocks: number; estimatedRetargetDate: number }>(
       `${MEMPOOL}/v1/difficulty-adjustment`,
     ),
-    getJson<{ data: { value: string; value_classification: string; timestamp: string }[] }>(
-      "https://api.alternative.me/fng/?limit=30",
-    ),
+    fearGreedHistory(30),
   ]);
   const f = settled(fees);
   const m = settled(mempool);
   const h = settled(hashrate);
   const d = settled(difficulty);
-  const g = settled(fng)?.data ?? null;
-  if (!f && !m && !g) throw new Error("mempool.space dan alternative.me tidak terjangkau");
+  const g = settled(fng);
+  if (!f && !m && !g) throw new Error("mempool.space dan sumber Fear & Greed tidak terjangkau");
 
   return {
     failed: [
@@ -43,13 +42,7 @@ async function load(): Promise<Omit<BtcData, "at" | "stale">> {
     difficulty: d
       ? { progress: d.progressPercent, change: d.difficultyChange, remainingBlocks: d.remainingBlocks, retargetAt: d.estimatedRetargetDate }
       : null,
-    fearGreed: g?.length
-      ? {
-          value: Number(g[0].value),
-          label: g[0].value_classification,
-          history: g.map((x) => ({ t: Number(x.timestamp) * 1000, v: Number(x.value) })).reverse(),
-        }
-      : null,
+    fearGreed: g ? { value: g.value, label: g.label, source: g.source, history: g.history } : null,
   };
 }
 

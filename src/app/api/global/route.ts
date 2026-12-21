@@ -1,4 +1,5 @@
 import { cached, failure, getJson, settled } from "@/server/cache";
+import { fearGreedLatest } from "@/server/fearGreed";
 import { GECKO, geckoHeaders, rpc } from "@/server/sources";
 
 /** Pita data global: market cap total, dominasi, Fear & Greed, biaya BTC, gas ETH. Cache 2 menit. */
@@ -13,7 +14,7 @@ export interface GlobalData {
   btcDom: number | null;
   ethDom: number | null;
   coins: number | null;
-  fng: { value: number; label: string } | null;
+  fng: { value: number; label: string; source: string } | null;
   btcFee: number | null;
   ethGwei: number | null;
 }
@@ -31,14 +32,14 @@ export async function GET() {
             active_cryptocurrencies: number;
           };
         }>(`${GECKO}/global`, { headers: geckoHeaders() }),
-        getJson<{ data: { value: string; value_classification: string }[] }>("https://api.alternative.me/fng/?limit=1"),
+        fearGreedLatest(),
         getJson<{ halfHourFee: number }>("https://mempool.space/api/v1/fees/recommended"),
         rpc<string>("https://ethereum-rpc.publicnode.com", "eth_gasPrice"),
       ]);
       const d = settled(g)?.data;
-      const fg = settled(f)?.data?.[0];
+      const fg = settled(f);
       const gp = settled(gas);
-      if (!d && !fg) throw new Error("CoinGecko dan alternative.me tidak terjangkau");
+      if (!d && !fg) throw new Error("CoinGecko dan sumber Fear & Greed tidak terjangkau");
       return {
         mcap: d?.total_market_cap.usd ?? null,
         mcapCh24h: d?.market_cap_change_percentage_24h_usd ?? null,
@@ -46,7 +47,7 @@ export async function GET() {
         btcDom: d?.market_cap_percentage.btc ?? null,
         ethDom: d?.market_cap_percentage.eth ?? null,
         coins: d?.active_cryptocurrencies ?? null,
-        fng: fg ? { value: Number(fg.value), label: fg.value_classification } : null,
+        fng: fg ? { value: fg.value, label: fg.label, source: fg.source } : null,
         btcFee: settled(fee)?.halfHourFee ?? null,
         ethGwei: gp ? Number(BigInt(gp)) / 1e9 : null,
       };

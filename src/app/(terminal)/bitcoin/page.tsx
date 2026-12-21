@@ -174,7 +174,7 @@ export default function BitcoinPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <Panel title="Fear & Greed" meta="alternative.me">
+        <Panel title="Fear & Greed" meta={n?.fearGreed?.source ?? "CoinMarketCap"}>
           {n?.fearGreed ? (
             <>
               <Gauge value={n.fearGreed.value} label={n.fearGreed.label} />

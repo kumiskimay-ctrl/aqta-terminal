@@ -1,4 +1,5 @@
-import { cached, getJson } from "./cache";
+import { cached } from "./cache";
+import { fearGreedLatest } from "@/server/fearGreed";
 import { analyzeCoin, type Analysis } from "./analysis";
 import { scanAll } from "./scanner";
 import { whaleSnapshot } from "./whales";
@@ -42,13 +43,13 @@ async function compute(): Promise<BriefData> {
     analyzeCoin("BTC"),
     analyzeCoin("ETH"),
     scanAll(),
-    getJson<{ data: { value: string; value_classification: string }[] }>("https://api.alternative.me/fng/?limit=1"),
+    fearGreedLatest(),
     newsGet().then((r) => r.json() as Promise<NewsResponse>),
   ]);
   const btc = btcR.status === "fulfilled" ? btcR.value : null;
   const eth = ethR.status === "fulfilled" ? ethR.value : null;
   const scan = scanR.status === "fulfilled" ? scanR.value : null;
-  const fng = fngR.status === "fulfilled" ? { value: Number(fngR.value.data[0].value), label: fngR.value.data[0].value_classification } : null;
+  const fng = fngR.status === "fulfilled" ? { value: fngR.value.value, label: fngR.value.label } : null;
   const news = newsR.status === "fulfilled" ? newsR.value : null;
   Object.assign(sources, { teknikal: !!btc, scanner: !!scan, fearGreed: !!fng, berita: !!news });
 

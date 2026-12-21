@@ -28,7 +28,7 @@ export function GlobalStrip() {
     [
       "Fear & Greed",
       data?.fng ? (
-        <span className={fngColor(data.fng.value)}>
+        <span className={fngColor(data.fng.value)} title={`Sumber: ${data.fng.source}`}>
           {data.fng.value} · {data.fng.label}
         </span>
       ) : (

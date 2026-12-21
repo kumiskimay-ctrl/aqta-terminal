@@ -82,7 +82,7 @@ export interface BtcData extends Envelope {
   /** Hashrate dalam EH/s */
   hashrate: number | null;
   difficulty: { progress: number; change: number; remainingBlocks: number; retargetAt: number } | null;
-  fearGreed: { value: number; label: string; history: Point[] } | null;
+  fearGreed: { value: number; label: string; source?: string; history: Point[] } | null;
 }
 
 export interface WalletToken {

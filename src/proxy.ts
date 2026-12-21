@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/server/auth";
+import { isBlocked, limitedLocal } from "@/server/users";
+import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
 /** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, alur OAuth, dan /api/cron (dijaga CRON_SECRET, bukan sesi). */
 const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/", "/api/cron/"];
@@ -9,11 +11,29 @@ export async function proxy(req: NextRequest) {
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
 
   const session = await readSession(req.cookies.get(SESSION_COOKIE)?.value);
+  if (session && (await isBlocked(session.email))) {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Akun ini ditangguhkan." }, { status: 403 });
+    return NextResponse.redirect(new URL("/login?error=blokir", req.url));
+  }
+  if (session && pathname.startsWith("/api/") && limitedLocal(`api:${session.email}`, 900, 60_000)) {
+    return NextResponse.json({ error: "Terlalu banyak permintaan. Coba lagi sebentar." }, { status: 429 });
+  }
   if (session) {
     // Teruskan email ke server component lewat header yang tidak bisa dipalsukan klien.
     const headers = new Headers(req.headers);
     headers.set("x-aqta-user", encodeURIComponent(session.email));
-    return NextResponse.next({ request: { headers } });
+
+    // Ekosistem: pertama kali masuk ke pemilihan; selanjutnya "/" membuka ekosistem terakhir yang dipakai.
+    const isPage = !pathname.startsWith("/api/") && req.method === "GET";
+    const eco = req.cookies.get(ECO_COOKIE)?.value;
+    if (pathname === "/" && isPage) {
+      if (!isEcosystem(eco)) return NextResponse.redirect(new URL("/ecosystem", req.url));
+      if (eco === "stocks") return NextResponse.redirect(new URL(ECO_META.stocks.home, req.url));
+    }
+    const res = NextResponse.next({ request: { headers } });
+    const visited: Ecosystem | null = !isPage ? null : isStocksPath(pathname) ? "stocks" : isCryptoPath(pathname) ? "crypto" : null;
+    if (visited && visited !== eco) res.cookies.set(ECO_COOKIE, visited, { httpOnly: true, secure: req.nextUrl.protocol === "https:", sameSite: "lax", path: "/", maxAge: ECO_MAX_AGE });
+    return res;
   }
 
   if (pathname.startsWith("/api/")) {

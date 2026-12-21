@@ -2,7 +2,7 @@ import {
   Activity, ArrowLeftRight, ArrowUpDown, BarChart3, Bell, Bitcoin, BookOpen, Brain, Calculator, ChartCandlestick,
   Crosshair, Eye, FileCheck2, Fish, FlaskConical, Flame, Globe, Grid3x3, History, Landmark, Layers, LayoutDashboard,
   LineChart, Microscope, Network, Newspaper, Percent, PieChart, Radar, Radio, Rocket, ScanSearch, Scale, Sigma,
-  Sparkles, Gauge, Wallet, Wrench, Zap, type LucideIcon,
+  Sparkles, Gauge, Wallet, Wrench, Zap, ClipboardList, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -190,7 +190,38 @@ export const NAV: NavCategory[] = [
 ];
 
 /** Tab bawaan tiap halaman saat parameter ?tab tidak ada atau tidak dikenal. Harus sama dengan kode halamannya. */
+/** Navigasi AQUANT STOCKS. Hanya halaman yang benar-benar ada; modul yang belum dibangun terdaftar di tab Status modul. */
+export const STOCKS_NAV: NavCategory[] = [
+  { id: "s-overview", label: "Overview", icon: LayoutDashboard, entries: [L("s-home", "Ringkasan", "/stocks?tab=ringkasan", LayoutDashboard, "Status ekosistem Stocks")] },
+  {
+    id: "s-markets",
+    label: "Markets",
+    icon: BarChart3,
+    entries: [
+      L("s-screener", "Screener IDX", "/stocks?tab=screener", ScanSearch, "Semua saham BEI: tabel dan heatmap"),
+      L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Kekuatan relatif dan valuasi sektor"),
+      L("s-volume", "Aktivitas volume", "/stocks?tab=volume", Activity, "Volume tak biasa (proksi, bukan broker)"),
+    ],
+  },
+  {
+    id: "s-research",
+    label: "Riset",
+    icon: Microscope,
+    entries: [
+      L("s-opp", "Opportunity Finder", "/stocks?tab=peluang", Sparkles, "Kandidat dengan alasan dan risiko"),
+      L("s-val", "Valuasi", "/stocks?tab=valuasi", Calculator, "DCF, reverse DCF, multiple, skenario"),
+      L("s-forensik", "Forensik keuangan", "/stocks?tab=forensik", FileCheck2, "Beneish, Altman, Piotroski"),
+      L("s-news", "Berita", "/stocks?tab=berita", Newspaper, "Berita pasar modal dari RSS publik"),
+    ],
+  },
+  { id: "s-roadmap", label: "Modul", icon: ClipboardList, entries: [L("s-modules", "Status modul", "/stocks?tab=modul", ClipboardList, "Modul yang tersedia dan yang belum")] },
+];
+
+/** Menu yang aktif mengikuti ekosistem dari alamat halaman. */
+export const navFor = (pathname: string): NavCategory[] => (pathname === "/stocks" || pathname.startsWith("/stocks/") ? STOCKS_NAV : NAV);
+
 export const DEFAULT_TAB: Record<string, string> = {
+  "/stocks": "ringkasan",
   "/markets": "screener",
   "/derivs": "overview",
   "/alerts": "feed",
@@ -210,9 +241,10 @@ export function hrefParts(href: string): { path: string; tab: string | null } {
 
 export const links = (cat: NavCategory): NavLink[] => cat.entries.flatMap((e) => (isParent(e) ? e.children : [e]));
 export const ALL_LINKS: NavLink[] = NAV.flatMap(links);
+const EVERY_LINK: NavLink[] = [...ALL_LINKS, ...STOCKS_NAV.flatMap(links)];
 
 const KNOWN_TABS = new Map<string, Set<string>>();
-for (const l of ALL_LINKS) {
+for (const l of EVERY_LINK) {
   const { path, tab } = hrefParts(l.href);
   if (tab) KNOWN_TABS.set(path, (KNOWN_TABS.get(path) ?? new Set()).add(tab));
 }
@@ -234,7 +266,7 @@ export interface NavLocation {
 }
 
 export function locate(pathname: string, tabParam: string | null): NavLocation {
-  for (const cat of NAV)
+  for (const cat of navFor(pathname))
     for (const e of cat.entries) {
       if (isParent(e)) {
         const hit = e.children.find((c) => isLinkActive(c, pathname, tabParam));

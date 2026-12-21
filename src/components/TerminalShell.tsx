@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { ECO_META, isStocksPath } from "@/lib/ecosystem";
 import { MODULES, moduleFor } from "@/lib/modules";
 import { useTerminal } from "@/lib/store";
 import { TOOLS } from "@/lib/tools";
@@ -46,21 +47,22 @@ function Clock() {
   );
 }
 
-export function TerminalShell({ children, email }: { children: ReactNode; email: string | null }) {
+export function TerminalShell({ children, email, admin }: { children: ReactNode; email: string | null; admin?: boolean }) {
   return (
     <NavProvider>
-      <Shell email={email}>{children}</Shell>
+      <Shell email={email} admin={admin}>{children}</Shell>
     </NavProvider>
   );
 }
 
-function Shell({ children, email }: { children: ReactNode; email: string | null }) {
+function Shell({ children, email, admin }: { children: ReactNode; email: string | null; admin?: boolean }) {
   const { message, run } = useTerminal();
   const { paletteOpen, setPaletteOpen } = useNav();
   const mod = useModKey();
   const pathname = usePathname();
   const router = useRouter();
-  const current = moduleFor(pathname);
+  const stocks = isStocksPath(pathname);
+  const current = stocks ? { name: ECO_META.stocks.label, desc: ECO_META.stocks.tagline } : moduleFor(pathname);
 
   const [leader, setLeader] = useState(false);
   const leaderRef = useRef(false);
@@ -95,7 +97,8 @@ function Shell({ children, email }: { children: ReactNode; email: string | null 
       if (key === "/") {
         e.preventDefault();
         setPaletteOpen(true);
-      } else if (key === "g") arm(true);
+      } else if (key === "g" && !isStocksPath(window.location.pathname)) arm(true);
+      else if (isStocksPath(window.location.pathname)) return; // pintasan modul dan ticker khusus ekosistem Crypto
       else if (key === "[") run({ type: "cycle", dir: -1 });
       else if (key === "]") run({ type: "cycle", dir: 1 });
       else if (/^[0-9]$/.test(key)) {
@@ -114,7 +117,7 @@ function Shell({ children, email }: { children: ReactNode; email: string | null 
     <div className="flex h-dvh">
       {/* Sidebar desktop dan tablet: menu bertingkat, rail ikon, profil dan pengaturan di dasar */}
       <Suspense fallback={<aside aria-hidden className="hidden w-16 shrink-0 border-r border-line bg-panel/80 md:block xl:w-64" />}>
-        <Sidebar email={email} />
+        <Sidebar email={email} admin={admin} />
       </Suspense>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -135,7 +138,7 @@ function Shell({ children, email }: { children: ReactNode; email: string | null 
           </button>
         </header>
 
-        <GlobalStrip />
+        {!stocks && <GlobalStrip />}
 
         <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{children}</main>
 
@@ -153,7 +156,7 @@ function Shell({ children, email }: { children: ReactNode; email: string | null 
               <kbd className="kbd">K</kbd>
               <span className="ml-0.5">cari</span>
             </li>
-            <li className="flex items-center gap-1">
+            {!stocks && <><li className="flex items-center gap-1">
               <kbd className="kbd">1</kbd>
               <kbd className="kbd">0</kbd>
               <span className="ml-0.5">modul</span>
@@ -162,14 +165,14 @@ function Shell({ children, email }: { children: ReactNode; email: string | null 
               <kbd className="kbd">[</kbd>
               <kbd className="kbd">]</kbd>
               <span className="ml-0.5">ganti ticker</span>
-            </li>
+            </li></>}
           </ul>
         </footer>
       </div>
 
       {/* Navigasi bawah dan drawer untuk HP */}
       <Suspense fallback={null}>
-        <MobileNav email={email} />
+        <MobileNav email={email} admin={admin} />
       </Suspense>
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}

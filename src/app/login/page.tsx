@@ -4,6 +4,8 @@ import { LogoMark } from "@/components/Logo";
 export const metadata: Metadata = { title: "Masuk · AQUANT LABS" };
 
 const ERRORS: Record<string, string> = {
+  blokir: "Akun ini ditangguhkan. Hubungi pemilik terminal.",
+  limit: "Terlalu banyak percobaan login. Coba lagi beberapa menit lagi.",
   ditolak: "Akun Google ini tidak ada di daftar yang diizinkan. Hubungi pemilik terminal.",
   batal: "Login dibatalkan.",
   sesi: "Sesi login kedaluwarsa. Coba lagi.",

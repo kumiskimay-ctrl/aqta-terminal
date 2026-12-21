@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PanelLeftClose, PanelLeftOpen, RotateCcw, Settings, ShieldCheck, FileText } from "lucide-react";
+import { LogOut, PanelLeftClose, PanelLeftOpen, RotateCcw, Repeat, Settings, ShieldCheck, FileText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useNav } from "./NavContext";
@@ -9,7 +9,7 @@ import { useWide } from "./useNavHooks";
 const ITEM = "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] text-fg-dim outline-none transition hover:bg-raised hover:text-fg focus-visible:ring-2 focus-visible:ring-tick";
 
 /** Isi menu akun: identitas, pengaturan tampilan menu, tautan legal, dan keluar. */
-export function AccountPanel({ email, onDone }: { email: string | null; onDone?: () => void }) {
+export function AccountPanel({ email, onDone, admin = false }: { email: string | null; onDone?: () => void; admin?: boolean }) {
   const { collapsed, toggleCollapsed, resetOpen } = useNav();
   const wide = useWide();
   return (
@@ -32,6 +32,16 @@ export function AccountPanel({ email, onDone }: { email: string | null; onDone?:
         Atur ulang menu
       </button>
       <div className="my-1 border-t border-line" />
+      <Link href="/ecosystem" className={ITEM} onClick={onDone}>
+        <Repeat size={16} aria-hidden />
+        Semua ekosistem
+      </Link>
+      {admin && (
+        <Link href="/admin" className={ITEM} onClick={onDone}>
+          <ShieldCheck size={16} aria-hidden />
+          Admin: pengguna
+        </Link>
+      )}
       <Link href="/privacy" className={ITEM} onClick={onDone}>
         <ShieldCheck size={16} aria-hidden />
         Kebijakan privasi
@@ -53,7 +63,7 @@ export function AccountPanel({ email, onDone }: { email: string | null; onDone?:
 }
 
 /** Profil dan pengaturan di dasar sidebar. Popover membuka ke atas. */
-export function AccountMenu({ email, expanded, onTip }: { email: string | null; expanded: boolean; onTip?: (label: string | null, el?: HTMLElement) => void }) {
+export function AccountMenu({ email, admin, expanded, onTip }: { email: string | null; admin?: boolean; expanded: boolean; onTip?: (label: string | null, el?: HTMLElement) => void }) {
   const [open, setOpen] = useState(false);
   const initial = email?.[0]?.toUpperCase();
   return (
@@ -85,7 +95,7 @@ export function AccountMenu({ email, expanded, onTip }: { email: string | null; 
         <>
           <div aria-hidden className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div role="menu" className="panel absolute bottom-full left-0 z-50 mb-2 w-64 p-2" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-            <AccountPanel email={email} onDone={() => setOpen(false)} />
+            <AccountPanel email={email} admin={admin} onDone={() => setOpen(false)} />
           </div>
         </>
       )}

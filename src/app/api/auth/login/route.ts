@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { limited } from "@/server/users";
 import { OAUTH_COOKIE, appUrl, googleAuthUrl, isSecure, pkceChallenge, randomToken } from "@/server/auth";
 
 export async function GET(req: Request) {
   const base = appUrl(req);
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (await limited("login", ip, 20, 600)) return NextResponse.redirect(`${base}/login?error=limit`);
   const state = randomToken();
   const nonce = randomToken();
   const verifier = randomToken();

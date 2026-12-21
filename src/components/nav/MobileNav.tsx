@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { NAV, locate } from "@/lib/nav";
+import { ECO_META, ecoOfPath } from "@/lib/ecosystem";
+import { locate, navFor } from "@/lib/nav";
+import { EcoSwitch } from "./EcoSwitch";
 import { AccountPanel } from "./AccountMenu";
 import { useNav } from "./NavContext";
 import { NavTree } from "./NavTree";
@@ -18,14 +20,23 @@ const BAR: { cat: string; href: string; label: string }[] = [
   { cat: "derivs", href: "/derivs?tab=overview", label: "Derivatif" },
   { cat: "ai", href: "/analyst?tab=analyst", label: "AI" },
 ];
+const BAR_STOCKS: { cat: string; href: string; label: string }[] = [
+  { cat: "s-overview", href: "/stocks?tab=ringkasan", label: "Home" },
+  { cat: "s-markets", href: "/stocks?tab=screener", label: "Pasar" },
+  { cat: "s-research", href: "/stocks?tab=peluang", label: "Riset" },
+  { cat: "s-roadmap", href: "/stocks?tab=modul", label: "Modul" },
+];
 
 /** Navigasi HP: bar bawah dengan empat pintasan, dan drawer berisi seluruh menu, pencarian, serta akun. */
-export function MobileNav({ email }: { email: string | null }) {
+export function MobileNav({ email, admin }: { email: string | null; admin?: boolean }) {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
   const { setPaletteOpen } = useNav();
   const mod = useModKey();
   const loc = useMemo(() => locate(pathname, tab), [pathname, tab]);
+  const eco = ecoOfPath(pathname);
+  const bar = eco === "stocks" ? BAR_STOCKS : BAR;
+  const nav = navFor(pathname);
   // Drawer terbuka untuk satu halaman saja; berpindah halaman menutupnya tanpa efek tambahan.
   const here = `${pathname}?${tab ?? ""}`;
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -39,15 +50,15 @@ export function MobileNav({ email }: { email: string | null }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [drawer]);
 
-  const onBar = BAR.some((b) => b.cat === loc.catId);
+  const onBar = bar.some((b) => b.cat === loc.catId);
   const initial = email?.[0]?.toUpperCase();
 
   return (
     <>
       <nav aria-label="Navigasi bawah" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/85 backdrop-blur-xl md:hidden">
-        <div className="mx-auto grid h-16 max-w-xl grid-cols-5">
-          {BAR.map((b) => {
-            const cat = NAV.find((c) => c.id === b.cat)!;
+        <div className={`mx-auto grid h-16 max-w-xl grid-cols-5`}>
+          {bar.map((b) => {
+            const cat = nav.find((c) => c.id === b.cat)!;
             const Icon = cat.icon;
             const active = loc.catId === b.cat;
             return (
@@ -69,7 +80,7 @@ export function MobileNav({ email }: { email: string | null }) {
           <div className="absolute inset-0 bg-canvas/70 backdrop-blur-sm" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col border-r border-line-strong bg-panel">
             <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
-              <Link href="/" onClick={() => setDrawer(false)} className="flex items-center gap-2.5" aria-label="AQUANT LABS, ke Dashboard">
+              <Link href={ECO_META[eco].home} onClick={() => setDrawer(false)} className="flex items-center gap-2.5" aria-label="AQUANT LABS, ke beranda">
                 <LogoMark size={32} />
                 <LogoWordmark size={14} />
               </Link>
@@ -77,7 +88,8 @@ export function MobileNav({ email }: { email: string | null }) {
                 <X size={20} aria-hidden />
               </button>
             </div>
-            <div className="px-3 pb-2">
+            <div className="space-y-2 px-3 pb-2">
+              <EcoSwitch />
               <button
                 type="button"
                 onClick={() => {
@@ -103,7 +115,7 @@ export function MobileNav({ email }: { email: string | null }) {
                 </span>
               </summary>
               <div className="pt-1">
-                <AccountPanel email={email} onDone={() => setDrawer(false)} />
+                <AccountPanel email={email} admin={admin} onDone={() => setDrawer(false)} />
               </div>
             </details>
           </div>

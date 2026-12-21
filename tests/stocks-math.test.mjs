@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { dcf, reverseDcf, fairByPer, fairByPbv, fairByEvEbitda, upside, validateDcf, scenarios } from "../src/lib/stocks/valuation.ts";
+import { beneish, altman, piotroski, analyze, SAMPLE } from "../src/lib/stocks/forensics.ts";
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
+
+t("DCF perpetuitas sederhana = 1000", () => { const r = dcf({ fcf0: 100, growth: 0, years: 1, terminalGrowth: 0, wacc: 0.1, netDebt: 0, shares: 1 }); near(r.ev, 1000); near(r.perShare, 1000); near(r.terminalShare, 0.9090909, 1e-6); });
+t("DCF 2 tahun, g=10%, tg=2%, wacc=10% => EV 1475", () => { const r = dcf({ fcf0: 100, growth: 0.1, years: 2, terminalGrowth: 0.02, wacc: 0.1, netDebt: 0, shares: 1 }); near(r.pvExplicit, 200); near(r.pvTerminal, 1275); near(r.ev, 1475); });
+t("DCF memperhitungkan utang bersih dan saham", () => { const r = dcf({ fcf0: 100, growth: 0, years: 1, terminalGrowth: 0, wacc: 0.1, netDebt: 200, shares: 4 }); near(r.perShare, 200); });
+t("DCF menolak wacc <= terminal growth", () => { assert.throws(() => dcf({ fcf0: 1, growth: 0, years: 5, terminalGrowth: 0.1, wacc: 0.1, netDebt: 0, shares: 1 })); assert.ok(validateDcf({ fcf0: NaN, growth: 0, years: 5, terminalGrowth: 0, wacc: 0.1, netDebt: 0, shares: 1 })); });
+t("Reverse DCF memulihkan pertumbuhan 10%", () => { const r = reverseDcf({ fcf0: 100, years: 2, terminalGrowth: 0.02, wacc: 0.1, netDebt: 0, shares: 1 }, 1475); near(r.growth, 0.1, 1e-6); });
+t("Reverse DCF melaporkan tidak realistis", () => { const r = reverseDcf({ fcf0: 1, years: 5, terminalGrowth: 0.02, wacc: 0.1, netDebt: 0, shares: 1 }, 1e9); assert.equal(r.growth, null); });
+t("Multiples", () => { near(fairByPer(200, 12), 2400); near(fairByPbv(3000, 1.5), 4500); near(fairByEvEbitda(1000, 6, 2000, 100), 40); near(upside(120, 100), 0.2); assert.equal(upside(1, 0), null); });
+t("Skenario berurutan bear<base<bull", () => { const base = { fcf0: 100, growth: 0.05, years: 5, terminalGrowth: 0.03, wacc: 0.11, netDebt: 0, shares: 10 }; const s = scenarios(base, [{ name: "Bear", growth: 0, wacc: 0.13, terminalGrowth: 0.02 }, { name: "Base", growth: 0.05, wacc: 0.11, terminalGrowth: 0.03 }, { name: "Bull", growth: 0.1, wacc: 0.1, terminalGrowth: 0.035 }], 100); assert.ok(s[0].perShare < s[1].perShare && s[1].perShare < s[2].perShare); });
+t("Beneish tahun identik => M = -2.48 + 4.679*TATA", () => { const y = SAMPLE.p; const b = beneish(y, y); const tata = (y.netIncome - y.cfo) / y.totalAssets; near(b.m, -2.48 + 4.679 * tata, 1e-9); for (const k of ["DSRI", "GMI", "AQI", "SGI", "DEPI", "SGAI", "LVGI"]) near(b.parts[k], 1); assert.equal(b.verdict, "Di bawah ambang"); });
+t("Beneish menandai laba >> kas", () => { const bad = { ...SAMPLE.t, netIncome: 400, cfo: -50 }; const b = beneish(bad, SAMPLE.p); assert.equal(b.verdict, "Risiko manipulasi tinggi"); assert.ok(b.flags.some((f) => f.level === "bad")); });
+t("Altman Z'' = 3.336 (Aman)", () => { const y = { ...SAMPLE.t, currentAssets: 500, currentLiabilities: 300, totalAssets: 1000, retainedEarnings: 200, ebit: 100, equity: 400, totalLiabilities: 600 }; const a = altman(y); near(a.zPrime2, 3.336, 1e-9); assert.equal(a.zone2, "Aman"); assert.equal(a.z, null); });
+t("Altman Z asli dihitung bila ada market cap", () => { const y = { ...SAMPLE.t, currentAssets: 500, currentLiabilities: 300, totalAssets: 1000, retainedEarnings: 200, ebit: 100, sales: 1200, totalLiabilities: 600 }; const a = altman(y, 900); near(a.z, 1.2 * 0.2 + 1.4 * 0.2 + 3.3 * 0.1 + 0.6 * 1.5 + 1.2, 1e-9); });
+t("Altman distress", () => { const y = { ...SAMPLE.t, currentAssets: 100, currentLiabilities: 400, retainedEarnings: -300, ebit: -50, equity: 50, totalLiabilities: 1600 }; assert.equal(altman(y).zone2, "Distress"); });
+t("Piotroski contoh = 9", () => { const p = piotroski(SAMPLE.t, SAMPLE.p); assert.equal(p.score, 9); assert.equal(p.verdict, "Kuat"); });
+t("Piotroski memburuk", () => { const w = { ...SAMPLE.t, netIncome: -10, cfo: -20, shares: 150, cogs: 900 }; assert.ok(piotroski(w, SAMPLE.p).score <= 3); });
+t("analyze menolak input tidak lengkap", () => { assert.throws(() => analyze({ ...SAMPLE.t, sales: NaN }, SAMPLE.p)); assert.throws(() => analyze(SAMPLE.t, { ...SAMPLE.p, totalAssets: 0 })); });
+console.log(`\n${n} tes lolos`);

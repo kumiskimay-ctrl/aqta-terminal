@@ -1,4 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { ECO_COOKIE, ECO_MAX_AGE } from "@/lib/ecosystem";
+import { getPrefs } from "@/server/userStore";
+import { isBlocked, recordLogin } from "@/server/users";
 import {
   OAUTH_COOKIE,
   SESSION_COOKIE,
@@ -49,7 +52,13 @@ export async function GET(req: NextRequest) {
     return fail(req, "ditolak");
   }
 
+  if (await isBlocked(profile.email)) return fail(req, "blokir");
+  await recordLogin(profile).catch((e) => console.error("[auth] gagal mencatat profil:", e));
+
   const res = NextResponse.redirect(`${appUrl(req)}/`);
+  // Bawa ekosistem terakhir dari akun ke perangkat ini (gagal tidak menghalangi login).
+  const last = await getPrefs(profile.email).then((p) => p.lastEco).catch(() => null);
+  if (last) res.cookies.set(ECO_COOKIE, last, { httpOnly: true, secure: isSecure(req), sameSite: "lax", path: "/", maxAge: ECO_MAX_AGE });
   res.cookies.delete({ name: OAUTH_COOKIE, path: "/api/auth" });
   res.cookies.set(SESSION_COOKIE, await createSession(profile), {
     httpOnly: true,

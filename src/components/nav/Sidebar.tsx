@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { NAV, locate, type NavCategory } from "@/lib/nav";
+import { locate, navFor, type NavCategory } from "@/lib/nav";
+import { ECO_META, ecoOfPath } from "@/lib/ecosystem";
 import { AccountMenu } from "./AccountMenu";
+import { EcoSwitch } from "./EcoSwitch";
 import { useNav } from "./NavContext";
 import { EntryList, NavTree } from "./NavTree";
 import { useModKey, useWide } from "./useNavHooks";
@@ -32,7 +34,7 @@ const RAIL_BTN = "grid h-10 w-10 place-items-center rounded-xl text-fg-dim outli
  * - Layar lebar: menu bertingkat penuh, bisa diciutkan menjadi rail ikon.
  * - Tablet dan layar sempit: selalu rail ikon; klik kategori membuka flyout berisi seluruh menunya.
  */
-export function Sidebar({ email }: { email: string | null }) {
+export function Sidebar({ email, admin }: { email: string | null; admin?: boolean }) {
   const pathname = usePathname();
   const tab = useSearchParams().get("tab");
   const { collapsed, toggleCollapsed, setPaletteOpen, open, toggleOpen } = useNav();
@@ -67,7 +69,7 @@ export function Sidebar({ email }: { email: string | null }) {
   return (
     <aside aria-label="Sidebar" className={`hidden shrink-0 flex-col border-r border-line bg-panel/80 transition-[width] duration-200 md:flex ${expanded ? "w-64" : "w-16"}`}>
       <div className={`flex h-14 shrink-0 items-center ${expanded ? "justify-between pl-4 pr-2" : "justify-center"}`}>
-        <Link href="/" className="flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-tick" aria-label="AQUANT LABS, ke Dashboard">
+        <Link href={ECO_META[ecoOfPath(pathname)].home} className="flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-tick" aria-label="AQUANT LABS, ke beranda">
           <LogoMark size={expanded ? 32 : 36} className="drop-shadow-[0_6px_16px_rgba(0,230,138,0.25)]" />
           {expanded && <LogoWordmark size={14} />}
         </Link>
@@ -79,7 +81,8 @@ export function Sidebar({ email }: { email: string | null }) {
       </div>
 
       {expanded ? (
-        <div className="px-3 pb-2">
+        <div className="space-y-2 px-3 pb-2">
+          <EcoSwitch />
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -92,7 +95,8 @@ export function Sidebar({ email }: { email: string | null }) {
           </button>
         </div>
       ) : (
-        <div className="flex justify-center pb-1">
+        <div className="flex flex-col items-center gap-1 pb-1">
+          <EcoSwitch compact />
           <button type="button" onClick={() => setPaletteOpen(true)} aria-label={`Cari (${mod} K)`} className={RAIL_BTN} {...tipProps(`Cari (${mod} K)`)}>
             <Search size={19} aria-hidden />
           </button>
@@ -104,7 +108,7 @@ export function Sidebar({ email }: { email: string | null }) {
           <NavTree />
         ) : (
           <ul className="flex flex-col items-center gap-1">
-            {NAV.map((cat) => {
+            {navFor(pathname).map((cat) => {
               const Icon = cat.icon;
               const active = loc.catId === cat.id;
               const isOpen = fly?.cat.id === cat.id;
@@ -140,7 +144,7 @@ export function Sidebar({ email }: { email: string | null }) {
             </button>
           </div>
         )}
-        <AccountMenu email={email} expanded={expanded} onTip={showTip} />
+        <AccountMenu email={email} admin={admin} expanded={expanded} onTip={showTip} />
         {expanded && <p className="px-2 pb-1 pt-0.5 text-[10.5px] leading-snug text-fg-faint">Data: API publik gratis. Bukan saran investasi.</p>}
       </div>
 

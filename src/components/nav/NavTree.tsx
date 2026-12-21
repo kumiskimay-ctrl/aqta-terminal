@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { NAV, isParent, locate, type NavCategory, type NavEntry, type NavLink, type NavLocation, type NavParent } from "@/lib/nav";
+import { isParent, locate, navFor, type NavCategory, type NavEntry, type NavLink, type NavLocation, type NavParent } from "@/lib/nav";
 import { useNav } from "./NavContext";
 
 export function NavAnchor({ link, active, nested, onNavigate }: { link: NavLink; active: boolean; nested?: boolean; onNavigate?: () => void }) {
@@ -120,7 +120,7 @@ export function NavTree({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex flex-col gap-0.5">
-      {NAV.map((cat) => (
+      {navFor(pathname).map((cat) => (
         <CategorySection key={cat.id} cat={cat} loc={loc} open={open} onToggle={toggleOpen} onNavigate={onNavigate} />
       ))}
     </div>

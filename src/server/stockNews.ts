@@ -1,0 +1,38 @@
+import { parseFeed, type NewsData, type NewsItem } from "@/lib/stocks/newsParse";
+import { cached } from "./cache";
+
+export type { NewsData, NewsItem };
+
+/**
+ * Berita pasar modal Indonesia dari RSS publik. Sumber dikonfigurasi lewat env NEWS_FEEDS ("nama|url" dipisah koma);
+ * bila kosong dipakai daftar bawaan di bawah. Setiap sumber dilaporkan statusnya (berhasil/gagal), tidak disembunyikan.
+ * Pengelompokan topik dan deteksi kode saham memakai aturan kata kunci, bukan LLM.
+ */
+const DEFAULT_FEEDS = ["Antara Bursa|https://www.antaranews.com/rss/ekonomi-bursa.xml", "CNBC Indonesia Market|https://www.cnbcindonesia.com/market/rss"];
+
+export async function stockNews(known: Set<string>): Promise<NewsData> {
+  const feeds = (process.env.NEWS_FEEDS ? process.env.NEWS_FEEDS.split(",") : DEFAULT_FEEDS).map((f) => f.trim()).filter(Boolean).map((f) => {
+    const [name, ...u] = f.split("|");
+    return { name: name.trim(), url: u.join("|").trim() };
+  });
+  const c = await cached("stock-news", 10 * 60_000, async () => {
+    const results = await Promise.all(
+      feeds.map(async (f) => {
+        try {
+          const res = await fetch(f.url, { headers: { accept: "application/rss+xml, application/xml, text/xml" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+          if (!res.ok) throw new Error(`menjawab ${res.status}`);
+          const items = parseFeed(await res.text(), f.name, known);
+          if (!items.length) throw new Error("tidak ada artikel yang bisa dibaca");
+          return { items, status: { name: f.name, ok: true, count: items.length } };
+        } catch (e) {
+          return { items: [] as NewsItem[], status: { name: f.name, ok: false, count: 0, error: e instanceof Error ? e.message : "gagal" } };
+        }
+      }),
+    );
+    const items = results.flatMap((r) => r.items).sort((a, b) => b.at - a.at).slice(0, 80);
+    if (!items.length) throw new Error("Semua sumber berita gagal");
+    return { items, sources: results.map((r) => r.status) };
+  }).catch(() => null);
+  if (!c) return { at: Date.now(), stale: true, items: [], sources: feeds.map((f) => ({ name: f.name, ok: false, count: 0, error: "gagal dimuat" })) };
+  return { at: c.at, stale: c.stale, ...c.value };
+}

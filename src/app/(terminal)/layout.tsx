@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { TerminalShell } from "@/components/TerminalShell";
 import { AlertWatcher } from "@/components/tools/AlertWatcher";
 import { TerminalProvider } from "@/lib/store";
+import { isAdmin } from "@/server/users";
 
 export default async function TerminalLayout({ children }: { children: ReactNode }) {
   // Proxy sudah memverifikasi sesi dan menaruh emailnya di header ini.
@@ -10,7 +11,7 @@ export default async function TerminalLayout({ children }: { children: ReactNode
   const email = raw ? decodeURIComponent(raw) : null;
   return (
     <TerminalProvider>
-      <TerminalShell email={email}>{children}</TerminalShell>
+      <TerminalShell email={email} admin={isAdmin(email)}>{children}</TerminalShell>
       <AlertWatcher />
     </TerminalProvider>
   );

@@ -1,79 +1,69 @@
-import type { Analysis, Packet } from "@/lib/ai/types";
+import type { Analysis, Packet } from "../../lib/ai/types";
 
-/** Pemeriksa keluaran LLM: bentuk JSON, rujukan sumber, angka yang tidak ada di data, dan janji keuntungan. */
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const strings = (v: unknown): string[] => list(v).map(str).filter(Boolean);
 
-const PROMISE = /\b(pasti (untung|naik|cuan)|dijamin|guarantee[d]?|risk[- ]?free|bebas risiko|tanpa risiko|profit (pasti|dijamin)|wajib (beli|jual))\b/i;
-
-const digitsOf = (s: string): string[] => [...s.matchAll(/\d[\d.,]*/g)].map((m) => m[0].replace(/\D/g, "").replace(/^0+(?=\d)/, "")).filter(Boolean);
-
-/** Kumpulan angka (hanya digit) yang sah: seluruh isi paket data dan label sumber. */
-export function corpusOf(p: Packet): Set<string> {
-  const set = new Set<string>();
-  const add = (s: string) => digitsOf(s).forEach((d) => set.add(d));
-  add(JSON.stringify(p.facts));
-  p.sources.forEach((s) => add(`${s.label} ${s.at ?? ""}`));
-  p.gaps.forEach(add);
-  return set;
-}
-
-/** Angka dengan 2 digit atau lebih harus ada di data (persis, atau sebagai pembulatan awalan dari angka data). */
-export function numbersOk(text: string, corpus: Set<string>): boolean {
-  for (const d of digitsOf(text)) {
-    if (d.length < 2) continue;
-    if (corpus.has(d)) continue;
-    let hit = false;
-    for (const c of corpus) if (c.length > d.length && c.startsWith(d)) { hit = true; break; }
-    if (!hit) return false;
-  }
-  return true;
-}
-
-const str = (v: unknown, max = 600): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-
+/** Ambil objek JSON dari jawaban LLM (boleh terbungkus ``` atau teks lain). null bila bentuknya tidak valid. */
 export function parseAnalysis(text: string): Analysis | null {
-  const a = text.indexOf("{");
-  const b = text.lastIndexOf("}");
-  if (a < 0 || b <= a) return null;
-  let o: Record<string, unknown>;
+  let raw: Obj;
   try {
-    o = JSON.parse(text.slice(a, b + 1)) as Record<string, unknown>;
+    raw = obj(JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)));
   } catch {
     return null;
   }
-  const rec = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
-  const lvl = (v: unknown): "rendah" | "sedang" | "tinggi" => (v === "tinggi" || v === "sedang" ? v : "rendah");
-  const out: Analysis = {
-    judul: str(o.judul, 140),
-    ringkasan: str(o.ringkasan, 1500),
-    fakta: arr(o.fakta).map((x) => ({ t: str(rec(x).t), src: arr(rec(x).src).map((s) => str(s, 60)).filter(Boolean) })).filter((x) => x.t),
-    interpretasi: arr(o.interpretasi).map((x) => ({ t: str(rec(x).t), alasan: str(rec(x).alasan) })).filter((x) => x.t),
-    prediksi: arr(o.prediksi).map((x) => ({ t: str(rec(x).t), keyakinan: lvl(rec(x).keyakinan), syarat: str(rec(x).syarat) })).filter((x) => x.t),
-    risiko: arr(o.risiko).map((x) => str(x)).filter(Boolean),
-    celah_data: arr(o.celah_data).map((x) => str(x)).filter(Boolean),
+  const judul = str(raw.judul);
+  const ringkasan = str(raw.ringkasan);
+  if (!judul || !ringkasan) return null;
+  return {
+    judul,
+    ringkasan,
+    fakta: list(raw.fakta).map(obj).map((f) => ({ t: str(f.t), src: strings(f.src) })).filter((f) => f.t),
+    interpretasi: list(raw.interpretasi).map(obj).map((i) => ({ t: str(i.t), alasan: str(i.alasan) })).filter((i) => i.t && i.alasan),
+    prediksi: list(raw.prediksi)
+      .map(obj)
+      .map((p) => ({ t: str(p.t), keyakinan: (p.keyakinan === "tinggi" || p.keyakinan === "sedang" ? p.keyakinan : "rendah") as Analysis["prediksi"][number]["keyakinan"], syarat: str(p.syarat) }))
+      .filter((p) => p.t && p.syarat),
+    risiko: strings(raw.risiko),
+    celah_data: strings(raw.celah_data),
+    sentimen: raw.sentimen === "positif" || raw.sentimen === "negatif" || raw.sentimen === "netral" ? raw.sentimen : undefined,
+    saham_terkait: list(raw.saham_terkait).map(obj).map((s) => ({ kode: str(s.kode).toUpperCase(), alasan: str(s.alasan) })).filter((s) => s.kode && s.alasan).slice(0, 5),
   };
-  return out.ringkasan || out.fakta.length ? out : null;
 }
 
+const NUM = /\d+(?:[.,]\d+)*/g;
+/** Semua bacaan yang mungkin dari satu token angka: format Indonesia (1.234,5) dan Inggris (1,234.5). */
+function readings(token: string): number[] {
+  return [token.replace(/\./g, "").replace(",", "."), token.replace(/,/g, "")].map(Number).filter(Number.isFinite);
+}
+
+const PROMISE = /(?<!(?:tidak|bukan|tanpa|belum) (?:ada )?)\b(?:pasti (?:akan )?(?:untung|naik|cuan|profit)|dijamin|jaminan (?:untung|keuntungan|profit)|bebas risiko)/i;
+
 /**
- * Buang butir yang: (a) fakta tanpa sumber sah, (b) mengandung angka yang tidak ada di paket data, (c) berisi janji keuntungan.
- * Celah data dari paket selalu ditambahkan agar keterbatasan tidak bisa disembunyikan oleh model.
+ * Pemeriksaan heuristik: fakta wajib merujuk id sumber sah, angka (2 digit ke atas) harus ada di paket data,
+ * janji keuntungan dibuang, dan celah data dari sistem selalu ditampilkan.
  */
 export function verifyAnalysis(a: Analysis, p: Packet): { analysis: Analysis; dropped: number } {
-  const corpus = corpusOf(p);
+  const known = new Set((JSON.stringify([p.facts, p.sources, p.gaps, p.asOf]).match(NUM) ?? []).flatMap(readings));
   const ids = new Set(p.sources.map((s) => s.id));
+  const clean = (...texts: string[]) =>
+    texts.every((t) => !PROMISE.test(t) && (t.match(NUM) ?? []).every((n) => n.replace(/\D/g, "").length < 2 || readings(n).some((x) => known.has(x))));
   let dropped = 0;
-  const clean = (...texts: string[]) => texts.every((t) => numbersOk(t, corpus) && !PROMISE.test(t));
-  const keep = <T,>(list: T[], ok: (x: T) => boolean) => list.filter((x) => (ok(x) ? true : (dropped++, false)));
+  const keep = <T>(items: T[], ok: (x: T) => boolean) => items.filter((x) => ok(x) || (dropped++, false));
+  const one = (text: string, fallback: string) => (clean(text) ? text : (dropped++, fallback));
 
-  const out: Analysis = {
-    judul: PROMISE.test(a.judul) ? "Analisis" : a.judul,
-    ringkasan: clean(a.ringkasan) ? a.ringkasan : ((dropped++, "Ringkasan dibuang karena memuat angka yang tidak ada di data atau janji keuntungan. Lihat fakta di bawah.")),
-    fakta: keep(a.fakta, (f) => f.src.length > 0 && f.src.every((s) => ids.has(s)) && clean(f.t)),
-    interpretasi: keep(a.interpretasi, (i) => clean(i.t, i.alasan) && i.alasan.length > 0),
+  const analysis: Analysis = {
+    sentimen: a.sentimen,
+    saham_terkait: keep(a.saham_terkait ?? [], (s) => clean(s.alasan)),
+    judul: one(a.judul, "Analisis"),
+    ringkasan: one(a.ringkasan, "Ringkasan dibuang karena tidak lolos pemeriksaan data."),
+    fakta: keep(a.fakta.map((f) => ({ t: f.t, src: f.src.filter((id) => ids.has(id)) })), (f) => f.src.length > 0 && clean(f.t)),
+    interpretasi: keep(a.interpretasi, (i) => clean(i.t, i.alasan)),
     prediksi: keep(a.prediksi, (x) => clean(x.t, x.syarat)),
     risiko: keep(a.risiko, (r) => clean(r)),
-    celah_data: [...new Set([...p.gaps, ...a.celah_data.filter((g) => !PROMISE.test(g))])],
+    celah_data: [...new Set([...p.gaps, ...keep(a.celah_data, (g) => clean(g))])],
   };
-  return { analysis: out, dropped };
+  return { analysis, dropped };
 }

@@ -78,7 +78,7 @@ export function AiResult({ res, busy }: { res: (AiResponse & { facts?: unknown }
           </section>
         )}
         <footer className="border-t border-line/70 pt-3 text-[11.5px] text-fg-faint">
-          <p>Data per: {m.dataAsOf ? when(m.dataAsOf) : "input pengguna"} · Dibuat: {when(m.generatedAt)} · Model: {m.model}{m.cached ? " (hasil tersimpan)" : ""}</p>
+          <p>Data per: {m.dataAsOf ? (typeof m.dataAsOf === "number" ? when(m.dataAsOf) : m.dataAsOf) : "input pengguna"} · Dibuat: {when(m.generatedAt)} · Model: {m.model}{m.cached ? " (hasil tersimpan)" : ""}</p>
           <p className="mt-1">Sumber: {m.sources.map((s) => s.url ? <a key={s.id} href={s.url} target="_blank" rel="noopener noreferrer" className="underline">{s.id}</a> : <span key={s.id} title={s.label}>{s.id}</span>).reduce<React.ReactNode[]>((acc, el, i) => (i ? [...acc, ", ", el] : [el]), [])}</p>
           {m.dropped > 0 && <p className="mt-1 text-warn">{m.dropped} butir dibuang otomatis karena memuat angka yang tidak ada di data atau janji keuntungan.</p>}
           <p className="mt-1">Dibuat AI dari data AQUANT LABS. Bukan saran investasi; periksa sumbernya sebelum mengambil keputusan.</p>

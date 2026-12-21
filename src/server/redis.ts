@@ -72,25 +72,24 @@ export async function rIncrWindow(key: string, windowSec: number): Promise<numbe
   if (n === 1) memTtl.set(key, Date.now() + windowSec * 1000);
   return n;
 }
-
-/** Simpan dengan masa berlaku (detik). */
-export async function rSetEx(key: string, value: string, seconds: number): Promise<void> {
-  if (redisKind() === "upstash") await remote(["SET", key, value, "EX", seconds]);
+/** Simpan nilai dengan masa berlaku (detik). */
+export async function rSetEx(key: string, value: string, ttlSec: number): Promise<void> {
+  if (redisKind() === "upstash") await remote(["SET", key, value, "EX", ttlSec]);
   else {
     mem.set(key, value);
-    memTtl.set(key, Date.now() + seconds * 1000);
+    memTtl.set(key, Date.now() + ttlSec * 1000);
   }
 }
-/** Tambah angka bulat ke penghitung; masa berlaku dipasang saat pertama dibuat. */
+/** Tambah penghitung sebesar `by` dan perbarui masa berlakunya. */
 export async function rIncrBy(key: string, by: number, ttlSec: number): Promise<number> {
   if (redisKind() === "upstash") {
     const n = await remote<number>(["INCRBY", key, by]);
-    if (n === by) await remote(["EXPIRE", key, ttlSec]);
+    await remote(["EXPIRE", key, ttlSec]);
     return n;
   }
   alive(key);
   const n = Number(mem.get(key) ?? 0) + by;
   mem.set(key, String(n));
-  if (n === by) memTtl.set(key, Date.now() + ttlSec * 1000);
+  memTtl.set(key, Date.now() + ttlSec * 1000);
   return n;
 }

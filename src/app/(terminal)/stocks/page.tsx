@@ -6,6 +6,7 @@ import { IdxScreener } from "@/components/markets/IdxScreener";
 import { Panel, Tabs } from "@/components/ui";
 import { AiView } from "@/components/stocks/AiView";
 import { DetailView } from "@/components/stocks/DetailView";
+import { FlowView } from "@/components/stocks/FlowView";
 import { ForensicsView } from "@/components/stocks/ForensicsView";
 import { NarrativeView } from "@/components/stocks/NarrativeView";
 import { NewsView } from "@/components/stocks/NewsView";
@@ -15,7 +16,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "modul";
+type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "arus" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -23,6 +24,7 @@ const TABS: [Tab, string][] = [
   ["detail", "Detail saham"],
   ["sektor", "Sektor"],
   ["volume", "Aktivitas volume"],
+  ["arus", "Arus asing"],
   ["peluang", "Opportunity"],
   ["valuasi", "Valuasi"],
   ["forensik", "Forensik"],
@@ -39,7 +41,7 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "Screener IDX", desc: "Semua saham BEI: harga, perubahan, valuasi, performa; tabel dan heatmap. Sumber tidak resmi, tertunda ±10 menit.", status: "Tersedia" },
   { name: "A. AI News & Disclosure", desc: "Berita RSS + ringkasan AI, dan analisis teks keterbukaan informasi yang ditempel pengguna (tab AI). Pengambilan otomatis dari BEI belum ada. AI butuh kunci API aktif.", status: "Sebagian" },
   { name: "B. Financial Forensics", desc: "Otomatis (satu periode): Altman Z″, kualitas laba, leverage, likuiditas dari fundamental screener. Beneish dan Piotroski penuh butuh dua tahun laporan: tersedia di mode lanjutan (isi manual).", status: "Sebagian" },
-  { name: "C. Smart Money", desc: "Broker summary dan arus asing membutuhkan data berlisensi dan belum tersambung. Yang ada hanya proksi volume tak biasa di tab Aktivitas volume.", status: "Belum tersedia" },
+  { name: "C. Smart Money", desc: "Arus asing dan aktivitas tak biasa per saham dari Ringkasan Saham IDX yang diunggah pengguna (tab Arus asing). Broker summary per saham belum ada.", status: "Sebagian" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
   { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
   { name: "F. Opportunity Finder", desc: "Skor transparan (value, momentum, dividen, likuiditas, RSI) dengan alasan dan risiko. Dari data screener, tanpa fundamental mendalam.", status: "Tersedia" },
@@ -63,6 +65,7 @@ function StocksInner() {
       {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
       {tab === "volume" && <VolumeView />}
+      {tab === "arus" && <FlowView />}
       {tab === "peluang" && <OpportunityView />}
       {tab === "valuasi" && <ValuationView />}
       {tab === "forensik" && <ForensicsView />}
@@ -74,7 +77,7 @@ function StocksInner() {
           <Panel title="AQUANT STOCKS" meta="beta">
             <div className="space-y-2 p-4 text-fg-dim">
               <p>
-                Ekosistem saham Bursa Efek Indonesia. <b className="text-fg">{done} dari {MODULES.length}</b> modul tersedia penuh, {MODULES.filter((m) => m.status === "Sebagian").length} sebagian, dan 1 belum tersedia (Smart Money, butuh data berlisensi).
+                Ekosistem saham Bursa Efek Indonesia. <b className="text-fg">{done} dari {MODULES.length}</b> modul tersedia penuh, {MODULES.filter((m) => m.status === "Sebagian").length} sebagian,.
               </p>
               <p>Analisis memakai aturan dan rumus yang bisa diperiksa, tanpa LLM. Setiap panel menyebut sumber dan keterlambatan datanya.</p>
             </div>

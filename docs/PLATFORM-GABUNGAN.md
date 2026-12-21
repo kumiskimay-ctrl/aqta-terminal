@@ -97,3 +97,7 @@ Batasan jujur: tidak ada data broker/arus asing, tidak ada laporan dua tahun oto
 
 Kode: `src/lib/stocks/{docText,promises,narrative}.ts` (murni, dites di `tests/stocks-edge.test.mjs`), `src/server/ai/extract.ts`, `/api/stocks/extract`.
 Untuk otomatisasi penuh dibutuhkan penyedia data keterbukaan/laporan keuangan berlisensi.
+
+## Arus Asing & Smart Money (`/stocks?tab=arus`)
+
+Sumber: berkas Ringkasan Saham IDX yang diunduh dan diunggah pengguna (XLSX/CSV); tidak ada scraping. Diproses dan disimpan di browser (IndexedDB), tanpa biaya. Syarat Penggunaan BEI membatasi penyebarluasan data untuk tujuan komersial tanpa izin tertulis. Broker summary per saham tidak ada di berkas ini. Aturan sinyal ada di `src/lib/stocks/flow.ts` dan belum diuji historis.

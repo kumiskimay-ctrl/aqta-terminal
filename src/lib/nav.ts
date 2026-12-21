@@ -200,6 +200,7 @@ export const STOCKS_NAV: NavCategory[] = [
       L("s-screener", "Screener IDX", "/stocks?tab=screener", ScanSearch, "Semua saham BEI: tabel dan heatmap"),
       L("s-detail", "Detail saham", "/stocks?tab=detail", Microscope, "Quant, fundamental, valuasi, dan forensik otomatis per emiten"),
       L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Kekuatan relatif dan valuasi sektor"),
+      L("s-arus", "Arus asing", "/stocks?tab=arus", ArrowLeftRight, "Smart money dari Ringkasan Saham IDX"),
       L("s-volume", "Aktivitas volume", "/stocks?tab=volume", Activity, "Volume tak biasa (proksi, bukan broker)"),
     ],
   },

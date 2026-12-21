@@ -1,0 +1,140 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
+import { flowStats, marketFlow, parseSummary, RULES, type Day, type FlowStat, type Signal } from "@/lib/stocks/flow";
+import { readCsv, readXlsx } from "@/lib/stocks/sheet";
+import { clearDays, loadDays, saveDays } from "./flowStore";
+import { DISCLAIMER, rp, sign, toneCls, useIdx } from "./shared";
+
+const IDX_PAGE = "https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ringkasan-saham";
+const SIGNALS: Signal[] = ["Akumulasi diam-diam", "Asing borong", "Jual saat harga naik", "Asing keluar", "Transaksi membesar", "Volume meledak", "Crossing besar"];
+const pct = (x: number | null, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
+const times = (x: number | null) => (x == null ? "–" : `${x.toFixed(1)}×`);
+
+export function FlowView() {
+  const router = useRouter();
+  const idx = useIdx();
+  const [days, setDays] = useState<Day[] | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [window_, setWindow] = useState<"1" | "5" | "20">("5");
+  const [signal, setSignal] = useState<"semua" | Signal>("semua");
+  const [minValue, setMinValue] = useState<"0" | "1e9" | "1e10">("1e9");
+
+  useEffect(() => { loadDays().then(setDays).catch(() => { setDays([]); setNotes(["Penyimpanan browser tidak tersedia; data hilang saat halaman ditutup."]); }); }, []);
+
+  const upload = async (files: FileList) => {
+    const out: Day[] = [];
+    const log: string[] = [];
+    for (const f of [...files]) {
+      try {
+        if (f.size > 5_000_000) throw new Error("berkas lebih dari 5 MB");
+        const table = /\.csv$/i.test(f.name) ? readCsv(await f.text()) : await readXlsx(await f.arrayBuffer());
+        const d = parseSummary(table, f.name);
+        out.push(d);
+        log.push(`${f.name}: ${d.date}, ${d.rows.length} saham`);
+      } catch (e) {
+        log.push(`${f.name}: GAGAL, ${e instanceof Error ? e.message : "tidak terbaca"}`);
+      }
+    }
+    await saveDays(out).catch(() => log.push("Gagal menyimpan ke browser."));
+    setDays((prev) => [...(prev ?? []).filter((d) => !out.some((n) => n.date === d.date)), ...out]);
+    setNotes(log);
+  };
+
+  const sorted = useMemo(() => [...(days ?? [])].sort((a, b) => a.date.localeCompare(b.date)), [days]);
+  const stats = useMemo(() => flowStats(sorted, Number(window_)), [sorted, window_]);
+  const market = useMemo(() => marketFlow(sorted), [sorted]);
+  const sectorOf = useMemo(() => new Map((idx.data?.rows ?? []).map((r) => [r.code, r.sector])), [idx.data]);
+  const sectors = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of stats) { const k = sectorOf.get(s.code); if (k) m.set(k, (m.get(k) ?? 0) + s.netValue); }
+    return [...m].sort((a, b) => b[1] - a[1]);
+  }, [stats, sectorOf]);
+  const rows = stats.filter((s) => s.avgValue >= Number(minValue) && (signal === "semua" || s.signals.includes(signal)));
+  const have = Math.min(sorted.length, Number(window_));
+  const windowNet = market.slice(-Number(window_)).reduce((a, m) => a + m.net, 0);
+  const maxSector = Math.max(1, ...sectors.map(([, v]) => Math.abs(v)));
+  const maxDay = Math.max(1, ...market.map((m) => Math.abs(m.net)));
+
+  const columns: Column<FlowStat>[] = [
+    { key: "code", label: "Kode", value: (r) => r.code, sticky: true, render: (r) => <b>{r.code}</b> },
+    { key: "net", label: "Neto asing", align: "right", value: (r) => r.netValue, render: (r) => <span className={toneCls(r.netValue)}>{rp(r.netValue)}</span> },
+    { key: "ratio", label: "% volume", align: "right", value: (r) => r.netRatio, render: (r) => <span className={toneCls(r.netRatio)}>{pct(r.netRatio)}</span> },
+    { key: "change", label: "Harga", align: "right", value: (r) => r.change, render: (r) => <span className={toneCls(r.change)}>{sign(r.change * 100)}</span> },
+    { key: "streak", label: "Beruntun", align: "right", value: (r) => r.streak, render: (r) => (r.streak === 0 ? "–" : <span className={toneCls(r.streak)}>{Math.abs(r.streak)} hr {r.streak > 0 ? "beli" : "jual"}</span>) },
+    { key: "part", label: "Porsi asing", align: "right", hideMobile: true, value: (r) => r.participation, render: (r) => pct(r.participation, 0) },
+    { key: "trade", label: "Ukuran trx", align: "right", hideMobile: true, value: (r) => r.bigTrade, render: (r) => times(r.bigTrade) },
+    { key: "spike", label: "Volume", align: "right", hideMobile: true, value: (r) => r.spike, render: (r) => times(r.spike) },
+    { key: "sig", label: "Sinyal", value: (r) => r.signals.length, render: (r) => <span className="text-[11.5px] text-fg-dim">{r.signals.join(" · ") || "–"}</span> },
+  ];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Panel title="Arus Asing & Smart Money" meta={sorted.length ? `${sorted.length} hari · ${sorted[0].date} s/d ${sorted[sorted.length - 1].date}` : "belum ada data"}>
+        <div className="space-y-3 p-4">
+          <p className="text-[12.5px] text-fg-dim">
+            1. Buka <a href={IDX_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Ringkasan Saham di IDX</a>, pilih tanggal, centang semua kolom, unduh. 2. Unggah di sini (bisa banyak berkas sekaligus). Makin banyak hari, makin tajam sinyalnya.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">
+              Unggah berkas XLSX / CSV
+              <input type="file" multiple accept=".xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
+            </label>
+            {sorted.length > 0 && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua riwayat yang tersimpan di browser ini?")) void clearDays().then(() => { setDays([]); setNotes([]); }); }}>Hapus riwayat</button>}
+          </div>
+          {notes.length > 0 && <ul className="max-h-28 overflow-auto text-[11.5px] text-fg-dim">{notes.map((n, i) => <li key={i} className={n.includes("GAGAL") ? "text-down" : ""}>{n}</li>)}</ul>}
+        </div>
+      </Panel>
+
+      {days === null ? <Panel title="Memuat"><Notice>Membaca riwayat...</Notice></Panel> : sorted.length === 0 ? <Panel title="Belum ada data"><Notice>Unggah minimal satu berkas. Sinyal transaksi dan volume butuh {RULES.history + 1} hari.</Notice></Panel> : (
+        <>
+          <Pills options={[["1", "1 hari"], ["5", "5 hari"], ["20", "20 hari"]]} value={window_} onChange={setWindow} />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi label={`Neto asing pasar (${have} hari data)`} value={rp(windowNet)} accent={toneCls(windowNet)} sub="taksiran, semua saham" />
+            <Kpi label="Akumulasi diam-diam" value={rows.filter((r) => r.signals.includes("Akumulasi diam-diam")).length} sub="sesuai filter" />
+            <Kpi label="Jual saat harga naik" value={rows.filter((r) => r.signals.includes("Jual saat harga naik")).length} sub="sesuai filter" />
+            <Kpi label="Transaksi membesar" value={rows.filter((r) => r.signals.includes("Transaksi membesar")).length} sub={sorted.length > RULES.history ? "sesuai filter" : `butuh ${RULES.history + 1} hari`} />
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Panel title="Neto asing harian">
+              <ul className="space-y-1 p-4 text-[12px]">
+                {market.slice(-10).map((m) => (
+                  <li key={m.date} className="flex items-center gap-2"><span className="w-20 font-mono text-fg-faint">{m.date.slice(5)}</span><span className="h-2 flex-1 rounded bg-raised"><span className={`block h-2 rounded ${m.net >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${(Math.abs(m.net) / maxDay) * 100}%` }} /></span><span className={`w-24 text-right font-mono ${toneCls(m.net)}`}>{rp(m.net)}</span></li>
+                ))}
+              </ul>
+            </Panel>
+            <Panel title="Rotasi asing per sektor" meta={`${have} hari`}>
+              {sectors.length === 0 ? <Notice>Menunggu data sektor dari screener.</Notice> : (
+                <ul className="space-y-1 p-4 text-[12px]">
+                  {sectors.map(([k, v]) => (
+                    <li key={k} className="flex items-center gap-2"><span className="w-36 truncate text-fg-dim">{k}</span><span className="h-2 flex-1 rounded bg-raised"><span className={`block h-2 rounded ${v >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${(Math.abs(v) / maxSector) * 100}%` }} /></span><span className={`w-24 text-right font-mono ${toneCls(v)}`}>{rp(v)}</span></li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Pills options={[["semua", "Semua"], ...SIGNALS.map((s) => [s, s] as [Signal, string])]} value={signal} onChange={setSignal} />
+            <Pills options={[["0", "Semua likuiditas"], ["1e9", "Nilai ≥ Rp1 M/hari"], ["1e10", "≥ Rp10 M/hari"]]} value={minValue} onChange={setMinValue} />
+          </div>
+          <Panel title="Saham" meta={`${rows.length} saham · klik untuk detail`}>
+            <div className="flex max-h-[32rem] flex-col">
+              <DataTable rows={rows} columns={columns} rowKey={(r) => r.code} initialSort={{ key: "net", dir: -1 }} onSelect={(r) => router.push(`/stocks?tab=detail&kode=${r.code}`)} />
+            </div>
+          </Panel>
+        </>
+      )}
+      <Panel title="Cara membaca">
+        <ul className="list-disc space-y-1 py-4 pr-4 pl-8 text-[12.5px] text-fg-dim">
+          <li>Neto asing (Rp) = taksiran: lembar beli dikurangi jual asing × harga rata-rata hari itu.</li>
+          <li>Akumulasi diam-diam: neto beli ≥5% volume, harga bergerak tidak lebih dari ±3%. Asing borong: neto beli ≥5% dengan harga bergerak lebih besar.</li>
+          <li>Jual saat harga naik / Asing keluar: neto jual ≥5% saat harga naik / turun lebih dari 3%.</li>
+          <li>Transaksi membesar: nilai per transaksi ≥2× rata-rata hingga 20 hari sebelumnya. Volume meledak: ≥3×. Crossing besar: pasar non-reguler ≥30% nilai.</li>
+          <li>Data ini tidak menunjukkan broker mana yang membeli saham tertentu. “Asing” mengikuti klasifikasi bursa, dan sinyal belum diuji terhadap return ke depan. {DISCLAIMER}</li>
+        </ul>
+      </Panel>
+    </div>
+  );
+}

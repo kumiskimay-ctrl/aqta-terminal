@@ -9,6 +9,8 @@ import { DetailView } from "@/components/stocks/DetailView";
 import { FlowView } from "@/components/stocks/FlowView";
 import { ForensicsView } from "@/components/stocks/ForensicsView";
 import { NarrativeView } from "@/components/stocks/NarrativeView";
+import { CalcView } from "@/components/stocks/CalcView";
+import { MoversView } from "@/components/stocks/MoversView";
 import { NewsView } from "@/components/stocks/NewsView";
 import { OpportunityView } from "@/components/stocks/OpportunityView";
 import { PromiseView } from "@/components/stocks/PromiseView";
@@ -16,7 +18,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "arus" | "modul";
+type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "arus" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -28,6 +30,8 @@ const TABS: [Tab, string][] = [
   ["peluang", "Opportunity"],
   ["valuasi", "Valuasi"],
   ["forensik", "Forensik"],
+  ["movers", "Top Movers"],
+  ["kalkulator", "Kalkulator"],
   ["berita", "Berita"],
   ["janji", "Janji manajemen"],
   ["narasi", "Narasi vs realitas"],
@@ -42,6 +46,10 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "A. AI News & Disclosure", desc: "Berita RSS + ringkasan AI, dan analisis teks keterbukaan informasi yang ditempel pengguna (tab AI). Pengambilan otomatis dari BEI belum ada. AI butuh kunci API aktif.", status: "Sebagian" },
   { name: "B. Financial Forensics", desc: "Otomatis (satu periode): Altman Z″, kualitas laba, leverage, likuiditas dari fundamental screener. Beneish dan Piotroski penuh butuh dua tahun laporan: tersedia di mode lanjutan (isi manual).", status: "Sebagian" },
   { name: "C. Smart Money", desc: "Arus asing dan aktivitas tak biasa per saham dari Ringkasan Saham IDX yang diunggah pengguna (tab Arus asing). Broker summary per saham belum ada.", status: "Sebagian" },
+  { name: "Kalkulator investasi", desc: "Average saham, rights issue (TERP/HMETD), recovery, dividen bola salju, alokasi dana. Murni hitungan dari angka yang diisi.", status: "Tersedia" },
+  { name: "Top Gainer/Loser & Market Scanner", desc: "Gainer/loser dengan filter sektor, nilai transaksi, dan harga; scanner berdasarkan gerak, nilai, volume relatif. Dari data screener, tertunda ±10 menit.", status: "Tersedia" },
+  { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Butuh data broker summary per saham yang berlisensi (BEI/penyedia data) dan belum tersambung. Tidak ditampilkan agar tidak menyesatkan; tab Aktivitas volume hanya proksi volume.", status: "Belum tersedia" },
+  { name: "Conglomerate Mapping", desc: "Butuh data kepemilikan/grup usaha resmi (KSEI/laporan tahunan) yang belum tersambung. Klasifikasi sektor tersedia di Screener dan Sektor.", status: "Belum tersedia" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
   { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
   { name: "F. Opportunity Finder", desc: "Skor transparan (value, momentum, dividen, likuiditas, RSI) dengan alasan dan risiko. Dari data screener, tanpa fundamental mendalam.", status: "Tersedia" },
@@ -70,6 +78,8 @@ function StocksInner() {
       {tab === "valuasi" && <ValuationView />}
       {tab === "forensik" && <ForensicsView />}
       {tab === "berita" && <NewsView />}
+      {tab === "movers" && <MoversView />}
+      {tab === "kalkulator" && <CalcView />}
       {tab === "janji" && <PromiseView />}
       {tab === "narasi" && <NarrativeView />}
       {tab === "ringkasan" && (

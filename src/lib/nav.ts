@@ -199,9 +199,16 @@ export const STOCKS_NAV: NavCategory[] = [
     icon: BarChart3,
     entries: [
       L("s-screener", "Screener IDX", "/stocks?tab=screener", ScanSearch, "Semua saham BEI: tabel dan heatmap"),
+      L("s-detail", "Detail saham", "/stocks?tab=detail", Microscope, "Quant, fundamental, valuasi, dan forensik otomatis per emiten"),
       L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Kekuatan relatif dan valuasi sektor"),
       L("s-volume", "Aktivitas volume", "/stocks?tab=volume", Activity, "Volume tak biasa (proksi, bukan broker)"),
     ],
+  },
+  {
+    id: "s-ai",
+    label: "AI Intelligence",
+    icon: Brain,
+    entries: [L("s-ai-hub", "AI Stock Intelligence", "/stocks?tab=ai", Brain, "Brief, analis saham, tanya jawab, keterbukaan, aksi korporasi")],
   },
   {
     id: "s-research",

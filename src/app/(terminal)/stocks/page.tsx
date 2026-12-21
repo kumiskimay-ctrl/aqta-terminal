@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { IdxScreener } from "@/components/markets/IdxScreener";
 import { Panel, Tabs } from "@/components/ui";
+import { AiView } from "@/components/stocks/AiView";
+import { DetailView } from "@/components/stocks/DetailView";
 import { ForensicsView } from "@/components/stocks/ForensicsView";
 import { NewsView } from "@/components/stocks/NewsView";
 import { OpportunityView } from "@/components/stocks/OpportunityView";
@@ -11,10 +13,12 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ringkasan" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "modul";
+type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
+  ["ai", "AI"],
   ["screener", "Screener IDX"],
+  ["detail", "Detail saham"],
   ["sektor", "Sektor"],
   ["volume", "Aktivitas volume"],
   ["peluang", "Opportunity"],
@@ -27,12 +31,13 @@ const TABS: [Tab, string][] = [
 type Status = "Tersedia" | "Sebagian" | "Belum tersedia";
 /** Status jujur tiap modul. "Tersedia" hanya untuk yang sudah dibangun dan diuji; batasannya ditulis di kolom catatan. */
 const MODULES: { name: string; desc: string; status: Status }[] = [
+  { name: "Detail saham (quant)", desc: "Per emiten: return, volatilitas, drawdown, VaR, beta/alpha vs IHSG, tren, RSI/MACD/ATR/Bollinger, support-resistance, skor kuantitatif, fundamental, peringkat sektor. Harga historis dari Yahoo Finance (tidak resmi).", status: "Tersedia" },
   { name: "Screener IDX", desc: "Semua saham BEI: harga, perubahan, valuasi, performa; tabel dan heatmap. Sumber tidak resmi, tertunda ±10 menit.", status: "Tersedia" },
-  { name: "A. AI News & Disclosure", desc: "Berita dari RSS publik dengan topik dan kode saham berbasis aturan kata kunci. Keterbukaan informasi resmi BEI belum terintegrasi. Tanpa LLM.", status: "Sebagian" },
-  { name: "B. Financial Forensics", desc: "Beneish M-Score, Altman Z, Piotroski F, kualitas laba. Angka laporan keuangan diketik pengguna karena belum ada sumber data berlisensi.", status: "Tersedia" },
+  { name: "A. AI News & Disclosure", desc: "Berita RSS + ringkasan AI, dan analisis teks keterbukaan informasi yang ditempel pengguna (tab AI). Pengambilan otomatis dari BEI belum ada. AI butuh kunci API aktif.", status: "Sebagian" },
+  { name: "B. Financial Forensics", desc: "Otomatis (satu periode): Altman Z″, kualitas laba, leverage, likuiditas dari fundamental screener. Beneish dan Piotroski penuh butuh dua tahun laporan: tersedia di mode lanjutan (isi manual).", status: "Sebagian" },
   { name: "C. Smart Money", desc: "Broker summary dan arus asing membutuhkan data berlisensi dan belum tersambung. Yang ada hanya proksi volume tak biasa di tab Aktivitas volume.", status: "Belum tersedia" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
-  { name: "E. Valuation", desc: "DCF, reverse DCF, PER/PBV/EV-EBITDA, dan skenario Bear/Base/Bull. Hitungan deterministik dari input pengguna.", status: "Tersedia" },
+  { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
   { name: "F. Opportunity Finder", desc: "Skor transparan (value, momentum, dividen, likuiditas, RSI) dengan alasan dan risiko. Dari data screener, tanpa fundamental mendalam.", status: "Tersedia" },
 ];
 const STATUS_CLS: Record<Status, string> = { Tersedia: "text-up", Sebagian: "text-warn", "Belum tersedia": "text-fg-faint" };
@@ -48,6 +53,8 @@ function StocksInner() {
     <div className="flex min-h-full flex-col gap-3 p-3 sm:p-4">
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="max-w-full self-start" />
       {tab === "screener" && <IdxScreener />}
+      {tab === "ai" && <AiView />}
+      {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
       {tab === "volume" && <VolumeView />}
       {tab === "peluang" && <OpportunityView />}

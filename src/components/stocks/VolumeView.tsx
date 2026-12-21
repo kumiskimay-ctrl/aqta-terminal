@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Panel } from "@/components/ui";
 import { volumeSignals } from "@/lib/stocks/market";
+import { AiButton } from "./AiResult";
 import { Gate, SourceBar, rp, sign, toneCls, useIdx } from "./shared";
 
 /** Aktivitas volume tak biasa. Ini PROXY dari volume relatif, bukan broker summary dan bukan arus asing. */
@@ -13,6 +14,7 @@ export function VolumeView() {
     <Gate data={data} error={error}>
       <div className="flex flex-col gap-3">
         <SourceBar data={data} error={error} />
+        <AiButton body={{ kind: "volume" }} label="Interpretasi AI" />
         <Panel title="Smart money: data broker belum tersedia" meta="penting">
           <p className="p-4 text-fg-dim">
             Broker summary, net buy/sell asing, dan akumulasi per broker membutuhkan data berlisensi dari BEI atau penyedia data, yang belum tersambung. Halaman ini <b className="text-fg">tidak</b> menampilkan arus broker atau asing.

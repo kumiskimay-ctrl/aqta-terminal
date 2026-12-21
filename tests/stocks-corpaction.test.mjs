@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { dividend, rightsIssue, buyback, stockSplit, ipo } from "../src/lib/stocks/corpAction.ts";
+let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok", name); };
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+t("dividen: yield 5%, harga ex 950", () => { const r = dividend(50, 1000); near(r.yieldPct, 5); near(r.exAdjustedPrice, 950); });
+t("rights 4:1, tebus 800, cum 1000 => TERP 960, dilusi 20%", () => { const r = rightsIssue(4, 1, 800, 1000); near(r.terp, 960); near(r.dilutionPct, 20); near(r.rightValue, 160); near(r.discountToCumPct, 20); near(r.proceedsPerOldShare, 200); });
+t("rights: nilai hak tidak negatif bila tebus di atas TERP", () => { assert.equal(rightsIssue(1, 1, 2000, 1000).rightValue, 0); });
+t("buyback 1T pada 2000 = 500 juta saham, 5% dari 10 miliar", () => { const r = buyback(1e12, 2000, 1e10); near(r.shares, 5e8); near(r.pctOfOutstanding, 5); assert.equal(buyback(1, 1).pctOfOutstanding, null); });
+t("split 5:1", () => { const r = stockSplit(5, 5000, 100); near(r.newPrice, 1000); near(r.newShares, 500); });
+t("IPO", () => { const r = ipo(100, 1e9, 4e9); near(r.proceeds, 1e11); near(r.offeredPct, 25); near(r.marketCap, 4e11); });
+t("validasi input", () => { assert.throws(() => dividend(0, 1)); assert.throws(() => rightsIssue(1, 1, -1, 1)); assert.throws(() => stockSplit(1, 10)); assert.throws(() => ipo(1, 5, 4)); assert.throws(() => buyback(NaN, 1)); });
+console.log(`\n${n} tes lolos`);

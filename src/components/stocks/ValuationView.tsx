@@ -1,32 +1,34 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Panel } from "@/components/ui";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { Notice, Panel } from "@/components/ui";
 import { dcf, fairByEvEbitda, fairByPbv, fairByPer, reverseDcf, scenarios, upside, validateDcf } from "@/lib/stocks/valuation";
-import { DISCLAIMER, Field, NUM_INPUT, rp, sign, toneCls, useIdx } from "./shared";
+import { AutoValuationPanel } from "./AutoValuation";
+import { CodePicker, useDetail, type Detail } from "./useDetail";
+import { DISCLAIMER, Field, rp, sign, toneCls } from "./shared";
 
 const n = (s: string) => (s.trim() === "" ? NaN : Number(s));
 const f2 = (x: number) => (Number.isFinite(x) ? x.toLocaleString("id-ID", { maximumFractionDigits: 0 }) : "–");
 
 /** Valuasi: DCF, reverse DCF, multiple relatif, dan skenario. Semua angka dari input; tidak ada angka yang dikarang. */
-export function ValuationView() {
-  const { data } = useIdx();
-  const [code, setCode] = useState("");
+function ManualValuation({ d }: { d: Detail | null }) {
   const [f, setF] = useState({ price: "", eps: "", bvps: "", shares: "", fcf: "", growth: "8", years: "5", tg: "4", wacc: "12", netDebt: "0", ebitda: "", per: "12", pbv: "1.5", evm: "6" });
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
-  const prefill = (c: string) => {
-    setCode(c);
-    const r = data?.rows.find((x) => x.code === c.trim().toUpperCase());
-    if (!r || !r.price) return;
-    setF((o) => ({
-      ...o,
-      price: String(r.price),
-      eps: r.pe && r.pe > 0 ? (r.price! / r.pe).toFixed(2) : "",
-      bvps: r.pb && r.pb > 0 ? (r.price! / r.pb).toFixed(2) : "",
-      shares: r.mcap ? String(Math.round(r.mcap / r.price!)) : "",
-    }));
-  };
+  // Mulai dari angka dan asumsi yang dipilih sistem untuk saham terpilih; pengguna hanya mengubah bila ingin.
+  useEffect(() => {
+    const v = d?.valuation;
+    if (!d || !v) return;
+    const fu = d.fund?.usable ? d.fund.values : {};
+    const s = (x: number | null | undefined, dp = 0) => (x == null || !Number.isFinite(x) ? "" : x.toFixed(dp));
+    setF({
+      price: s(v.price), shares: s(v.inputs.shares), fcf: s(v.inputs.fcf0), netDebt: s(v.inputs.netDebt), ebitda: s(fu.ebitda),
+      growth: s(v.inputs.growth * 100, 1), years: "5", tg: "4", wacc: s(v.inputs.wacc * 100, 1),
+      eps: s(fu.eps ?? (d.row.pe && d.row.pe > 0 && d.row.price ? d.row.price / d.row.pe : null), 2), bvps: s(fu.bvps ?? (d.row.pb && d.row.pb > 0 && d.row.price ? d.row.price / d.row.pb : null), 2),
+      per: s(d.sectorMedian?.pe ?? 12, 1), pbv: s(d.sectorMedian?.pb ?? 1.5, 2), evm: "6",
+    });
+  }, [d]);
 
   const base = useMemo(() => ({ fcf0: n(f.fcf), growth: n(f.growth) / 100, years: n(f.years), terminalGrowth: n(f.tg) / 100, wacc: n(f.wacc) / 100, netDebt: n(f.netDebt), shares: n(f.shares) }), [f]);
   const price = n(f.price);
@@ -52,11 +54,7 @@ export function ValuationView() {
     <div className="flex flex-col gap-3">
       <Panel title="Input" meta="satuan Rp; FCF, EBITDA, utang bersih dalam satuan yang sama (Rp penuh)">
         <div className="space-y-3 p-4">
-          <label className="block max-w-xs">
-            <span className="mb-1 block text-[11.5px] text-fg-dim">Isi otomatis dari screener (opsional): kode saham</span>
-            <input value={code} onChange={(e) => prefill(e.target.value)} placeholder="mis. BBCA" className={`${NUM_INPUT} uppercase`} />
-            <span className="mt-0.5 block text-[10.5px] text-fg-faint">Mengisi harga, EPS (harga ÷ PER TTM), BVPS (harga ÷ PBV), dan saham (mkt cap ÷ harga). Turunan dari data tertunda; periksa lagi.</span>
-          </label>
+          <p className="text-[12px] text-fg-dim">{d ? `Terisi otomatis dari data sistem untuk ${d.code}; ubah angka mana pun untuk menguji asumsi sendiri.` : "Pilih kode saham di atas agar terisi otomatis, atau isi sendiri."}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <Field label="Harga pasar (Rp)" value={f.price} onChange={set("price")} />
             <Field label="Jumlah saham" value={f.shares} onChange={set("shares")} />
@@ -143,6 +141,28 @@ export function ValuationView() {
         </div>
         <p className="border-t border-line/70 px-4 py-3 text-[12px] text-fg-faint">Target multiple sebaiknya diambil dari median sektor atau riwayat emiten sendiri (lihat tab Sektor). {DISCLAIMER}</p>
       </Panel>
+    </div>
+  );
+}
+
+/** Valuasi: otomatis dari data sistem; pengguna cukup memilih kode. Input manual hanya di mode lanjutan. */
+export function ValuationView() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const code = (params.get("kode") ?? "").toUpperCase();
+  const { data: d, error, loading } = useDetail(code);
+  return (
+    <div className="flex flex-col gap-3">
+      <Panel title="Valuasi otomatis" meta="pilih kode saham; semua angka diisi sistem">
+        <div className="p-4"><CodePicker value={code} onChange={(c) => router.replace(c ? `/stocks?tab=valuasi&kode=${c}` : "/stocks?tab=valuasi", { scroll: false })} /></div>
+      </Panel>
+      {loading && <Panel title="Memuat"><Notice>Mengambil data {code}...</Notice></Panel>}
+      {error && <Panel title="Tidak tersedia"><Notice error>{error}</Notice></Panel>}
+      {d && <AutoValuationPanel d={d} />}
+      <details className="rounded-xl border border-line/70 bg-surface/40 p-3">
+        <summary className="cursor-pointer font-medium text-fg-dim">Mode lanjutan: hitung dengan angka dan asumsi sendiri (opsional)</summary>
+        <div className="mt-3"><ManualValuation d={d} /></div>
+      </details>
     </div>
   );
 }

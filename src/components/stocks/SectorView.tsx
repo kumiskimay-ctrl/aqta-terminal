@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Panel } from "@/components/ui";
 import { sectorStats, type SectorStat } from "@/lib/stocks/market";
+import { AiButton } from "./AiResult";
 import { Gate, SourceBar, rp, sign, toneCls, useIdx } from "./shared";
 
 const PHASE_CLS: Record<SectorStat["phase"], string> = { Memimpin: "text-up", Menguat: "text-tick", Melemah: "text-warn", Tertinggal: "text-down", "Data kurang": "text-fg-faint" };
@@ -16,6 +17,7 @@ export function SectorView() {
     <Gate data={data} error={error}>
       <div className="flex flex-col gap-3">
         <SourceBar data={data} error={error} />
+        <AiButton body={{ kind: "sector" }} label="Analisis AI sektor" />
         {ranked.length >= 2 && (
           <Panel title="Ringkasan" meta="aturan, bukan prediksi">
             <p className="p-4 text-fg-dim">

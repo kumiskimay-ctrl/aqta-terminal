@@ -6,7 +6,8 @@ import { Treemap } from "@/components/Treemap";
 import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, freshness, useApi, type Column } from "@/components/ui";
 import { pct } from "@/lib/format";
 import { useTerminal } from "@/lib/store";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 
 const idr = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 2 });
 const rp = (n: number | null) => (n == null ? "–" : `Rp${idr.format(n)}`);
@@ -94,6 +95,7 @@ export function IdxScreener() {
     router.push("/charts");
   };
 
+  const inStocks = usePathname().startsWith("/stocks");
   const columns: Column<IdxRow>[] = [
     {
       key: "code",
@@ -125,6 +127,7 @@ export function IdxScreener() {
     { key: "rsi", label: "RSI", align: "right", value: (r) => r.rsi, render: (r) => r.rsi?.toFixed(0) ?? "–" },
     { key: "rating", label: "Teknikal", value: (r) => r.rating, render: (r) => rating(r.rating) },
     { key: "sector", label: "Sektor", value: (r) => r.sector, className: "text-fg-dim" },
+    ...(inStocks ? [{ key: "detail", label: "Analisis", value: (r: IdxRow) => r.code, render: (r: IdxRow) => <Link href={`/stocks?tab=detail&kode=${r.code}`} onClick={(e) => e.stopPropagation()} className="text-tick underline-offset-2 hover:underline">Detail</Link> } as Column<IdxRow>] : []),
   ];
 
   return (

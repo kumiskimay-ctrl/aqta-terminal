@@ -73,3 +73,17 @@ Tanpa LLM dan tanpa data berlisensi, kebutuhan utama: hosting + Redis. Dengan AI
 Biaya yang akan muncul bila ditambahkan: LLM (perkiraan US$100–500/bln di 1.000 pengguna dengan kuota ketat), data saham berlisensi (variatif, sering terbesar), worker persisten (US$5–25/bln). Batas gratis Upstash dapat terlampaui oleh 1.000+ pengguna aktif; pantau dashboard Upstash.
 
 Catatan keamanan dan hukum: sumber TradingView dan RSS dipakai tanpa kontrak. Sebelum membuka ke publik luas, periksa syarat penggunaan tiap sumber.
+
+## Detail saham otomatis (quant, fundamental, valuasi, forensik)
+
+Pengguna hanya memilih kode saham; semua angka disediakan sistem lewat `GET /api/stocks/detail?code=XXXX`.
+
+| Bagian | Sumber | Catatan |
+|---|---|---|
+| Harga, PER/PBV, sektor | screener TradingView (`/api/idx`) | tidak resmi, tertunda ±10 menit |
+| Riwayat harian ±2 tahun + IHSG | Yahoo Finance chart API (`YAHOO_CHART_URL`) | tidak resmi; cache 6 jam; bila gagal, bagian quant menampilkan pesan, bagian lain tetap jalan |
+| Fundamental (pendapatan, laba, FCF, utang, kas, ROE, margin, EPS, saham, pertumbuhan) | screener TradingView, satu emiten per permintaan | nama kolom tidak resmi: kolom yang ditolak dibuang otomatis dan dicatat di `diag.rejectedColumns`; tiap metrik punya beberapa nama alternatif; mata uang selain IDR tidak dipakai; cache 6 jam |
+
+Hitungan (semua murni dan diuji): return 1h–1th, volatilitas, drawdown, VaR/CVaR historis 95%, Sharpe (rf asumsi), beta/korelasi/alpha vs IHSG, SMA20/50/200, RSI, MACD, ATR, Bollinger, z-score vs SMA200, rentang 52 minggu, support/resistance (swing), likuiditas, rezim tren, skor kuantitatif 0–100 (momentum, tren, risiko, relatif vs IHSG; tiap bagian menyebut alasannya). Valuasi otomatis: DCF (bukan untuk bank/asuransi), reverse DCF, skenario, PER/PBV median sektor, PBV wajar dari ROE; asumsi sistem (bebas risiko, premi risiko, WACC, pertumbuhan terbatas 0–15%, terminal 4%) ditampilkan di UI. Forensik otomatis satu periode (arus kas ÷ laba, akrual, leverage, rasio lancar, Altman Z″, Piotroski parsial). Beneish dan Piotroski penuh butuh dua tahun laporan: tetap tersedia sebagai mode lanjutan manual.
+
+Batasan jujur: tidak ada data broker/arus asing, tidak ada laporan dua tahun otomatis, dan semua sumber gratis bisa berhenti atau berubah. Jika sebuah metrik tidak diberikan sumber, metode yang membutuhkannya dilewati dengan alasan, bukan diisi perkiraan.

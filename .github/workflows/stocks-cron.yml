@@ -1,0 +1,35 @@
+name: stocks-cron
+
+# Jadwal dalam UTC. WIB = UTC+7.
+#  - penutupan IDX: 18.27 WIB = 11.27 UTC (dua percobaan ulang bila sumber terlambat), Senin-Jumat
+#  - berita: tiap 30 menit pukul 08.00-18.30 WIB, Senin-Jumat
+# GitHub Actions dapat tertunda beberapa menit; endpoint aman dipanggil berulang.
+on:
+  schedule:
+    - cron: "27 11 * * 1-5"
+    - cron: "57 11 * * 1-5"
+    - cron: "27 12 * * 1-5"
+    - cron: "*/30 1-11 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Panggil endpoint sesuai jadwal
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          base="${APP_URL:-https://aquant-labs.vercel.app}"
+          call() {
+            code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 90 --retry 2 --retry-delay 10 -H "Authorization: Bearer ${CRON_SECRET}" "$base$1") || code=000
+            echo "$1 -> HTTP ${code}: $(head -c 500 body.txt | tr '\n\r' '  ')"
+            [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
+          }
+          case "$SCHEDULE" in
+            "27 11 * * 1-5"|"57 11 * * 1-5"|"27 12 * * 1-5") call /api/cron/stocks-close ;;
+            *) call /api/cron/stocks-news ;;
+          esac

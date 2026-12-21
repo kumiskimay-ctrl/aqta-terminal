@@ -1,8 +1,12 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Panel } from "@/components/ui";
+import { Notice, Panel } from "@/components/ui";
 import { FIELDS, SAMPLE, analyze, type Year, type YearKey } from "@/lib/stocks/forensics";
+import { AiButton } from "./AiResult";
+import { AutoForensicsPanel } from "./AutoForensics";
+import { CodePicker, useDetail } from "./useDetail";
 import { DISCLAIMER, NUM_INPUT } from "./shared";
 
 const blank = (): Record<YearKey, string> => Object.fromEntries(FIELDS.map(([k]) => [k, ""])) as Record<YearKey, string>;
@@ -11,7 +15,7 @@ const toYear = (r: Record<YearKey, string>): Year => Object.fromEntries(FIELDS.m
 const LV = { ok: "text-up", warn: "text-warn", bad: "text-down" } as const;
 
 /** Forensik keuangan dari angka yang diketik pengguna (laporan keuangan emiten). Tidak ada data yang diambil otomatis. */
-export function ForensicsView() {
+function ManualForensics() {
   const [t, setT] = useState(blank);
   const [p, setP] = useState(blank);
   const [mcap, setMcap] = useState("");
@@ -76,6 +80,7 @@ export function ForensicsView() {
               {r.piotroski.signals.map((s) => <li key={s.name} className={s.pass ? "text-up" : "text-down"}>{s.pass ? "✓" : "✕"} <span className="text-fg-dim">{s.name}</span></li>)}
             </ul>
           </Panel>
+          <AiButton body={{ kind: "forensics", t: toYear(t), p: toYear(p), mcap: mcap.trim() === "" ? undefined : Number(mcap) }} label="Interpretasi AI" />
           <Panel title="Kualitas laba">
             <p className="p-4 text-[13px] text-fg-dim">
               Arus kas operasi ÷ laba bersih: <b className="font-mono text-fg">{r.quality.cfoToNi == null ? "–" : r.quality.cfoToNi.toFixed(2)}×</b> (di bawah 1× berarti laba belum sepenuhnya jadi kas). Akrual ÷ aset: <b className="font-mono text-fg">{(r.quality.accruals * 100).toFixed(1)}%</b> (positif besar = laba didorong akrual).
@@ -84,6 +89,28 @@ export function ForensicsView() {
           <p className="px-1 text-[12px] text-fg-faint">{DISCLAIMER}</p>
         </>
       )}
+    </div>
+  );
+}
+
+/** Forensik: otomatis (satu periode) dari data sistem; mode dua tahun manual hanya sebagai opsi lanjutan. */
+export function ForensicsView() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const code = (params.get("kode") ?? "").toUpperCase();
+  const { data: d, error, loading } = useDetail(code);
+  return (
+    <div className="flex flex-col gap-3">
+      <Panel title="Forensik otomatis" meta="pilih kode saham; semua angka diisi sistem">
+        <div className="p-4"><CodePicker value={code} onChange={(c) => router.replace(c ? `/stocks?tab=forensik&kode=${c}` : "/stocks?tab=forensik", { scroll: false })} /></div>
+      </Panel>
+      {loading && <Panel title="Memuat"><Notice>Mengambil data {code}...</Notice></Panel>}
+      {error && <Panel title="Tidak tersedia"><Notice error>{error}</Notice></Panel>}
+      {d && <AutoForensicsPanel d={d} />}
+      <details className="rounded-xl border border-line/70 bg-surface/40 p-3">
+        <summary className="cursor-pointer font-medium text-fg-dim">Mode lanjutan: Beneish &amp; Piotroski penuh (butuh angka dua tahun, isi manual)</summary>
+        <div className="mt-3"><ManualForensics /></div>
+      </details>
     </div>
   );
 }

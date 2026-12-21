@@ -7,17 +7,15 @@ import { Heatmap } from "@/components/markets/Heatmap";
 import { Movers } from "@/components/markets/Movers";
 import { Screener } from "@/components/markets/Screener";
 import { Trending } from "@/components/markets/Trending";
-import { IdxScreener } from "@/components/markets/IdxScreener";
 import { Tabs } from "@/components/ui";
 
-type Tab = "screener" | "heatmap" | "movers" | "trending" | "sectors" | "idx";
+type Tab = "screener" | "heatmap" | "movers" | "trending" | "sectors";
 const TABS: [Tab, string][] = [
   ["screener", "Screener 300"],
   ["heatmap", "Heatmap"],
   ["movers", "Gainers & Losers"],
   ["trending", "Trending"],
   ["sectors", "Sektor"],
-  ["idx", "Saham IDX"],
 ];
 
 function MarketsInner() {
@@ -34,12 +32,11 @@ function MarketsInner() {
       {tab === "movers" && <Movers />}
       {tab === "trending" && <Trending />}
       {tab === "sectors" && <Categories />}
-      {tab === "idx" && <IdxScreener />}
     </div>
   );
 }
 
-/** Pasar: screener 300 kripto, heatmap, gainers/losers, trending, sektor, dan saham IDX. */
+/** Pasar: screener 300 kripto, heatmap, gainers/losers, trending, dan sektor. */
 export default function MarketsPage() {
   return (
     <Suspense>

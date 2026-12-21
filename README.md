@@ -10,7 +10,7 @@ Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API p
 | --- | --- | --- | --- |
 | 1 | **Launchpad** | – | Harga koin utama + sparkline, chart aktif, watchlist, penggerak 24 jam, whale live, radar memecoin, berita |
 | 2 | **Supercharts** | TradingView | 1, 2, atau 4 chart TradingView sekaligus, semua indikator & alat gambar, layout tersimpan |
-| 3 | **Pasar** | CoinMarketCap, CoinGecko, IDX | Screener 300 koin teratas, heatmap treemap, top gainers/losers, trending, sektor, **semua ±840 saham IDX**, halaman detail koin. Pencarian `Ctrl K` menjangkau semua koin di CoinGecko |
+| 3 | **Pasar** | CoinMarketCap, CoinGecko | Screener 300 koin teratas, heatmap treemap, top gainers/losers, trending, sektor, halaman detail koin. Pencarian `Ctrl K` menjangkau semua koin di CoinGecko |
 | 4 | **Bitcoin** | Bitbo, Glassnode, CryptoQuant | 16 model: Rainbow, Stock-to-Flow, Power Law, MVRV & MVRV-Z, NUPL, Realized Price, Puell, Mayer, 200W MA heatmap, Pi Cycle, Hash Ribbons, arus & saldo bursa, dll. Hitung mundur halving, Fear & Greed, mempool |
 | 5 | **Derivatif** | CoinGlass | Open interest, funding lintas bursa, long/short ratio, taker volume, premium Coinbase, likuidasi, opsi (max pain, DVOL, put/call) |
 | 6 | **Whale & Alert** | Arkham, Whale Alert | Feed whale live (posisi besar Hyperliquid, trade besar OKX/Coinbase, transfer stablecoin & ETH/BTC on-chain), posisi long/short whale, radar memecoin dengan skor, buzz influencer (Elon, Trump, CZ, Saylor, dll), notifikasi browser |

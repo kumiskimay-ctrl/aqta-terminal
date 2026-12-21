@@ -1,6 +1,6 @@
 import {
   Activity, ArrowLeftRight, ArrowUpDown, BarChart3, Bell, Bitcoin, BookOpen, Brain, Calculator, ChartCandlestick,
-  Crosshair, Eye, FileCheck2, Fish, FlaskConical, Flame, Globe, Grid3x3, History, Landmark, Layers, LayoutDashboard,
+  Crosshair, Eye, FileCheck2, Fish, FlaskConical, Flame, Globe, Grid3x3, History, Layers, LayoutDashboard,
   LineChart, Microscope, Network, Newspaper, Percent, PieChart, Radar, Radio, Rocket, ScanSearch, Scale, Sigma,
   Sparkles, Gauge, Wallet, Wrench, Zap, ClipboardList, type LucideIcon,
 } from "lucide-react";
@@ -53,7 +53,6 @@ export const NAV: NavCategory[] = [
       L("screener", "Screener 300", "/markets?tab=screener", ScanSearch, "300 kripto teratas"),
       L("heatmap", "Heatmap", "/markets?tab=heatmap", Grid3x3, "Peta pasar kripto"),
       L("sectors", "Sektor", "/markets?tab=sectors", PieChart, "Kategori dan sektor kripto"),
-      L("idx", "Saham IDX", "/markets?tab=idx", Landmark, "Screener saham Indonesia"),
       L("charts", "Supercharts", "/charts", LineChart, "Chart penuh, indikator, multi-layout"),
     ],
   },

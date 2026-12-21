@@ -1,0 +1,23 @@
+name: idx-probe
+on:
+  push:
+    branches: [probe-idx]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          pip install curl_cffi >/dev/null 2>&1
+          python3 - <<'PY'
+          from curl_cffi import requests as r
+          urls=["https://www.idx.co.id/primary/TradingSummary/GetStockSummary?length=9999&start=0&date=20261218",
+          "https://www.idx.co.id/primary/ListedCompany/GetAnnouncement?kodeEmiten=BREN&emitenType=*&indexFrom=0&pageSize=3&dateFrom=20250101&dateTo=20261221&lang=id&keyword=Laporan%20Tahunan"]
+          for u in urls:
+            try:
+              x=r.get(u,impersonate="chrome",timeout=30,headers={"Referer":"https://www.idx.co.id/id/data-pasar/laporan-statistik/ringkasan-perdagangan/"})
+              b=x.text[:300].replace("\n"," ").replace("%","%25")
+              print(f"::notice title=idx {x.status_code}::{x.headers.get('content-type')} | {b}")
+            except Exception as e:
+              print(f"::notice title=idx err::{str(e)[:200]}")
+          PY

@@ -1,1 +1,1 @@
-export type { NewsData, NewsItem } from "./newsParse";
+export type { NewsAi, NewsData, NewsItem } from "./newsParse";

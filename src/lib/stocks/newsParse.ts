@@ -8,15 +8,38 @@ export interface NewsItem {
   tickers: string[];
   /** ringkasan dari RSS, bila ada; dipakai sebagai masukan AI */
   summary?: string;
+  /** "idx" = keterbukaan informasi resmi di idx.co.id; selain itu berita media */
+  kind?: "berita" | "idx";
+  /** kode emiten penerbit (khusus keterbukaan informasi IDX) */
+  code?: string;
+}
+
+/** Hasil analisis AI otomatis satu berita (disimpan di server, dibaca semua pengguna). */
+export interface NewsAi {
+  ringkasan: string;
+  sentimen: "positif" | "netral" | "negatif";
+  sentimen_alasan: string;
+  materialitas: "rendah" | "sedang" | "tinggi";
+  jenis: string;
+  saham: { kode: string; alasan: string }[];
+  dampak: string[];
+  risiko: string[];
+  keyakinan: "rendah" | "sedang" | "tinggi";
+  /** nama model, atau "aturan" untuk pengumuman rutin yang tidak dikirim ke AI */
+  model: string;
+  at: number;
 }
 const TOPICS: [string, RegExp][] = [
   ["Aksi korporasi", /\b(akuisisi|merger|rights issue|right issue|buyback|stock split|tender offer|ipo|delisting|private placement|hmetd)\b/i],
   ["Dividen", /\bdividen\b/i],
   ["Laporan keuangan", /\b(laba bersih|rugi bersih|laporan keuangan|kinerja kuartal|pendapatan naik|pendapatan turun|laba naik|laba turun|laba tumbuh)\b/i],
+  ["Kepemilikan", /\b(laporan kepemilikan|perubahan kepemilikan|kepemilikan saham|ownership|share ownership)\b/i],
   ["Regulasi", /\b(ojk|bei|idx|suspensi|suspend|unusual market activity|uma|fca|notasi khusus)\b/i],
   ["Makro", /\b(bi rate|suku bunga|inflasi|rupiah|the fed|fomc|apbn|pdb)\b/i],
   ["Komoditas", /\b(batu bara|nikel|cpo|minyak|emas|timah)\b/i],
 ];
+
+export const topicsOf = (text: string) => TOPICS.filter(([, re]) => re.test(text)).map(([n]) => n);
 
 const unescape = (s: string) =>
   s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/<[^>]+>/g, "").trim();
@@ -48,4 +71,7 @@ export interface NewsData {
   stale: boolean;
   items: NewsItem[];
   sources: { name: string; ok: boolean; count: number; error?: string }[];
+  /** analisis AI otomatis per tautan berita */
+  ai?: Record<string, NewsAi>;
+  aiStatus?: { enabled: boolean; analyzed: number; pending: number; failed: number; total: number; error?: string };
 }

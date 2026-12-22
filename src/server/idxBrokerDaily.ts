@@ -1,5 +1,5 @@
 import { compact, todayReady, weekdaysBack } from "@/lib/stocks/flowAuto";
-import { idxFetch } from "./idxFetch";
+import { idxDiag, idxFetch } from "./idxFetch";
 import { loadIdxIngest, sanitize, saveIdxIngest } from "./idxIngest";
 import { rGet, rSetEx } from "./redis";
 
@@ -10,7 +10,7 @@ const pick = (o: Record<string, unknown>, ...keys: string[]) => { for (const k o
 
 async function getRows(path: string, date: string): Promise<Record<string, unknown>[]> {
   const res = await idxFetch(`${BASE}/${path}?length=9999&start=0&date=${compact(date)}`, "application/json, text/plain, */*", 20_000, REFERER);
-  if (!res.ok) throw new Error(`${path} ${date} menjawab ${res.status}`);
+  if (!res.ok) throw new Error(`${path} ${date} menjawab ${res.status}${idxDiag() ? ` [${idxDiag()}]` : ""}`);
   let body: unknown;
   try { body = await res.json(); } catch { throw new Error(`${path} ${date} bukan JSON (kemungkinan halaman penghalang Cloudflare)`); }
   const data = (body as { data?: unknown })?.data ?? body;

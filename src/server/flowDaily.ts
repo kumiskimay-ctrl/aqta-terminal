@@ -7,7 +7,7 @@
  * Hari libur dicatat sekali dan tidak diambil ulang. Bila IDX gagal, alasan sebenarnya disimpan dan ditampilkan; tidak ada data karangan.
  */
 import { summaryJsonToDay, compact, isTradingDay, packDay, todayReady, weekdaysBack, ymdOf, type PackedDay } from "@/lib/stocks/flowAuto";
-import { idxFetch } from "./idxFetch";
+import { idxDiag, idxFetch } from "./idxFetch";
 import { rGet, rSadd, rSetEx, rSmembers } from "./redis";
 
 const KEY = { day: (d: string) => `aqta:flow:day:v1:${d}`, dates: "aqta:flow:dates:v1", off: "aqta:flow:off:v1", status: "aqta:flow:status:v1", lock: "aqta:flow:lock:v1" };
@@ -22,7 +22,7 @@ type DayResult = { kind: "day"; packed: PackedDay } | { kind: "off" };
 async function fetchDay(date: string): Promise<DayResult> {
   const base = process.env.IDX_SUMMARY_URL || "https://www.idx.co.id/primary/TradingSummary/GetStockSummary";
   const res = await idxFetch(`${base}?length=9999&start=0&date=${compact(date)}`, "application/json, text/plain, */*", 20_000, REFERER);
-  if (!res.ok) throw new Error(`Ringkasan Saham ${date} menjawab ${res.status}`);
+  if (!res.ok) throw new Error(`Ringkasan Saham ${date} menjawab ${res.status}${idxDiag() ? ` [${idxDiag()}]` : ""}`);
   let body: unknown;
   try {
     body = await res.json();

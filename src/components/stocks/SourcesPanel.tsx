@@ -10,13 +10,14 @@ export function SourcesPanel() {
   if (!data) return <Panel title="Sumber data"><Notice>Memeriksa sumber...</Notice></Panel>;
   const ok = data.sources.filter((s) => s.ok).length;
   return (
-    <Panel title="Sumber data dan kesegarannya" meta={`${ok}/${data.sources.length} aktif`}>
+    <Panel title="Sumber data dan kesegarannya" meta={`${ok}/${data.sources.length} aktif${data.sources.some((s) => s.stale) ? ` · ${data.sources.filter((s) => s.stale).length} terlambat` : ""}`}>
       <ul className="divide-y divide-line/70">
         {data.sources.map((s) => (
           <li key={s.id} className="flex items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <p className="font-medium">{s.name} <span className="font-normal text-fg-faint">· {s.origin}</span></p>
               <p className="text-fg-dim">{s.detail} {s.asOf ? <>Data per <span className="font-mono text-fg">{s.asOf}</span>.</> : null}</p>
+              {s.stale && <p className="text-[12px] text-warn">Terlambat: {s.stale}</p>}
               <p className="text-[12px] text-fg-faint">Dipakai: {s.usedBy.join(", ")}</p>
             </div>
             <span className="flex shrink-0 flex-col items-end gap-1">

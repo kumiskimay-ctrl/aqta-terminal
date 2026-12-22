@@ -22,6 +22,28 @@ function StatusChip({ s }: { s: Owner["s"] }) {
 }
 
 /** Pemegang saham di atas 5% (KSEI) per saham dan per investor, plus perubahan harian. */
+
+type OwnHist = { code: string; archiveDates: number; history: { date: string; holders: { i: string; s: string; sh: number; pct: number | null }[] }[] };
+/** Riwayat kepemilikan satu emiten dari arsip harian; hanya menampilkan tanggal ketika ada perubahan. */
+function OwnerHistoryPanel({ code }: { code: string }) {
+  const { data, error } = useApi<OwnHist>(`/api/stocks/owners/history?code=${code}`, 3600_000);
+  if (error) return <Panel title="Riwayat kepemilikan"><Notice error>{error}</Notice></Panel>;
+  if (!data) return <Panel title="Riwayat kepemilikan"><Notice>Memuat...</Notice></Panel>;
+  const sig = (h: OwnHist["history"][number]) => h.holders.map((x) => `${x.i}|${x.pct}`).sort().join(";");
+  const rows = data.history.filter((h, i) => i === 0 || sig(h) !== sig(data.history[i - 1]));
+  const investors = [...new Set(data.history.flatMap((h) => h.holders.map((x) => x.i)))];
+  return (
+    <Panel title={`Riwayat kepemilikan ${code}`} meta={`${data.history.length} tanggal arsip`}>
+      {data.history.length < 2 ? <Notice>Arsip baru {data.history.length} tanggal. Riwayat bertambah tiap hari bursa mulai 18 Des 2026; data sebelum itu tidak tersedia dan tidak dikarang.</Notice> : (
+        <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-[12.5px]">
+          <thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal">Tanggal</th>{investors.map((i) => <th key={i} className="text-right font-normal">{i.slice(0, 22)}</th>)}</tr></thead>
+          <tbody>{rows.map((h) => <tr key={h.date} className="border-t border-line/60"><td className="px-4 py-1.5 font-mono">{h.date}</td>{investors.map((i) => { const x = h.holders.find((y) => y.i === i); return <td key={i} className="text-right font-mono">{x ? (x.pct == null ? "–" : x.pct.toFixed(2) + "%") : <span className="text-fg-faint">&lt;5%</span>}</td>; })}</tr>)}</tbody>
+        </table></div>)}
+      {data.history.length >= 2 && rows.length === 1 && <p className="px-4 py-2 text-[11.5px] text-fg-faint">Tidak ada perubahan di atas 5% sepanjang arsip.</p>}
+    </Panel>
+  );
+}
+
 export function OwnersView() {
   const { data, error } = useApi<{ data: OwnerSet | null }>("/api/stocks/owners", 3600_000);
   const set = data?.data ?? null;
@@ -66,6 +88,7 @@ export function OwnersView() {
             <datalist id="own-codes">{codes.map((c) => <option key={c} value={`${c} · ${NAME.get(c) ?? ""}`} />)}</datalist>
           </label>
           <div><button type="button" className={CHIP} onClick={() => router.push(`/stocks?tab=detail&kode=${code}`)}>Buka detail saham {code}</button></div>
+          <OwnerHistoryPanel code={code} />
           <Panel title={`${code} · ${NAME.get(code) ?? ""}`} meta={holders.length ? `${holders.length} pemegang di atas 5% · total ${sumAll.toFixed(1)}% · asing ${sumForeign.toFixed(1)}%` : "tidak ada pemegang di atas 5%"}>
             {holders.length === 0 ? <p className="px-4 py-4 text-fg-dim">Tidak ada investor tunggal di atas 5% pada berkas ini. Sisanya tersebar di publik.</p> : (
               <div className="overflow-x-auto">

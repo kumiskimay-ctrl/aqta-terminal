@@ -12,7 +12,7 @@ import { rGet } from "@/server/redis";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-export type SourceInfo = { id: string; name: string; origin: string; official: boolean; asOf: string | null; detail: string; ok: boolean; usedBy: string[] };
+export type SourceInfo = { id: string; name: string; origin: string; official: boolean; asOf: string | null; detail: string; ok: boolean; usedBy: string[]; stale?: string };
 const iso = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ") + " WIB";
 
 /** Daftar sumber data, asal, kesegarannya, dan fitur yang memakainya. Tidak ada angka karangan: sumber kosong dilaporkan kosong. */
@@ -35,5 +35,14 @@ export async function GET() {
     { id: "news", name: "Berita dan keterbukaan informasi", origin: "RSS media dan idx.co.id", official: false, asOf: null, detail: "Rangkuman AI otomatis; keterbukaan IDX berlabel resmi.", ok: true, usedBy: ["Berita", "AI", "Detail saham"] },
     { id: "brief", name: "Market Brief harian", origin: "AI atas data di atas", official: false, asOf: briefDate, detail: "Ditafsirkan AI dari angka yang dihitung sistem.", ok: !!briefDate, usedBy: ["AI"] },
   ];
+  const now = Date.now(); const dayAge = (d: string | null) => (d ? Math.floor((now + 7 * 3600_000 - Date.parse(d.slice(0, 10) + "T00:00:00Z")) / 86400_000) : null);
+  const msAge = (at: number | undefined) => (at ? (now - at) / 3600_000 : null);
+  const chk: Record<string, string | null> = {
+    flow: (dayAge(flowDates[0] ?? null) ?? 0) > 4 ? `Data terakhir ${dayAge(flowDates[0] ?? null)} hari lalu. Cek tugas terjadwal di laptop.` : null,
+    broker: (dayAge(ingest?.date ?? null) ?? 0) > 4 ? `Data terakhir ${dayAge(ingest?.date ?? null)} hari lalu.` : null,
+    ksei: (dayAge(owners?.date ?? null) ?? 0) > 10 ? `Data terakhir ${dayAge(owners?.date ?? null)} hari lalu.` : null,
+    screener: (msAge(idx?.at) ?? 0) > 72 ? "Cache screener lebih dari 3 hari." : null,
+  };
+  for (const s of list) if (chk[s.id]) s.stale = chk[s.id]!;
   return NextResponse.json({ sources: list });
 }

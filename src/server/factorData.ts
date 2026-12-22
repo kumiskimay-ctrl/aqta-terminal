@@ -131,3 +131,19 @@ export async function readyPanel(deadline: number): Promise<{ status: "ready"; p
 export const archiveEvents = (dataVersion: string, body: unknown) => rSet(`aqta:exp:events:v1:${dataVersion}`, JSON.stringify(body));
 export const EVENT_CACHE = "aqta:event:result:v1";
 export const EVENT_TTL = PX_TTL;
+
+/** Komposit multi-faktor walk-forward: hitung sekali per data baru, arsipkan permanen, cache 22 jam. */
+export async function loadCompositeState(deadline: number): Promise<{ status: "ready"; result: import("@/lib/stocks/compositeLab").CompResult } | { status: "building"; progress: Progress } | { status: "error"; error: string }> {
+  const cached = await rGet("aqta:quant:result:v1");
+  if (cached) { try { return { status: "ready", result: JSON.parse(cached) }; } catch { /* hitung ulang */ } }
+  const r = await readyPanel(deadline);
+  if (r.status !== "ready") return r;
+  const { runComposite } = await import("@/lib/stocks/compositeLab");
+  await rSadd(K.hyps, "composite|wf|r21");
+  const trialsTotal = (await rSmembers(K.hyps)).length;
+  const P = buildPanel(r.px);
+  const res = runComposite(P, { trialsTotal });
+  await rSet(`aqta:exp:comp:v1:${P.codes.length}:${P.dates[P.dates.length - 1]}:${P.dates.length}`, JSON.stringify(res));
+  await rSetEx("aqta:quant:result:v1", JSON.stringify(res), PX_TTL);
+  return { status: "ready", result: res };
+}

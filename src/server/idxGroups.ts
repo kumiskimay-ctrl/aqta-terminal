@@ -9,6 +9,8 @@ export type Edges = { children: Record<string, Link[]>; parents: Record<string, 
 
 const KEY = (c: string) => `aqta:group:v1:${c}`;
 const EDGES = "aqta:group:edges:v1";
+const META = "aqta:group:meta:v1";
+export const loadGroupMeta = async () => { const r = await rGet(META); return r ? (JSON.parse(r) as { at: number; companies: number; links: number }) : null; };
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const str = (v: unknown, max = 120) => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -55,6 +57,7 @@ export async function buildEdges(): Promise<{ companies: number; links: number }
     });
   }
   await rSet(EDGES, JSON.stringify({ children, parents } satisfies Edges));
+  await rSet(META, JSON.stringify({ at: Date.now(), companies, links }));
   return { companies, links };
 }
 

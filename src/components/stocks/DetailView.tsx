@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LinkedCard } from "./LinkedCard";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Notice, Panel } from "@/components/ui";
 import { FUND_LABEL, MONEY_KEYS, type FundKey } from "@/lib/stocks/fundamentals";
@@ -118,6 +119,8 @@ export function DetailView() {
               </ul>
             )}
           </Panel>
+
+          <LinkedCard code={d.code} />
 
           <Panel title="Analisis AI" meta="menafsirkan angka di atas; tidak menghitung">
             <div className="p-4"><AiButton body={{ kind: "stock", kode: d.code }} label={`Analisis AI ${d.code}`} /></div>

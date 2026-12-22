@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { IDX_STOCKS } from "@/data/idx";
 import { Notice, Panel, useApi } from "@/components/ui";
@@ -13,6 +14,7 @@ export type { Edges };
 
 /** Conglomerate Mapping: anak usaha emiten dari data resmi IDX, dan hubungan induk-anak antar emiten IDX. */
 export function GroupView() {
+  const router = useRouter();
   const [code, setCode] = useState("ASII");
   const [text, setText] = useState("");
   const { data, error } = useApi<Res>(`/api/stocks/group?code=${code}`, 6 * 3600_000);
@@ -51,6 +53,7 @@ export function GroupView() {
 
       {g && (
         <>
+          <div className="flex flex-wrap gap-2"><button type="button" className={CHIP} onClick={() => router.push(`/stocks?tab=detail&kode=${g.code}`)}>Buka detail saham {g.code}</button><button type="button" className={CHIP} onClick={() => router.push("/stocks?tab=pemilik")}>Lihat pemilik saham</button></div>
           <Panel title={`${g.code} · ${g.name || NAME.get(g.code) || ""}`} meta={[g.industri, g.sub].filter(Boolean).join(" · ")}>
             <div className="grid gap-4 p-4 sm:grid-cols-3">
               <div><p className="text-fg-faint text-[12px]">Anak usaha</p><p className="text-lg font-semibold">{g.anak.length}</p></div>

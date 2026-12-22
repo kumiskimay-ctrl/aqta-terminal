@@ -7,6 +7,7 @@ import { Panel, Tabs } from "@/components/ui";
 import { MacroView } from "@/components/macro/MacroView";
 import { AiView } from "@/components/stocks/AiView";
 import { DetailView } from "@/components/stocks/DetailView";
+import { SourcesPanel } from "@/components/stocks/SourcesPanel";
 import { OwnersView } from "@/components/stocks/OwnersView";
 import { GroupView } from "@/components/stocks/GroupView";
 import { FlowView } from "@/components/stocks/FlowView";
@@ -108,6 +109,7 @@ function StocksInner() {
           </ul>
         </Panel>
       )}
+      {tab === "modul" && <SourcesPanel />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { loadLinked } from "@/server/stockLinks";
 import { loadIdxIngest } from "@/server/idxIngest";
 import { createHash } from "node:crypto";
 import type { IdxRow } from "@/app/api/idx/route";
@@ -110,6 +111,24 @@ export async function buildStock(code: string): Promise<Built> {
     }
     gaps.push("Fundamental hanya periode terbaru dari screener tidak resmi; tidak ada dua tahun data, catatan laporan, atau keterbukaan informasi.");
   } else gaps.push("Tidak ada laporan keuangan (pendapatan, laba, arus kas, utang) yang berhasil dimuat, jadi penilaian fundamental terbatas pada rasio PER/PBV/dividen dari screener.");
+  const lk = await loadLinked(c).catch(() => null);
+  if (lk?.owners) {
+    sources.push({ id: "ksei", label: `Pemegang saham di atas 5% (KSEI melalui idx.co.id), per ${lk.owners.date}` });
+    extra.pemilik_di_atas_5_persen = { total_persen: r2(lk.owners.totalPct), asing_persen: r2(lk.owners.foreignPct), pemegang: lk.owners.holders.slice(0, 8).map((h) => ({ nama: h.i, status: h.s === "A" ? "asing" : h.s === "L" ? "lokal" : "tidak diketahui", persen: h.pct, perubahan_saham_dari_hari_sebelumnya: h.delta })) };
+  } else gaps.push("Data pemegang saham di atas 5% (KSEI) belum tersedia untuk emiten ini.");
+  if (lk?.group) {
+    sources.push({ id: "grup", label: "Profil emiten dan anak usaha di idx.co.id" });
+    extra.grup_usaha = { jumlah_anak_usaha: lk.group.anak, dimiliki_lebih_50_persen: lk.group.majority, anak_usaha_terbesar: lk.group.top, anak_usaha_yang_juga_emiten: lk.group.listedChildren.map((l) => l.code), induk_emiten_idx: lk.group.parents.map((l) => l.code) };
+  }
+  if (lk?.flow) {
+    sources.push({ id: "asing", label: "Ringkasan Saham IDX (arus asing, lembar saham)" });
+    extra.arus_asing_lembar = { neto_5_hari: lk.flow.net5, neto_10_hari: lk.flow.net10, harian: lk.flow.days };
+  } else gaps.push("Arus asing per saham belum tersedia.");
+  if (lk?.disclosures.length) {
+    sources.push({ id: "idx-ki", label: "Keterbukaan informasi di idx.co.id" });
+    extra.keterbukaan_informasi_terbaru = lk.disclosures.map((x) => x.title);
+  }
+  gaps.push("Broker summary per saham tidak tersedia: tidak bisa menyimpulkan broker mana yang membeli atau menjual saham ini. Kepemilikan di atas 5% hanya mencakup saham tanpa warkat, dan perubahan di rekening KSEI belum tentu berarti jual atau beli.");
   return {
     ok: true,
     ttlSec: 6 * 3600,

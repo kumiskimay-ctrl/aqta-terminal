@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { IDX_STOCKS } from "@/data/idx";
 import { Notice, Panel, Pills, useApi } from "@/components/ui";
@@ -24,6 +25,7 @@ function StatusChip({ s }: { s: Owner["s"] }) {
 export function OwnersView() {
   const { data, error } = useApi<{ data: OwnerSet | null }>("/api/stocks/owners", 3600_000);
   const set = data?.data ?? null;
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("saham");
   const [code, setCode] = useState("BBCA");
   const [investor, setInvestor] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export function OwnersView() {
             <input list="own-codes" value={text} placeholder="Emiten lain: ketik kode atau nama, lalu pilih" className="input w-full max-w-sm" onChange={(e) => { const v = e.target.value; setText(v); const c = v.trim().toUpperCase().slice(0, 4); if (byCode.has(c) && (v.length === 4 || v.includes(" "))) { setCode(c); setText(""); } }} />
             <datalist id="own-codes">{codes.map((c) => <option key={c} value={`${c} · ${NAME.get(c) ?? ""}`} />)}</datalist>
           </label>
+          <div><button type="button" className={CHIP} onClick={() => router.push(`/stocks?tab=detail&kode=${code}`)}>Buka detail saham {code}</button></div>
           <Panel title={`${code} · ${NAME.get(code) ?? ""}`} meta={holders.length ? `${holders.length} pemegang di atas 5% · total ${sumAll.toFixed(1)}% · asing ${sumForeign.toFixed(1)}%` : "tidak ada pemegang di atas 5%"}>
             {holders.length === 0 ? <p className="px-4 py-4 text-fg-dim">Tidak ada investor tunggal di atas 5% pada berkas ini. Sisanya tersebar di publik.</p> : (
               <div className="overflow-x-auto">

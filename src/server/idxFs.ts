@@ -13,7 +13,13 @@ export async function readFiles(code: string): Promise<FsFile[]> {
 }
 
 export async function saveFs(x: unknown): Promise<{ ok: boolean; reason?: string }> {
-  const f = sanitizeFs(x); if (!f) return { ok: false, reason: "berkas tidak valid atau bukan rupiah" };
+  const f = sanitizeFs(x);
+  if (!f) {
+    // Pelapor non-rupiah (mis. USD) tidak dikonversi: jangan diminta lagi selama 30 hari.
+    const o = x as { code?: unknown; currency?: unknown } | null;
+    if (o && typeof o.code === "string" && /^[A-Z]{4}$/.test(o.code) && typeof o.currency === "string" && !/idr|rupiah/i.test(o.currency)) for (const w of wantedPeriods()) await rSetEx(miss(o.code, w.per, w.year), "1", 30 * 86_400).catch(() => undefined);
+    return { ok: false, reason: "berkas tidak valid atau bukan rupiah" };
+  }
   const cur = await rGet(key(f.code)).catch(() => null); let m: Record<string, FsFile> = {}; try { m = cur ? JSON.parse(cur) : {}; } catch { /* mulai baru */ }
   m[f.end] = f; await rSet(key(f.code), JSON.stringify(m)); return { ok: true };
 }

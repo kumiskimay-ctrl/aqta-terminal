@@ -6,7 +6,7 @@ import { useLocal } from "@/lib/useLocal";
 import { detectAnomalies } from "@/lib/stocks/anomaly";
 import { propagate, sharedOwners, type Kind, type Rel } from "@/lib/stocks/linkage";
 import type { Snapshot } from "@/lib/stocks/ownership";
-import type { QRow } from "@/lib/stocks/quarterly";
+import { qLabel, type QRow } from "@/lib/stocks/quarterly";
 import { baseFromRows, DEFAULT_ASSUME, NO_SHOCK, PRESETS, simulate, tornado, ZERO_EXPOSURE, type Exposure, type Shock } from "@/lib/stocks/scenario";
 import { CodePicker } from "./useDetail";
 import { DISCLAIMER, NUM_INPUT, toneCls } from "./shared";
@@ -15,6 +15,8 @@ type Section = "skenario" | "lintas" | "anomali";
 type Lapkeu = { status: "empty"; message: string } | { status: "ready"; code: string; name: string; rows: QRow[] };
 const idr = (v: number | null | undefined) => { if (v == null || !Number.isFinite(v)) return "–"; const a = Math.abs(v), s = v < 0 ? "-" : ""; return a >= 1e12 ? `${s}${(a / 1e12).toFixed(2)} T` : a >= 1e9 ? `${s}${(a / 1e9).toFixed(1)} M` : `${s}${(a / 1e6).toFixed(0)} jt`; };
 const pc = (v: number | null, d = 1) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`);
+
+const bigRp = (v: number) => (v >= 1e12 ? `${(v / 1e12).toFixed(2)} T` : v >= 1e9 ? `${(v / 1e9).toFixed(1)} M` : `${(v / 1e6).toFixed(0)} jt`);
 
 function useStatements(code: string) {
   const r = useApi<Lapkeu>(code.length === 4 ? `/api/stocks/lapkeu?kode=${code}` : null, 3600_000);
@@ -168,7 +170,15 @@ function Anomaly({ code, setCode }: { code: string; setCode: (c: string) => void
         <>
           <div className={`rounded-xl border p-4 ${cls[res.verdict]}`}>
             <p className="text-[15px] font-semibold">{res.verdict}</p>
-            <p className="mt-1 text-[12.5px] text-fg-dim">{res.items.length} tanda dari {res.checked} pemeriksaan yang datanya cukup ({res.quarters} kuartal).{res.skipped.length > 0 && ` Dilewati karena data kurang: ${res.skipped.join(", ")}.`}</p>
+            <p className="mt-1 text-[12.5px] text-fg-dim">{res.items.length} tanda dari {res.checked} pemeriksaan yang bisa dihitung, memakai {res.quarters} kuartal laporan.</p>
+            {res.verdict === "Data kurang" && <p className="mt-2 text-[12.5px] leading-relaxed text-fg-dim">Belum cukup pemeriksaan yang bisa dijalankan untuk menyimpulkan apa pun. Ini bukan berarti laporannya bermasalah. Biasanya penyebabnya emiten baru melapor atau laporan lama belum terkumpul. Laporan resmi dikumpulkan otomatis tiap malam, jadi coba lagi besok atau pilih emiten lain.</p>}
+            {res.limited && res.verdict !== "Data kurang" && <p className="mt-2 text-[12.5px] leading-relaxed text-fg-dim">Riwayat laporan masih pendek ({res.quarters} kuartal), jadi beberapa pemeriksaan memakai batas tetap, bukan perbandingan dengan kebiasaan perusahaan sendiri. Hasil lebih kasar.</p>}
+            {res.skipped.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-[11.5px] text-fg-faint">Tidak bisa diperiksa karena data kurang:</p>
+                <div className="flex flex-wrap gap-1.5">{res.skipped.map((x) => <span key={x} className="chip text-fg-dim">{x}</span>)}</div>
+              </div>
+            )}
           </div>
           {res.items.map((a) => (
             <div key={a.id} className={`rounded-lg border p-3 text-[12.5px] ${a.level === "bad" ? "border-down/40" : "border-warn/40"}`}>
@@ -177,6 +187,27 @@ function Anomaly({ code, setCode }: { code: string; setCode: (c: string) => void
               <p className="mt-1 text-fg-faint">{a.plain}</p>
             </div>
           ))}
+          {st.rows && st.rows.length > 0 && (
+            <Panel title="Data laporan yang tersedia" meta={`${st.rows.length} kuartal · ${code}`}>
+              <div className="overflow-x-auto p-3">
+                <table className="w-full min-w-[560px] text-[12px]">
+                  <thead className="text-left text-[11.5px] text-fg-dim"><tr><th className="px-2 py-1.5 font-medium">Kuartal</th>{(["rev", "gp", "ni", "cfo", "equity", "debt"] as const).map((k) => <th key={k} className="px-2 py-1.5 text-right font-medium">{({ rev: "Pendapatan", gp: "Laba kotor", ni: "Laba bersih", cfo: "Kas operasi", equity: "Ekuitas", debt: "Utang" })[k]}</th>)}</tr></thead>
+                  <tbody>
+                    {st.rows.slice(0, 8).map((r) => (
+                      <tr key={r.date} className="border-t border-line/60">
+                        <td className="px-2 py-1.5 font-medium">{qLabel(r.date)}</td>
+                        {(["rev", "gp", "ni", "cfo", "equity", "debt"] as const).map((k) => {
+                          const v = r.v[k];
+                          return <td key={k} className={`px-2 py-1.5 text-right font-mono ${v == null ? "text-fg-faint" : k === "ni" || k === "cfo" ? (v < 0 ? "text-down" : "") : ""}`}>{v == null ? "–" : `${v < 0 ? "-" : ""}Rp${bigRp(Math.abs(v))}`}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-2 px-2 text-[11.5px] text-fg-faint">Angka apa adanya dari sumber; tanda “–” berarti sumber tidak menyediakannya. Tidak ada angka yang diisi atau diperkirakan.</p>
+              </div>
+            </Panel>
+          )}
           {res.items.length === 0 && res.verdict === "Bersih" && <Notice>Tidak ada pola janggal pada pemeriksaan yang bisa dihitung.</Notice>}
         </>
       )}

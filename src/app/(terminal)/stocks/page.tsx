@@ -11,6 +11,7 @@ import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
 import { BrokerFlowView } from "@/components/stocks/BrokerFlowView";
+import { AliranView } from "@/components/stocks/AliranView";
 import { EagleView } from "@/components/stocks/EagleView";
 import { WinRateView } from "@/components/stocks/WinRateView";
 import { InsiderView } from "@/components/stocks/InsiderView";
@@ -36,10 +37,11 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "eagle" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "eagle" | "aliran" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["eagle", "Eagle Eye"],
+  ["aliran", "Aliran Dana"],
   ["ai", "AI"],
   ["screener", "Screener IDX"],
   ["grafik", "Grafik"],
@@ -106,6 +108,7 @@ function StocksInner() {
       {tab === "grafik" && <ChartView />}
       <HowTo tab={tab} />
       {tab === "eagle" && <EagleView />}
+      {tab === "aliran" && <AliranView />}
       {tab === "nilai" && <VerdictView />}
       {tab === "insider" && <InsiderView />}
       {tab === "winrate" && <WinRateView />}

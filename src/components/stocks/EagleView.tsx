@@ -43,6 +43,7 @@ function Bandar({ code }: { code: string }) {
 export function EagleView() {
   const router = useRouter();
   const [d, setD] = useState<Resp | null>(null); const [pick, setPick] = useState("BBCA"); const [typed, setTyped] = useState("BBCA");
+  useEffect(() => { const k = new URLSearchParams(window.location.search).get("kode"); if (k && /^[A-Za-z]{4}$/.test(k)) { setPick(k.toUpperCase()); setTyped(k.toUpperCase()); } }, []);
   useEffect(() => { let alive = true; fetch("/api/stocks/eagle").then(async (r) => { if (r.status === 401) { window.location.href = "/login"; return; } const j = await r.json(); if (alive) setD(j); }).catch(() => alive && setD({ error: "Tidak bisa menghubungi server." } as Resp)); return () => { alive = false; }; }, []);
   if (!d) return <Notice>Eagle Eye sedang memindai semua saham...</Notice>; if (d.error) return <Notice error>{d.error}</Notice>;
   const open = (c: string) => { setPick(c); setTyped(c); document.getElementById("meja")?.scrollIntoView({ behavior: "smooth" }); };

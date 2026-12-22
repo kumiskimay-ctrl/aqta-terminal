@@ -16,6 +16,11 @@ export interface BarangRow {
   otherLot20: number | null;              // sisanya (domestik/lainnya) = net20 - asing
   series: { d: string; v: number }[];     // kumulatif lot 60 hari
   strength: number;                       // 0..1
+  ret20: number;                          // perubahan harga 20 hari
+  agree60: boolean;                       // arah 20 hari sama dengan 60 hari
+  foreignAgree: boolean | null;           // arah asing sama dengan arah total
+  power: "Kuat" | "Sedang" | "Lemah";
+  indikasi: string;                       // arti kombinasi harga dan barang
   note: string;
 }
 const LOT = 100;
@@ -41,7 +46,15 @@ export function hitungBarang(p: Px, flow: FlowRow[], minValue = 2e9): BarangRow 
   const agree = Math.sign(net20) === Math.sign(net60) && net20 !== 0;
   const strength = Math.min(1, Math.abs(pct20) / 0.5) * (agree ? 1 : 0.6);
   const note = label === "Seimbang" ? "Volume hari naik dan turun relatif seimbang." : `${label === "Menumpuk" ? "Volume hari naik" : "Volume hari turun"} mendominasi ${Math.abs(pct20 * 100).toFixed(0)}% dari total volume 20 hari${agree ? ", arah sama dengan 60 hari" : ", tetapi tidak searah dengan 60 hari"}.`;
-  return { code: p.code, sector: p.sector, price, label, net20, net60, pct20, val20: net20 * LOT * price, foreignLot20, otherLot20, series, strength, note };
+  const ret20 = p.c[i] / p.c[i - 20] - 1;
+  const foreignAgree = foreignLot20 == null || label === "Seimbang" ? null : Math.sign(foreignLot20) === Math.sign(net20);
+  const confirms = (agree ? 1 : 0) + (foreignAgree ? 1 : 0);
+  const power: BarangRow["power"] = label === "Seimbang" ? "Lemah" : Math.abs(pct20) >= 0.3 && confirms >= 1 ? "Kuat" : Math.abs(pct20) >= 0.2 || confirms >= 1 ? "Sedang" : "Lemah";
+  const up = ret20 > 0.02, dn = ret20 < -0.02;
+  const indikasi = label === "Seimbang" ? "Belum ada pihak yang dominan; tunggu arah yang lebih jelas."
+    : label === "Menumpuk" ? (up ? "Harga naik sambil ditumpuk: minat beli sehat, tren didukung volume." : dn ? "Harga turun tetapi barang diserap: kemungkinan ada yang menampung di bawah. Tunggu harga berhenti turun." : "Harga datar tetapi barang diserap: pola penyerapan diam-diam.")
+    : (up ? "Harga naik sambil barang dilepas: waspada distribusi, ada yang menjual ke harga tinggi." : dn ? "Harga turun dan barang dilepas: tekanan jual masih berjalan." : "Harga datar tetapi barang dilepas: ada yang keluar pelan-pelan.");
+  return { code: p.code, sector: p.sector, price, label, net20, net60, pct20, val20: net20 * LOT * price, foreignLot20, otherLot20, series, strength, ret20, agree60: agree, foreignAgree, power, indikasi, note };
 }
 
 export function scanBarang(px: Px[], flowBy: Map<string, FlowRow[]>): BarangRow[] {

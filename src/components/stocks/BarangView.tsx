@@ -26,6 +26,7 @@ function Detail({ b }: { b: BarangFull }) {
     <div className="flex flex-col gap-4 rounded-2xl border border-tick/30 bg-surface/50 p-4">
       <div className="flex flex-wrap items-baseline gap-3"><h3 className="text-[20px] font-semibold">{b.code}</h3><span className="text-[12px] text-fg-faint">{b.sector ?? ""}</span><span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${b.label === "Menumpuk" ? "bg-up/15 text-up" : b.label === "Melepas" ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{b.label}</span></div>
       <p className={`text-[14px] font-medium ${TONE[b.tone]}`}>{b.verdict}</p>
+      <div className="rounded-xl bg-canvas/50 p-3 text-[12.5px]"><div className="mb-1 flex flex-wrap items-center gap-1.5"><span className="font-medium">Indikasi:</span><span className={`rounded-full px-2 py-0.5 text-[10.5px] ${PW[b.power]}`}>{b.power}</span><Chk ok={b.agree60} yes="searah 60 hari" no="beda arah 60 hari" /><Chk ok={b.foreignAgree} yes="asing ikut" no="asing: berlawanan" /><span className="rounded-md bg-raised px-1.5 py-0.5 text-[10.5px] text-fg-dim">harga 20 hari {b.ret20 >= 0 ? "+" : ""}{(b.ret20 * 100).toFixed(1)}%</span></div><p className="text-fg-dim">{b.indikasi}</p></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([["Barang bersih 20 hari", lot(b.net20), `${b.pct20 >= 0 ? "+" : ""}${(b.pct20 * 100).toFixed(0)}% dari volume`], ["Perkiraan nilai", `${b.val20 < 0 ? "-" : "+"}Rp${big(Math.abs(b.val20))}`, "lot bersih x harga"], ["Dari asing", b.foreignLot20 == null ? "–" : lot(b.foreignLot20), b.foreignLot20 == null ? "riwayat IDX belum cukup" : "data nyata IDX"], ["Dari pihak lain", b.otherLot20 == null ? "–" : lot(b.otherLot20), "selisih dari perkiraan total"]] as [string, string, string][]).map(([k, v, s]) => <div key={k} className="rounded-xl bg-canvas/50 px-3 py-2"><div className="font-mono text-[16px] font-semibold">{v}</div><div className="mt-0.5 text-[12px]">{k}</div><div className="text-[11px] text-fg-faint">{s}</div></div>)}
       </div>
@@ -37,14 +38,31 @@ function Detail({ b }: { b: BarangFull }) {
   );
 }
 
+const PW = { Kuat: "bg-up/15 text-up", Sedang: "bg-warn/15 text-warn", Lemah: "bg-raised text-fg-dim" } as const;
+const Chk = ({ ok, yes, no }: { ok: boolean | null; yes: string; no: string }) => ok == null ? <span className="rounded-md bg-raised px-1.5 py-0.5 text-[10.5px] text-fg-faint">{no.split(":")[0]}: tidak ada data</span> : <span className={`rounded-md px-1.5 py-0.5 text-[10.5px] ${ok ? "bg-up/10 text-up" : "bg-warn/10 text-warn"}`}>{ok ? "✓ " + yes : "✗ " + no}</span>;
+
 function Row({ b, on }: { b: BarangFull; on: (c: string) => void }) {
   const up = b.net20 >= 0;
   return (
-    <li onClick={() => on(b.code)} className="grid cursor-pointer grid-cols-[4rem_1fr_6.5rem] items-center gap-3 border-t border-line/50 px-4 py-2.5 transition hover:bg-raised/40">
-      <div><div className="text-[14px] font-semibold">{b.code}</div><div className="truncate text-[10.5px] text-fg-faint">{b.sector ?? ""}</div></div>
-      <div><div className="h-1.5 overflow-hidden rounded-full bg-raised"><div className={`h-full rounded-full ${up ? "bg-up" : "bg-down"}`} style={{ width: `${Math.max(6, b.strength * 100)}%` }} /></div><div className="mt-1 text-[11.5px] text-fg-dim">{b.hold ? `Pemegang besar ${b.hold.lockedPct.toFixed(0)}% · beredar ≤${b.hold.floatPct.toFixed(0)}%` : "pembagian saham belum ada"}</div></div>
-      <div className={`text-right font-mono text-[12.5px] ${up ? "text-up" : "text-down"}`}>{lot(b.net20)}</div>
+    <li onClick={() => on(b.code)} className="cursor-pointer border-t border-line/50 px-4 py-3 transition hover:bg-raised/40">
+      <div className="flex items-center gap-2"><span className="text-[15px] font-semibold">{b.code}</span><span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${up ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>{up ? "DITUMPUK" : "DILEPAS"}</span><span className={`rounded-full px-2 py-0.5 text-[10.5px] ${PW[b.power]}`}>{b.power}</span><span className="ml-auto text-right font-mono text-[12.5px]"><span className={up ? "text-up" : "text-down"}>{lot(b.net20)}</span></span></div>
+      <div className="mt-1.5 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised"><div className={`h-full rounded-full ${up ? "bg-up" : "bg-down"}`} style={{ width: `${Math.max(6, Math.min(100, Math.abs(b.pct20) * 100 * 2))}%` }} /></div><span className="w-28 text-right text-[11px] text-fg-dim">{Math.abs(b.pct20 * 100).toFixed(0)}% dari volume · harga {b.ret20 >= 0 ? "+" : ""}{(b.ret20 * 100).toFixed(0)}%</span></div>
+      <div className="mt-1.5 flex flex-wrap gap-1"><Chk ok={b.agree60} yes="searah 60 hari" no="beda arah 60 hari" /><Chk ok={b.foreignAgree} yes="asing ikut" no="asing: berlawanan" />{b.hold ? <span className="rounded-md bg-raised px-1.5 py-0.5 text-[10.5px] text-fg-dim">pemegang besar {b.hold.lockedPct.toFixed(0)}% · beredar ≤{b.hold.floatPct.toFixed(0)}%</span> : <span className="rounded-md bg-raised px-1.5 py-0.5 text-[10.5px] text-fg-faint">pembagian saham belum ada</span>}</div>
+      <p className="mt-1.5 text-[12px] leading-snug text-fg-dim">{b.indikasi}</p>
     </li>
+  );
+}
+
+function Legend() {
+  return (
+    <details className="rounded-2xl border border-line bg-surface/60 px-4 py-3 text-[12.5px]" open>
+      <summary className="cursor-pointer font-medium">Cara menentukan ditumpuk atau dilepas</summary>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="rounded-xl bg-canvas/40 p-3"><div className="mb-1 font-medium text-fg">1. Parameter</div><p className="text-fg-dim">Selisih volume hari naik dan hari turun selama 20 hari, dibagi total volume. <b className="text-up">Di atas +15%</b> = ditumpuk, <b className="text-down">di bawah -15%</b> = dilepas, di antaranya = seimbang.</p></div>
+        <div className="rounded-xl bg-canvas/40 p-3"><div className="mb-1 font-medium text-fg">2. Kekuatan</div><p className="text-fg-dim"><b className="text-up">Kuat</b>: selisih ≥30% dan ada konfirmasi. <b className="text-warn">Sedang</b>: selisih ≥20% atau ada satu konfirmasi. <b>Lemah</b>: sisanya. Konfirmasi = searah dengan 60 hari, dan asing searah.</p></div>
+        <div className="rounded-xl bg-canvas/40 p-3"><div className="mb-1 font-medium text-fg">3. Indikasi</div><p className="text-fg-dim">Arti dibaca dari harga 20 hari: naik + ditumpuk = sehat; turun + ditumpuk = ditampung; naik + dilepas = waspada distribusi; turun + dilepas = tekanan jual.</p></div>
+      </div>
+    </details>
   );
 }
 
@@ -69,6 +87,7 @@ export function BarangView() {
         <div className="mt-3 flex flex-wrap gap-2 text-[11.5px] text-fg-dim"><span className="chip">{rows.length} saham likuid</span><span className="chip">pembagian saham: {r.withOwners} saham{r.ownerDate ? `, laporan ${r.ownerDate}` : ""}</span><span className="chip">arus asing: {r.flowDays} hari data</span></div>
       </div>
 
+      <Legend />
       <div className="flex flex-wrap items-center gap-2"><span className="text-[14px] font-semibold">Cek satu saham</span><input className="input w-24" value={typed} placeholder="Kode" onChange={(e) => find(e.target.value)} />{typed.length === 4 && !sel && <span className="text-[12px] text-fg-faint">{typed} tidak ada di daftar saham likuid yang dipindai.</span>}</div>
       {sel && <Detail b={sel} />}
 

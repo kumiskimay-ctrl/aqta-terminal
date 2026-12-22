@@ -16,3 +16,8 @@ test("pembagian saham: sisa = 100 - pemegang besar", () => {
   const h = holdings([{ c: "TEST", i: "A", s: "L", sh: 600, pct: 60 }, { c: "TEST", i: "B", s: "A", sh: 100, pct: 10 }]).get("TEST");
   assert.equal(h.lockedPct, 70); assert.equal(h.floatPct, 30); assert.equal(h.foreignPct, 10); assert.equal(h.shares, 1000);
 });
+test("indikasi dan kekuatan terisi, asing berlawanan terdeteksi", () => {
+  const f = Array.from({ length: 20 }, (_, i) => ({ date: `d${i}`, close: 1000, volume: 1e6, value: 1e9, freq: 100, fBuy: 0, fSell: 1e5 }));
+  const r = hitungBarang(px(true), f);
+  assert.ok(["Kuat", "Sedang", "Lemah"].includes(r.power)); assert.ok(r.indikasi.length > 10); assert.equal(r.foreignAgree, false);
+});

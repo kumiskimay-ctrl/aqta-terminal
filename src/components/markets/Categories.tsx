@@ -79,7 +79,7 @@ export function Categories() {
         <div className="flex flex-col gap-3 p-3">
           {!query && (
             <div className="grid gap-2 md:grid-cols-3">
-              <div className="rounded-xl border border-line bg-raised/40 p-3">
+              <div className="rounded-2xl border border-line bg-raised/40 p-4">
                 <p className="text-[11px] text-fg-dim">Arah pasar</p>
                 <p className="mt-1 text-lg font-semibold">
                   <span className="text-up">{movers.up} naik</span>, <span className="text-down">{movers.down} turun</span>
@@ -91,7 +91,7 @@ export function Categories() {
                 </div>
               </div>
               {([["Penguat teratas", movers.top], ["Pelemah teratas", movers.bottom]] as const).map(([title, list]) => (
-                <div key={title} className="rounded-xl border border-line bg-raised/40 p-3">
+                <div key={title} className="rounded-2xl border border-line bg-raised/40 p-4">
                   <p className="text-[11px] text-fg-dim">{title}</p>
                   {list.map((r) => (
                     <p key={r.id} className="mt-1 flex justify-between gap-3 text-[13px]">
@@ -109,7 +109,7 @@ export function Categories() {
           ) : view === "group" ? (
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {groups.map((g) => (
-                <details key={g.name} open={!!query} className="group rounded-xl border border-line bg-raised/40 p-3">
+                <details key={g.name} open={!!query} className="group rounded-2xl border border-line bg-raised/40 p-4">
                   <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
                     <span>
                       <span className="block text-[14px] font-semibold">{g.name}</span>
@@ -140,25 +140,33 @@ export function Categories() {
               ))}
             </div>
           ) : view === "bubble" ? (
-            <div className="flex flex-wrap items-center justify-center gap-2 py-2">
-              {(() => {
-                const list = rows.slice(0, 48);
-                const top = Math.sqrt(list[0]?.mcap ?? 1);
-                return list.map((r) => {
-                  const size = Math.round(60 + Math.sqrt(Math.sqrt(r.mcap ?? 0) / top) * 110);
-                  return (
-                    <div
-                      key={r.id}
-                      title={`${r.name} · ${usd(r.mcap)} · ${pct(r.ch24h)}`}
-                      className="flex flex-col items-center justify-center overflow-hidden rounded-full border-2 p-1 text-center leading-tight"
-                      style={{ width: size, height: size, background: `color-mix(in srgb, ${heatColor(r.ch24h)} 55%, transparent)`, borderColor: heatColor(r.ch24h) }}
-                    >
-                      {size > 96 && <span className="line-clamp-2 text-[11px] font-semibold">{short(r.name)}</span>}
-                      <span className={`font-mono text-[11px] font-semibold ${tone(r.ch24h)}`}>{pct(r.ch24h, 1)}</span>
-                    </div>
-                  );
-                });
-              })()}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-[11.5px] text-fg-dim">
+                <span>Ukuran gelembung = market cap sektor. Warna = perubahan 24 jam.</span>
+                <span className="flex items-center gap-2"><span>turun</span><span className="h-2 w-28 rounded-full" style={{ background: `linear-gradient(90deg, ${heatColor(-5)}, ${heatColor(0)}, ${heatColor(5)})` }} /><span>naik</span></span>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 py-2">
+                {(() => {
+                  const list = rows.slice(0, 48);
+                  const top = Math.sqrt(list[0]?.mcap ?? 1);
+                  return list.map((r) => {
+                    const size = Math.round(88 + Math.sqrt(Math.sqrt(r.mcap ?? 0) / top) * 104);
+                    const fs = size > 150 ? 14 : size > 115 ? 12.5 : 11;
+                    return (
+                      <div
+                        key={r.id}
+                        title={`${r.name} · ${usd(r.mcap)} · ${pct(r.ch24h)}`}
+                        className="flex cursor-default flex-col items-center justify-center gap-0.5 rounded-full border px-2.5 text-center transition duration-200 hover:z-10 hover:scale-[1.06] hover:shadow-xl"
+                        style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, color-mix(in srgb, ${heatColor(r.ch24h)} 42%, transparent), color-mix(in srgb, ${heatColor(r.ch24h)} 20%, transparent))`, borderColor: `color-mix(in srgb, ${heatColor(r.ch24h)} 70%, transparent)` }}
+                      >
+                        <span className="line-clamp-2 break-words font-semibold leading-[1.15] text-fg" style={{ fontSize: fs }}>{short(r.name)}</span>
+                        <span className={`font-semibold tabular-nums ${tone(r.ch24h)}`} style={{ fontSize: fs + 1 }}>{pct(r.ch24h, 1)}</span>
+                        {size > 125 && <span className="text-[10.5px] tabular-nums text-fg-dim">{usd(r.mcap)}</span>}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
             </div>
           ) : view === "heatmap" ? (
             <div>

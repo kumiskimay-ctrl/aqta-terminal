@@ -9,6 +9,7 @@ import { AiView } from "@/components/stocks/AiView";
 import { BrokerView } from "@/components/stocks/BrokerView";
 import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
+import { DossierView } from "@/components/stocks/DossierView";
 import { ChartView } from "@/components/stocks/ChartView";
 import { DetailView } from "@/components/stocks/DetailView";
 import { SourcesPanel } from "@/components/stocks/SourcesPanel";
@@ -27,7 +28,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "faktor" | "event" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -35,6 +36,7 @@ const TABS: [Tab, string][] = [
   ["grafik", "Grafik"],
   ["faktor", "Riset faktor"],
   ["event", "Event & analog"],
+  ["dossier", "Dossier"],
   ["detail", "Detail saham"],
   ["sektor", "Sektor"],
   ["volume", "Aktivitas volume"],
@@ -89,6 +91,7 @@ function StocksInner() {
       {tab === "grafik" && <ChartView />}
       {tab === "faktor" && <FactorView />}
       {tab === "event" && <EventView />}
+      {tab === "dossier" && <DossierView />}
       {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
       {tab === "volume" && <VolumeView />}

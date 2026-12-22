@@ -77,6 +77,34 @@ export function CarryTab({ coin }: { coin: string }) {
         {data && <DataTable rows={data.rows} columns={cols} rowKey={(r) => r.coin} initialSort={{ key: "a", dir: -1 }} />}
         {data && <ul className="space-y-1 border-t border-line/70 px-4 py-2.5 text-[11.5px] text-fg-dim">{data.notes.map((n) => <li key={n}>• {n}</li>)}<li>• Biaya masuk-keluar 4 sisi diasumsikan {data.costRoundTripBps} bps.</li></ul>}
       </Panel>
+      {data && (
+        <Panel title="Basis futures berjangka (kalender)" meta={`${data.dated.length} kontrak · Binance COIN-M + Deribit`}>
+          {data.dated.length === 0 ? (
+            <Notice>{data.datedNotes.join(" ") || "Belum ada data."}</Notice>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-[12.5px]">
+                <thead className="text-fg-faint"><tr><th className="px-4 py-1.5 font-medium">Kontrak</th><th className="px-2 font-medium">Jatuh tempo</th><th className="px-2 text-right font-medium">Sisa hari</th><th className="px-2 text-right font-medium">Basis</th><th className="px-4 text-right font-medium">Basis tahunan</th></tr></thead>
+                <tbody className="divide-y divide-line/60 font-mono">
+                  {data.dated.map((r) => (
+                    <tr key={`${r.source}:${r.contract}`}>
+                      <td className="px-4 py-1.5 font-sans"><span className="font-semibold">{r.contract}</span> <span className="text-[11px] text-fg-faint">{r.source}</span></td>
+                      <td className="px-2">{day(r.expiry)}</td>
+                      <td className="px-2 text-right">{r.daysToExpiry.toFixed(0)}</td>
+                      <td className={`px-2 text-right ${tone(r.basisPct)}`}>{r.basisPct.toFixed(2)}%</td>
+                      <td className={`px-4 text-right font-semibold ${tone(r.annualizedPct)}`}>{r.annualizedPct.toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <ul className="space-y-1 border-t border-line/70 px-4 py-2.5 text-[11.5px] text-fg-dim">
+            {data.datedNotes.map((n) => <li key={n}>• {n}</li>)}
+            <li>• Basis tahunan = (mark ÷ indeks − 1) × 365 ÷ sisa hari: ekstrapolasi, bukan imbal hasil terjamin. Basis positif besar = pasar condong bullish/berleverage (carry cash-and-carry); negatif = backwardation.</li>
+          </ul>
+        </Panel>
+      )}
       {ps && (
         <Panel title={`Konvergensi basis ${ps.coin} (premium index 365 hari)`}>
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">

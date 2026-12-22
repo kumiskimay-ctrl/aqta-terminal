@@ -304,7 +304,7 @@ async function reportFor(req: ReportRequest): Promise<QuantReport> {
   const times = spot.t.filter((t) => idxP.has(t));
   const spIdx = new Map(spot.t.map((t, i) => [t, i]));
   const bench = times.map((t) => { const i = spIdx.get(t)!; return i ? spot.c[i] / spot.c[i - 1] - 1 : 0; });
-  warnings.push("Hanya perpetual vs spot. Basis futures berjangka (dated) tidak tersedia di sumber ini.");
+  warnings.push("Backtest memakai perpetual vs spot. Basis futures berjangka (kuartalan) tersedia live di tab Carry, tetapi histori dated-futures tidak tersedia gratis sehingga tidak ikut di-backtest.");
   return assemble({ spec: CARRY, grid: CARRY_GRID, build: (p) => buildCarry({ spot: sp, perp: pp }, p, cost), times, bench, vol: sp.vol.filter((_, i) => idxP.has(spot.t[i])), ablations: [{ name: "Leverage perp 5×", o: { lev: 5 } }, { name: "Biaya ×2", o: { costMult: 2 } }, { name: "Tanpa biaya", o: { costMult: 0 } }], prov: [spot.prov, perpSer.prov, f.prov], warnings, req, current: (o) => ({ on: o.target[0][o.target[0].length - 1] > 0 }) }, cost);
 }
 

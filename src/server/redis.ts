@@ -93,3 +93,13 @@ export async function rIncrBy(key: string, by: number, ttlSec: number): Promise<
   memTtl.set(key, Date.now() + ttlSec * 1000);
   return n;
 }
+
+/** Tambah anggota ke set dan pastikan set kedaluwarsa (detik) agar riwayat tidak menumpuk selamanya. */
+export async function rSaddEx(key: string, member: string, ttlSec: number): Promise<void> {
+  if (redisKind() === "upstash") {
+    await remote(["SADD", key, member]);
+    await remote(["EXPIRE", key, ttlSec]);
+    return;
+  }
+  await rSadd(key, member);
+}

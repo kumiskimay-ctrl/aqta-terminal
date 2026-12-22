@@ -1,3 +1,4 @@
+import { persistWhaleEvent } from "./whaleHistory";
 import { labelOf } from "@/lib/labels";
 import { getJson } from "./cache";
 import { rpc } from "./sources";
@@ -71,6 +72,7 @@ const state = {
 function push(e: WhaleEvent) {
   if (state.events.some((x) => x.id === e.id)) return;
   state.events.unshift(e);
+  persistWhaleEvent(e);
   if (state.events.length > MAX_EVENTS) state.events.length = MAX_EVENTS;
 }
 

@@ -1,18 +1,35 @@
+import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { cronAuthorized } from "@/server/cronAuth";
 import { sanitize, saveIdxIngest } from "@/server/idxIngest";
 
 export const dynamic = "force-dynamic";
 
-/** Penerima data dari kolektor di komputer pemilik. Dijaga CRON_SECRET. */
+/** Penerima data bursa. Diterima dengan CRON_SECRET, atau INGEST_TOKEN (hanya bisa menulis data ini) dari browser di idx.co.id. */
+const ORIGIN = "https://www.idx.co.id";
+const cors = (req: NextRequest): Record<string, string> => (req.headers.get("origin") === ORIGIN ? { "access-control-allow-origin": ORIGIN, "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "POST, OPTIONS", vary: "origin" } : {});
+
+function tokenOk(req: NextRequest): boolean {
+  const t = process.env.INGEST_TOKEN;
+  if (!t) return false;
+  const given = Buffer.from(req.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${t}`);
+  return given.length === want.length && timingSafeEqual(given, want);
+}
+
+export async function OPTIONS(req: NextRequest) {
+  return new Response(null, { status: 204, headers: cors(req) });
+}
+
 export async function POST(req: NextRequest) {
-  if (!cronAuthorized(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401 });
+  const h = cors(req);
+  if (!cronAuthorized(req) && !tokenOk(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401, headers: h });
   const text = await req.text();
-  if (text.length > 2_000_000) return Response.json({ error: "Data terlalu besar." }, { status: 413 });
+  if (text.length > 4_000_000) return Response.json({ error: "Data terlalu besar." }, { status: 413, headers: h });
   let body: unknown;
-  try { body = JSON.parse(text); } catch { return Response.json({ error: "JSON tidak valid." }, { status: 400 }); }
+  try { body = JSON.parse(text); } catch { return Response.json({ error: "JSON tidak valid." }, { status: 400, headers: h }); }
   const d = sanitize(body);
-  if (!d) return Response.json({ error: "Data tidak berisi baris yang valid." }, { status: 422 });
+  if (!d) return Response.json({ error: "Data tidak berisi baris yang valid." }, { status: 422, headers: h });
   await saveIdxIngest(d);
-  return Response.json({ ok: true, date: d.date, brokers: d.brokers.length, foreign: d.foreign.length });
+  return Response.json({ ok: true, date: d.date, brokers: d.brokers.length, foreign: d.foreign.length }, { headers: h });
 }

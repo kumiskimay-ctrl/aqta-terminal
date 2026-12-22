@@ -18,5 +18,5 @@ export async function GET() {
     for (const d of days) for (const x of d.rows) { const a = m.get(x.code) ?? []; a.push({ date: d.date, close: x.close, volume: x.volume, value: x.value, freq: x.freq, fBuy: x.fBuy, fSell: x.fSell }); m.set(x.code, a); }
     return { rows: scanSignals(r.px, m), flowDays: days.length, asOf: Date.now() };
   });
-  return NextResponse.json({ status: "ready", ...out });
+  return NextResponse.json({ status: "ready", ...out.value, stale: out.stale });
 }

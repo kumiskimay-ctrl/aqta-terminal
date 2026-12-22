@@ -11,6 +11,7 @@ import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
 import { BrokerFlowView } from "@/components/stocks/BrokerFlowView";
+import { BarangView } from "@/components/stocks/BarangView";
 import { AliranView } from "@/components/stocks/AliranView";
 import { StatementsView } from "@/components/stocks/StatementsView";
 import { EagleView } from "@/components/stocks/EagleView";
@@ -40,11 +41,12 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "eagle" | "aliran" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "eagle" | "aliran" | "barang" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["eagle", "Eagle Eye"],
   ["aliran", "Aliran Dana"],
+  ["barang", "Hitung Barang"],
   ["lapkeu", "Laporan Keuangan"],
   ["ai", "AI"],
   ["screener", "Screener IDX"],
@@ -92,6 +94,7 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "Laporan Keuangan", desc: "Laba rugi, neraca, dan arus kas per kuartal: grafik tren, 10 pemeriksaan kualitas dengan penjelasan awam, skor kesehatan laporan, dan sambungan ke valuasi, arus, kepemilikan, dan Quant. Sumber gratis tidak resmi (Yahoo); cakupan emiten bisa terbatas.", status: "Tersedia" },
   { name: "Eagle Eye", desc: "Konfluensi lintas alat untuk semua saham likuid: Penilaian, Quant, Insider, pola dana, asing, sektor, setup. Bobot mengikuti bukti statistik tiap alat; meja analisis memuat bandarmologi dan inventory broker.", status: "Tersedia" },
   { name: "Aliran Dana", desc: "Feed ala on-chain dari ringkasan harian IDX: asing masuk/keluar, penyerapan, transaksi blok, dompet saham, tersambung ke KSEI dan Penilaian. Nilai asing perkiraan; butuh minimal 5 hari data ingest.", status: "Tersedia" },
+  { name: "Hitung Barang", desc: "Otomatis memperkirakan lot yang bersih ditumpuk atau dilepas (volume dan arah harga) dan membandingkannya dengan pembagian saham KSEI (pemegang >5% dan sisa beredar, batas atas). Perkiraan, bukan identitas bandar.", status: "Tersedia" },
   { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Tab Broker: transaksi tiap broker per hari (peringkat, porsi, ukuran rata-rata transaksi, lonjakan), broker stalker (pola satu broker dari hari ke hari), dan inventory asing per saham. Tab Broker Flow berisi inventory dan broker pengendali, broker stalker, fase aliran dana, HAKA/HAKI, rotasi sektor, dan musiman; bagian yang butuh broker summary per saham atau tick menunggu feed EOD (penerima data sudah siap, mode simulasi berlabel untuk mencoba). Tab Bandar & ritel mendeteksi pola akumulasi, distribusi, jejak pelaku besar, dan ritel dari harga, volume, ukuran transaksi, dan arus asing (deteksi pola, bukan identitas pelaku). Broker summary PER SAHAM (siapa menumpuk saham apa) butuh data berlisensi dan tidak ditampilkan agar tidak menyesatkan.", status: "Sebagian" },
   { name: "Conglomerate Mapping", desc: "Peta anak usaha tiap emiten dari profil IDX (tab Peta grup) dan pemegang saham di atas 5% dari KSEI: siapa pemilik besar, asing atau lokal, portofolio satu investor lintas emiten, dan perubahan harian (tab Pemilik saham). Grup keluarga yang memakai banyak entitas berbeda tidak otomatis tergabung.", status: "Tersedia" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
@@ -118,6 +121,7 @@ function StocksInner() {
       <HowTo tab={tab} title={TABS.find(([id]) => id === tab)?.[1]} />
       {tab === "eagle" && <EagleView />}
       {tab === "aliran" && <AliranView />}
+      {tab === "barang" && <BarangView />}
       {tab === "lapkeu" && <StatementsView />}
       {tab === "nilai" && <VerdictView />}
       {tab === "insider" && <InsiderView />}

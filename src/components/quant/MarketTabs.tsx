@@ -134,7 +134,7 @@ export function VolTab({ coin }: { coin: string }) {
           <div className="space-y-2 p-4 text-[12.5px]">
             <p><b className="text-up">Cocok:</b> {v.recommended.join(" · ")}</p>
             {v.avoid.length > 0 && <p><b className="text-down">Hindari:</b> {v.avoid.join(" · ")}</p>}
-            <p className="text-[11.5px] text-fg-dim">Pemetaan ini aturan umum. Kebenarannya untuk aset ini dapat diuji di tab Backtest Lab (kinerja per rezim volatilitas pada setiap laporan).</p>
+            <p className="text-[11.5px] text-fg-dim">Pemetaan ini aturan umum. Kebenarannya untuk aset ini dapat diuji di tab Uji Strategi (kinerja per rezim volatilitas pada setiap laporan).</p>
           </div>
         </Panel>
       </div>

@@ -130,6 +130,18 @@ export function DetailView() {
                     <Stat k="Nilai transaksi 20 hari" v={rp(q.avgValue20)} />
                   </div>
                 </div>
+                {q.flow && (
+                  <div>
+                    <p className="mb-2 text-[12px] font-medium text-fg-dim">Tekanan beli/jual: {q.flow.verdict}. Perkiraan dari harga dan volume harian, bukan data investor asing</p>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                      <Stat k="CMF 20 hari" v={p1(q.flow.cmf20, 2)} tone={toneCls(q.flow.cmf20)} hint="Chaikin Money Flow: −1 sampai +1" />
+                      <Stat k="MFI 14" v={p1(q.flow.mfi14, 0)} hint="Money Flow Index 0–100" />
+                      <Stat k="Volume naik/turun (20 hari)" v={p1(q.flow.upDownVol20, 2)} hint="Di atas 1 = volume lebih besar pada hari naik" />
+                      <Stat k="Divergensi" v={q.flow.divergence === "bullish" ? "Bullish" : q.flow.divergence === "bearish" ? "Bearish" : "Tidak ada"} />
+                    </div>
+                    {q.flow.why.length > 0 && <ul className="mt-2 list-disc pl-5 text-[13px] text-fg-dim">{q.flow.why.map((w) => <li key={w}>{w}</li>)}</ul>}
+                  </div>
+                )}
                 {q.score && (
                   <div>
                     <p className="mb-2 text-[12px] font-medium text-fg-dim">Skor kuantitatif {q.score.total}/100: aturan transparan, bukan prediksi</p>

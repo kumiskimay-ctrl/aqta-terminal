@@ -2,6 +2,8 @@
  * Analisis kuantitatif saham dari harga harian. Murni dan deterministik; tidak ada angka karangan.
  * Semua deret berurutan dari lama ke baru. Hari bursa ≈ 252 per tahun.
  */
+import { computeMoneyFlow, type MoneyFlow } from "./moneyFlow";
+
 export interface Bars {
   t: number[]; // epoch detik
   close: number[];
@@ -157,6 +159,7 @@ export interface QuantResult {
   avgValue20: number | null;
   volRatio: number | null;
   regime: Regime;
+  flow: MoneyFlow | null;
   score: { total: number; parts: { name: string; pts: number; max: number; why: string }[] } | null;
   notes: string[];
 }
@@ -283,6 +286,7 @@ export function computeQuant(b: Bars, bench?: { t: number[]; close: number[] } |
     avgValue20: fin(val20),
     volRatio: avgVol20 > 0 ? last(b.volume) / avgVol20 : null,
     regime: regimeOf(price, sma(c, 50), s200),
+    flow: computeMoneyFlow(b),
   };
   return { ...base, score: quantScore(base), notes };
 }

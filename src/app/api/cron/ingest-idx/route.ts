@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { cronAuthorized } from "@/server/cronAuth";
 import { saveFlowDayFromBody } from "@/server/flowDaily";
+import { buildEdges, sanitizeGroups, saveGroups } from "@/server/idxGroups";
 import { sanitize, saveIdxIngest } from "@/server/idxIngest";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,9 @@ export async function POST(req: NextRequest) {
   if (text.length > 4_000_000) return Response.json({ error: "Data terlalu besar." }, { status: 413, headers: h });
   let body: unknown;
   try { body = JSON.parse(text); } catch { return Response.json({ error: "JSON tidak valid." }, { status: 400, headers: h }); }
+  const gb = body as { groups?: unknown; groupsDone?: unknown } | null;
+  if (gb?.groups) { const gs = sanitizeGroups(gb.groups); await saveGroups(gs); return Response.json({ ok: true, groups: gs.length }, { headers: h }); }
+  if (gb?.groupsDone) return Response.json({ ok: true, ...(await buildEdges()) }, { headers: h });
   const fd = (body as { flowDay?: { date?: unknown; data?: unknown } } | null)?.flowDay;
   if (fd) {
     try { return Response.json({ ok: true, flowDay: await saveFlowDayFromBody(String(fd.date), { data: fd.data }) }, { headers: h }); }

@@ -18,3 +18,9 @@ test("sinyal bertentangan ditandai conflict", () => {
   const v = verdict({ ...base, pe: 8, secPe: 14, regime: "Downtrend kuat", avgValue: 5e10, vol60: 0.2, foreignNetPct: 0, checks: [{ level: "ok", name: "a" }, { level: "ok", name: "b" }, { level: "ok", name: "c" }] });
   assert.equal(v.conflict, true);
 });
+
+test("pertumbuhan kinerja: berbalik rugi=turun, naik berturut=naik", () => {
+  const up = verdict({ ...base, growth: { revYoY: 0.2, niYoY: 0.4, turnaround: null, streakUp: 3, nmDelta: 0.02 } }).dims.find((d) => d.id === "growth");
+  const dn = verdict({ ...base, growth: { revYoY: -0.2, niYoY: null, turnaround: "laba→rugi", streakUp: 0, nmDelta: -0.03 } }).dims.find((d) => d.id === "growth");
+  assert.ok(up.score > 0.8); assert.ok(dn.score < -1); assert.equal(verdict(base).dims.find((d) => d.id === "growth").score, null);
+});

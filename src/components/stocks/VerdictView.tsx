@@ -7,7 +7,9 @@ import { f2, pc, tone, big } from "@/components/quant/fmt";
 import type { Verdict } from "@/lib/stocks/verdict";
 import type { BoardRow } from "@/server/verdictData";
 
-type Detail = { code: string; name: string; sector: string | null; at: number; verdict: Verdict; insider: { name: string; status: string; action: "BUY" | "SELL"; prevShares: number; curShares: number; delta: number; pct: number | null; estValue: number | null }[]; ownersDate: string | null; keystats: { pe: number | null; pb: number | null; dy: number | null; mcap: number | null; price: number | null; secPe: number | null; secPb: number | null; y1: number | null; ytd: number | null }; error?: string };
+import type { QAnalysis, QRow } from "@/lib/stocks/quarterly";
+import { qLabel } from "@/lib/stocks/quarterly";
+type Detail = { quarterly: { rows: QRow[]; analysis: QAnalysis | null; source: string; at: number } | null; code: string; name: string; sector: string | null; at: number; verdict: Verdict; insider: { name: string; status: string; action: "BUY" | "SELL"; prevShares: number; curShares: number; delta: number; pct: number | null; estValue: number | null }[]; ownersDate: string | null; keystats: { pe: number | null; pb: number | null; dy: number | null; mcap: number | null; price: number | null; secPe: number | null; secPb: number | null; y1: number | null; ytd: number | null }; error?: string };
 const SC: Record<string, string> = { "Condong positif": "border-up/50 bg-up/10 text-up", Netral: "border-line bg-surface text-fg", "Condong negatif": "border-down/50 bg-down/10 text-down", "Data belum cukup": "border-warn/50 bg-warn/10 text-warn" };
 const START = ["BBCA", "BBRI", "BMRI", "TLKM", "ASII", "GOTO", "ADRO", "AMMN"];
 const n0 = new Intl.NumberFormat("id-ID");
@@ -41,9 +43,26 @@ function Board({ onPick }: { onPick: (c: string) => void }) {
   );
 }
 
+
+const QL: [keyof QRow["v"], string][] = [["rev", "Total pendapatan"], ["gp", "Laba kotor"], ["op", "Laba usaha"], ["ni", "Laba bersih"], ["eps", "EPS dasar"], ["cfo", "Arus kas operasi"], ["fcf", "Arus kas bebas"], ["assets", "Total aset"], ["liab", "Total liabilitas"], ["equity", "Total ekuitas"], ["cash", "Kas"], ["debt", "Total utang"]];
+const QT: Record<string, string> = { bagus: "text-up", waspada: "text-down", info: "text-fg-dim" };
+function Quarterly({ q }: { q: Detail["quarterly"] }) {
+  if (!q) return <Panel title="Laporan keuangan per kuartal"><Notice>Sumber gratis tidak punya laporan kuartalan untuk saham ini (cakupan emiten IDX di sumber ini terbatas). Penilaian memakai dimensi lain.</Notice></Panel>;
+  const cols = q.rows.slice(0, 6); const a = q.analysis;
+  return (
+    <Panel title="Laporan keuangan per kuartal" meta={`${q.source} · ${q.rows.length} kuartal`}>
+      {a && <div className="border-b border-line/60 px-4 py-3"><p className="text-[13.5px] font-semibold">{a.conclusion}</p><ul className="mt-1.5 space-y-0.5 text-[12.5px]">{a.points.map((p) => <li key={p.text} className={QT[p.tone]}>• <span className="text-fg-dim">{p.text}</span></li>)}</ul></div>}
+      <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-[12.5px]"><thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal"> </th>{cols.map((c) => <th key={c.date} className="text-right font-normal">{qLabel(c.date)}</th>)}</tr></thead>
+        <tbody>{QL.filter(([k]) => cols.some((c) => c.v[k] != null)).map(([k, nm]) => <tr key={k} className="border-t border-line/60"><td className="px-4 py-1.5 text-fg-dim">{nm}</td>{cols.map((c) => { const v = c.v[k]; return <td key={c.date} className={`text-right font-mono ${v != null && v < 0 ? "text-down" : ""}`}>{v == null ? "–" : k === "eps" ? v.toFixed(2) : `${v < 0 ? "(" : ""}${big(Math.abs(v))}${v < 0 ? ")" : ""}`}</td>; })}</tr>)}</tbody></table></div>
+      <p className="border-t border-line/60 px-4 py-2 text-[11.5px] text-fg-faint">Sumber tidak resmi dan cakupannya bisa tidak lengkap atau tertunda; cocokkan dengan laporan di idx.co.id sebelum memutuskan. Angka dalam rupiah (K = ribu, M = juta, B = miliar, T = triliun).</p>
+    </Panel>
+  );
+}
+
 export function VerdictView() {
   const router = useRouter();
-  const [code, setCode] = useState("BBCA"); const [text, setText] = useState("BBCA");
+  const k0 = typeof window !== "undefined" ? (new URLSearchParams(window.location.search).get("kode") ?? "").toUpperCase().slice(0, 4) : "";
+  const [code, setCode] = useState(/^[A-Z]{4}$/.test(k0) ? k0 : "BBCA"); const [text, setText] = useState(/^[A-Z]{4}$/.test(k0) ? k0 : "BBCA");
   const { d, e } = useJson<Detail>(`/api/stocks/verdict?code=${code}`);
   const v = d?.verdict;
   return (
@@ -64,8 +83,9 @@ export function VerdictView() {
           <Panel title="Risiko & yang melemahkan"><ul className="space-y-1 p-4 text-[12.5px]">{v.risks.length ? v.risks.map((x) => <li key={x} className="text-fg-dim">• {x}</li>) : <li className="text-fg-faint">Tidak ada faktor yang menonjol negatif.</li>}</ul></Panel>
           <Panel title="Pantau & pembatal skenario"><ul className="space-y-1 p-4 text-[12.5px]">{v.watch.map((x) => <li key={x} className="text-fg-dim">• {x}</li>)}</ul></Panel>
         </div>
-        <Panel title="Rincian tujuh dimensi" meta="skor -2 sampai +2, bobot berbeda"><div className="divide-y divide-line/60">{v.dims.map((x) => (
+        <Panel title="Rincian delapan dimensi" meta="skor -2 sampai +2, bobot berbeda"><div className="divide-y divide-line/60">{v.dims.map((x) => (
           <div key={x.id} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[170px_140px_1fr]"><div><div className="text-[13px] font-medium">{x.name}</div><div className="text-[11px] text-fg-faint">bobot {x.weight} · {x.source}</div></div><div className="flex items-center gap-2">{dimBar(x.score)}<span className={`font-mono text-[12px] ${tone(x.score)}`}>{x.score == null ? "" : f2(x.score)}</span></div><ul className="text-[12.5px] text-fg-dim">{x.why.length ? x.why.map((w) => <li key={w}>{w}</li>) : <li className="text-fg-faint">Tidak ada data untuk dinilai.</li>}</ul></div>))}</div></Panel>
+        <Quarterly q={d.quarterly} />
         <div className="grid gap-3 lg:grid-cols-2">
           <Panel title="Statistik kunci" meta="dari screener, bukan laporan lengkap"><dl className="grid grid-cols-2 gap-x-4 gap-y-1 p-4 text-[12.5px]">{([["PER", d.keystats.pe == null ? "–" : `${f2(d.keystats.pe, 1)}×`, d.keystats.secPe == null ? "" : `sektor ${f2(d.keystats.secPe, 1)}×`], ["PBV", d.keystats.pb == null ? "–" : `${f2(d.keystats.pb)}×`, d.keystats.secPb == null ? "" : `sektor ${f2(d.keystats.secPb)}×`], ["Dividen", d.keystats.dy == null ? "–" : `${f2(d.keystats.dy, 1)}%`, ""], ["Kapitalisasi", d.keystats.mcap == null ? "–" : `Rp${big(d.keystats.mcap)}`, ""], ["Return YTD", d.keystats.ytd == null ? "–" : `${f2(d.keystats.ytd, 1)}%`, ""], ["Return 1 th", d.keystats.y1 == null ? "–" : `${f2(d.keystats.y1, 1)}%`, ""]] as const).map(([k, val, sub]) => <div key={k} className="flex justify-between border-b border-line/40 py-1"><dt className="text-fg-dim">{k}</dt><dd className="font-mono">{val} <span className="text-[11px] text-fg-faint">{sub}</span></dd></div>)}</dl></Panel>
           <Panel title="Perubahan pemegang >5% (gaya insider)" meta={d.ownersDate ? `KSEI ${d.ownersDate}` : "belum ada data"}>

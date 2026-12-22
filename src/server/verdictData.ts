@@ -9,6 +9,7 @@ import { loadIdx } from "./idxData";
 import { loadOwners } from "./idxOwners";
 import { rGet } from "./redis";
 import { loadDetail } from "./stockDetail";
+import { loadQuarterly, quarterlyAnalysis } from "./quarterly";
 import { loadLinked } from "./stockLinks";
 import { loadLab } from "./stockQuantLab";
 
@@ -22,6 +23,7 @@ async function compositeOf(code: string): Promise<{ rank: number | null; verdict
 /** Penilaian mendalam satu saham. Di-cache 15 menit dan dipakai bersama semua pengguna. */
 export function loadVerdict(code: string) {
   return cached(`verdict:${code}`, 15 * 60_000, async () => {
+    const qtr = await loadQuarterly(code).catch(() => null);
     const [det, lab, lk, comp, days] = await Promise.all([loadDetail(code), loadLab(code).then((x) => x.value).catch(() => null), loadLinked(code).catch(() => null), compositeOf(code), loadFlowDays().catch(() => [])]);
     if (!det) return null;
     const row = det.row, q = det.quant, i = empty(code);
@@ -35,10 +37,12 @@ export function loadVerdict(code: string) {
     try { const p = await fetchPx(code, row.sector); const s = stockSignal(p, rows, null); if (s) i.signal = s.label; } catch { /* sinyal opsional */ }
     const hs = lk?.owners?.holders ?? []; i.ownerUp = hs.filter((h) => (h.delta ?? 0) > 0).length; i.ownerDown = hs.filter((h) => (h.delta ?? 0) < 0).length;
     if (lab) { const bh = lab.buyHold.oos.sharpe; i.stratBeat = { beat: lab.strategies.filter((s) => s.oos.sharpe > bh && s.oos.totalReturn > 0).length, total: lab.strategies.length }; }
+    const qa = qtr?.rows.length ? quarterlyAnalysis(qtr.rows) : null;
+    if (qa) i.growth = { revYoY: qa.revYoY, niYoY: qa.niYoY, turnaround: qa.turnaround, streakUp: qa.streakUp, nmDelta: qa.nm != null && qa.nmPrev != null ? qa.nm - qa.nmPrev : null };
     i.compositeRank = comp.rank; i.compositeVerdict = comp.verdict;
     const insider = (lk?.owners?.holders ?? []).filter((h) => h.delta != null && h.delta !== 0).map((h) => ({ name: h.i, status: h.s, action: (h.delta ?? 0) > 0 ? "BUY" : "SELL", prevShares: h.sh - (h.delta ?? 0), curShares: h.sh, delta: h.delta ?? 0, pct: h.pct, estValue: row.price ? Math.abs(h.delta ?? 0) * row.price : null }));
     const keystats = { pe: row.pe, pb: row.pb, dy: row.dy, mcap: row.mcap, price: row.price, secPe: i.secPe, secPb: i.secPb, y1: row.y1, ytd: row.ytd };
-    return { code, name: row.name, sector: row.sector, at: Date.now(), verdict: verdict(i), insider, ownersDate: lk?.owners?.date ?? null, keystats, input: i };
+    return { code, name: row.name, sector: row.sector, at: Date.now(), verdict: verdict(i), quarterly: qtr && qtr.rows.length ? { rows: qtr.rows, analysis: qa, source: qtr.source, at: qtr.at } : null, insider, ownersDate: lk?.owners?.date ?? null, keystats, input: i };
   });
 }
 

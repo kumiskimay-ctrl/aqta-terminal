@@ -1,5 +1,5 @@
 /**
- * Penilaian sistematis satu saham: tujuh dimensi, tiap dimensi skor -2..+2 dari aturan eksplisit,
+ * Penilaian sistematis satu saham: delapan dimensi, tiap dimensi skor -2..+2 dari aturan eksplisit,
  * dirata-ratakan berbobot HANYA dari dimensi yang datanya ada. Bukan nasihat investasi dan tidak personal.
  */
 export interface VerdictInput {
@@ -12,6 +12,7 @@ export interface VerdictInput {
   ownerUp: number; ownerDown: number;
   stratBeat: { beat: number; total: number } | null; compositeRank: number | null; compositeVerdict: string | null;
   support: number | null; resistance: number | null; sma200: number | null;
+  growth?: { revYoY: number | null; niYoY: number | null; turnaround: "rugi→laba" | "laba→rugi" | null; streakUp: number; nmDelta: number | null } | null;
 }
 export interface Dim { id: string; name: string; weight: number; score: number | null; why: string[]; source: string }
 export type Stance = "Condong positif" | "Netral" | "Condong negatif" | "Data belum cukup";
@@ -55,6 +56,16 @@ export function verdict(i: VerdictInput): Verdict {
     if (ok(i.foreignNetPct)) { s.push(i.foreignNetPct > 0.02 ? 1 : i.foreignNetPct < -0.02 ? -1 : 0); w.push(`Asing ${i.foreignNetPct >= 0 ? "beli" : "jual"} bersih ${(Math.abs(i.foreignNetPct) * 100).toFixed(1)}% dari volume`); }
     if (i.signal) { s.push(i.signal === "Akumulasi" ? 1 : i.signal === "Distribusi" ? -1 : 0); w.push(`Pola harga-volume: ${i.signal}`); }
     dims.push({ id: "flow", name: "Arus dana", weight: 1, score: s.length ? clamp(mean(s)) : null, why: w, source: "Ringkasan Saham IDX, pola harga-volume" }); }
+  // 5b. Pertumbuhan kinerja (laporan kuartalan)
+  { const w: string[] = [], s: number[] = []; const gr = i.growth;
+    if (gr) {
+      if (ok(gr.revYoY)) { s.push(gr.revYoY > 0.15 ? 1.5 : gr.revYoY > 0.05 ? 0.75 : gr.revYoY < -0.1 ? -1.5 : gr.revYoY < 0 ? -0.5 : 0); w.push(`Pendapatan ${(gr.revYoY * 100).toFixed(1)}% YoY`); }
+      if (gr.turnaround === "rugi→laba") { s.push(1.5); w.push("Berbalik dari rugi ke laba"); } else if (gr.turnaround === "laba→rugi") { s.push(-2); w.push("Berbalik dari laba ke rugi"); }
+      else if (ok(gr.niYoY)) { s.push(gr.niYoY > 0.2 ? 1.5 : gr.niYoY > 0.05 ? 0.75 : gr.niYoY < -0.2 ? -1.5 : gr.niYoY < 0 ? -0.5 : 0); w.push(`Laba bersih ${(gr.niYoY * 100).toFixed(1)}% YoY`); }
+      if (gr.streakUp >= 2) { s.push(0.5); w.push(`Laba naik ${gr.streakUp} kuartal berturut-turut`); }
+      if (ok(gr.nmDelta) && Math.abs(gr.nmDelta) > 0.01) { s.push(gr.nmDelta > 0 ? 0.5 : -0.5); w.push(`Margin bersih ${gr.nmDelta > 0 ? "naik" : "turun"} ${(Math.abs(gr.nmDelta) * 100).toFixed(1)} poin`); }
+    }
+    dims.push({ id: "growth", name: "Pertumbuhan kinerja", weight: 1.25, score: s.length ? clamp(mean(s)) : null, why: w, source: "Laporan kuartalan (Yahoo, tidak resmi)" }); }
   // 6. Kepemilikan
   { const w: string[] = []; let sc: number | null = null;
     if (i.ownerUp + i.ownerDown > 0) { sc = i.ownerUp > i.ownerDown ? 1 : i.ownerDown > i.ownerUp ? -1 : 0; w.push(`Pemegang >5%: ${i.ownerUp} menambah, ${i.ownerDown} mengurangi`); }

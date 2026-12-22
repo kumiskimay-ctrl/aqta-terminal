@@ -20,6 +20,7 @@ export interface CompResult {
   active: { n: number; of: number };
   oosStart: number;
   boot: { meanExcess: number; lo: number; hi: number; pPos: number; n: number };
+  decay: { status: "HEALTHY" | "WATCH" | "DECAYING" | "INVALIDATED" | "DATA KURANG"; recent: number; prior: number; nRecent: number; reason: string };
   psr: number | null; trialsTotal: number;
   verdict: { label: "belum terbukti" | "indikasi lemah" | "indikasi kuat" | "tidak ada keunggulan"; reasons: string[] };
   regime: { breadth200: number | null; ret63: number | null; label: "risk-on" | "netral" | "risk-off" | "data kurang" };
@@ -143,6 +144,20 @@ export function runComposite(P: Panel, o: { trialsTotal?: number; asOf?: number;
   else if (oosEx <= 0) { label = "tidak ada keunggulan"; reasons.push(`Luar-sampel tidak mengalahkan rata-rata universe (${(oosEx * 100).toFixed(1)}%/tahun).`); }
   else reasons.push(`Unggul ${(oosEx * 100).toFixed(1)}%/tahun tetapi tidak lolos uji bootstrap (peluang ${(boot.pPos * 100).toFixed(0)}%).`);
   reasons.push(`Sampel luar-sampel hanya ${boot.n} periode rebalance; hasil sedikit periode mudah menipu.`);
+  // monitor peluruhan: selisih return 8 periode terakhir vs periode sebelumnya (aturan terukur)
+  const allEx = wm.equal.map((q, i) => q - bench[i]);
+  const NR = Math.min(8, Math.floor(allEx.length / 3));
+  const recent = NR >= 4 ? mean(allEx.slice(-NR)) * ppy : NaN, prior = NR >= 4 ? mean(allEx.slice(0, -NR)) * ppy : NaN;
+  const sdEx = sdv(allEx.slice(0, -NR || undefined));
+  const zRecent = Number.isFinite(recent) && sdEx > 0 ? (mean(allEx.slice(-NR)) / (sdEx / Math.sqrt(NR))) : NaN;
+  let dStatus: CompResult["decay"]["status"] = "DATA KURANG", dReason = "Riwayat rebalance terlalu pendek untuk menilai peluruhan.";
+  if (Number.isFinite(recent)) {
+    if (prior <= 0 && recent <= 0) { dStatus = "INVALIDATED"; dReason = "Tidak unggul sejak awal maupun belakangan ini."; }
+    else if (recent < 0 && zRecent < -2) { dStatus = "INVALIDATED"; dReason = `Keunggulan berbalik negatif signifikan (z ${zRecent.toFixed(1)}).`; }
+    else if (recent < prior * 0.5 && recent < 0) { dStatus = "DECAYING"; dReason = "Kinerja terbaru negatif dan kurang dari separuh rata-rata historis."; }
+    else if (recent < prior * 0.5) { dStatus = "WATCH"; dReason = "Keunggulan terbaru kurang dari separuh rata-rata historis."; }
+    else { dStatus = "HEALTHY"; dReason = "Keunggulan terbaru sebanding dengan historisnya."; }
+  }
   // sekarang
   const iNow = n - 1;
   const jNow = idxs.length; // semua IC yang selesai sebelum sekarang dipakai
@@ -187,7 +202,7 @@ export function runComposite(P: Panel, o: { trialsTotal?: number; asOf?: number;
     version: "aqta-composite-1.0", asOf: o.asOf ?? Date.now(), cfg, universe: { n: K, from: P.dates[0], to: P.dates[n - 1] },
     weightsNow: FACTORS.map((F, fi) => ({ id: F.id, name: F.name, w: wNow[fi].w, pastIc: wNow[fi].m, pastT: wNow[fi].t })),
     perf: perfAll, curve: { dates, equal: cum(wm.equal), invvol: cum(wm.invvol), voltarget: cum(wm.voltarget), bench: cum(bench) },
-    active: { n: activeN, of: idxs.length }, oosStart: dates[split] ?? 0, boot, psr, trialsTotal, verdict: { label, reasons },
+    active: { n: activeN, of: idxs.length }, decay: { status: dStatus, recent, prior, nRecent: NR, reason: dReason }, oosStart: dates[split] ?? 0, boot, psr, trialsTotal, verdict: { label, reasons },
     regime: { breadth200: breadth, ret63: m63, label: regimeLabel }, picks, portfolios,
     limits: [
       "Bobot faktor dilatih walk-forward: hanya IC yang return majunya sudah selesai sebelum tanggal rebalance. Faktor tanpa bukti diberi bobot nol.",

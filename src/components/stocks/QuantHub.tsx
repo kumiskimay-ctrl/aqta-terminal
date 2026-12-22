@@ -65,6 +65,7 @@ export function QuantHub() {
           <span className="text-[13px] opacity-90">{v.line}</span>
           <span className={`ml-auto text-[12.5px] ${REGIME[x.regime.label]}`}>Rezim pasar: {x.regime.label}{x.regime.breadth200 != null ? ` · ${pc(x.regime.breadth200, 0)} saham di atas SMA200` : ""}</span>
         </div>
+        <p className="mt-2 text-[12.5px]"><span className="chip mr-2">Peluruhan: {x.decay.status}</span><span className="text-fg-dim">{x.decay.reason}{Number.isFinite(x.decay.recent) ? ` Terbaru ${pc(x.decay.recent, 1)}/th vs sebelumnya ${pc(x.decay.prior, 1)}/th (${x.decay.nRecent} periode).` : ""}</span></p>
         <ul className="mt-2 space-y-0.5 text-[12.5px] text-fg-dim">{x.verdict.reasons.map((s) => <li key={s}>• {s}</li>)}</ul>
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">

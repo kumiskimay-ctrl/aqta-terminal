@@ -30,3 +30,7 @@ test("drift persisten: strategi aktif dan mengalahkan universe luar-sampel; pick
   assert.ok(r.picks.length >= 10 && r.portfolios.length === 4);
   assert.ok(Math.abs(r.portfolios[2].w.reduce((a, b) => a + b.w, 0) - 1) < 1e-6);
 });
+test("monitor peluruhan terisi dengan status valid", () => {
+  const r = runComposite(buildPanel(make(60, 1700, true)), { trialsTotal: 7 });
+  assert.ok(["HEALTHY", "WATCH", "DECAYING", "INVALIDATED", "DATA KURANG"].includes(r.decay.status));
+});

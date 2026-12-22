@@ -1,6 +1,25 @@
 "use client";
 
 const TEXT: Record<string, { what: string; read: string; limit: string }> = {
+  ringkasan: { what: "Gambaran pasar saham hari ini: indeks, saham yang paling bergerak, sektor, dan arus asing dalam satu layar.", read: "Mulai dari indeks dan lebar pasar (berapa saham naik dibanding turun), lalu lihat sektor dan saham yang menonjol.", limit: "Data harian dari IDX dan sumber publik; bukan sinyal beli atau jual." },
+  screener: { what: "Menyaring seluruh saham IDX berdasarkan harga, nilai transaksi, valuasi, dan perubahan harga.", read: "Pilih filter, urutkan kolom dengan klik judulnya, klik baris untuk membuka detail saham.", limit: "Hanya menyaring; hasilnya bukan rekomendasi." },
+  ai: { what: "Analisis AI yang menafsirkan data terverifikasi (harga, berita, makro) menjadi ringkasan yang mudah dibaca.", read: "Baca ringkasan dulu, lalu cek angka dan sumber di bawahnya. AI hanya menafsirkan data yang ada.", limit: "Penafsiran AI bisa keliru; selalu bandingkan dengan data aslinya." },
+  grafik: { what: "Grafik harga saham dengan indikator teknikal untuk melihat tren dan area harga penting.", read: "Pilih kode dan rentang waktu, lalu nyalakan indikator seperlunya.", limit: "Pola grafik tidak menjamin arah harga." },
+  sektor: { what: "Kekuatan tiap sektor: mana yang memimpin, melemah, atau mulai membaik.", read: "Sektor yang kuat dan sedang naik biasanya menarik arus dana; cek saham unggulannya di bawah.", limit: "Rotasi sektor adalah gambaran masa lalu, bukan ramalan." },
+  volume: { what: "Saham dengan aktivitas volume tidak biasa dibanding rata-rata hariannya.", read: "Volume tinggi dengan harga naik berarti minat beli; dengan harga turun berarti tekanan jual.", limit: "Volume tinggi sendirian bukan sinyal beli." },
+  arus: { what: "Arus beli dan jual investor asing per saham dari ringkasan harian IDX.", read: "Lihat saham dengan arus bersih besar dan beruntun beberapa hari.", limit: "Nilai asing adalah perkiraan dari lot bersih dikali harga penutupan." },
+  peluang: { what: "Daftar ide yang diurutkan dengan skor transparan (valuasi, momentum, dividen, likuiditas).", read: "Baca alasan dan risiko di tiap kartu sebelum melihat skornya.", limit: "Skor dari data screener, bukan analisis fundamental mendalam." },
+  valuasi: { what: "Estimasi nilai wajar otomatis dengan beberapa metode: DCF, PER/PBV sektor, dan skenario bear, base, bull.", read: "Bandingkan rentang nilai wajar dengan harga sekarang; asumsi sistem ditampilkan.", limit: "Estimasi sangat bergantung pada asumsi." },
+  forensik: { what: "Memeriksa kualitas laporan keuangan: tanda-tanda laba yang kurang sehat atau tidak didukung kas.", read: "Cari butir yang berwarna merah dan baca penjelasannya.", limit: "Tanda peringatan bukan bukti kecurangan." },
+  berita: { what: "Berita pasar saham terkini dengan analisis sentimen.", read: "Baca sentimen bersama sumber beritanya.", limit: "Sentimen otomatis bisa meleset." },
+  makro: { what: "Data makro (kurs, suku bunga, komoditas) yang memengaruhi pasar saham.", read: "Perhatikan arah perubahan, bukan hanya angkanya.", limit: "Hubungan makro dengan saham tidak selalu stabil." },
+  movers: { what: "Saham yang naik dan turun paling besar hari ini.", read: "Cek nilai transaksinya agar tidak tertipu saham sepi.", limit: "Pergerakan satu hari bukan tren." },
+  kalkulator: { what: "Kalkulator posisi dan hasil investasi.", read: "Isi angka Anda sendiri; hasil dihitung langsung di browser.", limit: "Hanya hitungan, bukan saran." },
+  janji: { what: "Melacak janji target manajemen dari dokumen resmi dan membandingkannya dengan realisasi, otomatis.", read: "Lihat skor kredibilitas, lalu baris janji yang meleset atau tercapai.", limit: "Target diekstrak otomatis dari dokumen; bisa ada yang terlewat." },
+  narasi: { what: "Membandingkan cerita yang digaungkan perusahaan (AI, EV, nikel, dan lain-lain) dengan bukti bisnis nyata di dokumen resmi.", read: "Jarak besar antara narasi dan bukti adalah peringatan.", limit: "Dibaca otomatis dari dokumen yang tersedia." },
+  pemilik: { what: "Pemegang saham di atas 5% dari data KSEI dan perubahannya.", read: "Pilih emiten untuk melihat siapa pemilik besar dan bagaimana posisinya berubah.", limit: "Data terbit berkala, bukan real-time." },
+  grup: { what: "Peta grup usaha: emiten mana saja yang dimiliki pemilik yang sama.", read: "Klik grup untuk melihat anggotanya.", limit: "Hubungan dari data kepemilikan publik." },
+  detail: { what: "Profil lengkap satu saham: harga, valuasi, dan data kunci.", read: "Ketik kode saham di kotak pencarian.", limit: "Data publik dengan jeda." },
   kepemilikan: { what: "Mengolah laporan KSEI pemegang saham ≥1%: struktur pemilik tiap emiten, jaringan pemilik antar emiten, perubahan posisi bulanan, dugaan saham treasuri, dan porsi saham warkat.", read: "Mulai dari satu emiten: lihat siapa pemegang terbesar, berapa persen di luar ≥1%, lalu buka Jaringan untuk melihat pemilik yang sama di emiten lain. Unggah dua laporan atau lebih untuk melihat siapa menambah atau melepas.", limit: "Hanya pemegang ≥1% yang dilaporkan, per bulan. Treasuri hanya dugaan dari nama. Nama pemilik yang ditulis berbeda tidak otomatis tergabung. Bukan transaksi harian.", },
   intel: { what: "Tiga alat what-if: simulasi skenario makro (kurs, bunga, komoditas, volume) terhadap laba, perambatan guncangan antar emiten lewat hubungan pelanggan dan pemasok, dan deteksi anomali laporan kuartalan.", read: "Skenario: isi eksposur emiten dulu, baru geser guncangan; hasilnya bergantung pada eksposur itu. Lintas emiten: isi hubungan dari laporan tahunan. Anomali: tanda yang layak ditelusuri, bukan bukti manipulasi.", limit: "Hitungan orde pertama dan linear. Titik awal eksposur adalah tebakan umum. Rantai pasok tidak punya sumber data gratis sehingga diisi manual. Butuh laporan kuartalan minimal 4 periode.", },
   eagle: { what: "Memindai semua saham likuid dengan seluruh alat sekaligus, lalu menampilkan saham yang didukung banyak sumber independen (penilaian, Quant, insider, pola dana, asing, sektor, setup).", read: "Mulai dari meter edge: alat yang belum terbukti diberi bobot kecil. Lalu baca kartu: makin banyak sumber sejalan, makin kuat. Tanda ⚠ menunjukkan sinyal yang bertentangan.", limit: "Penyaring, bukan prediksi. Sinyal yang sejalan tidak menjamin harga naik, dan bukan nasihat investasi." },
@@ -18,15 +37,22 @@ const TEXT: Record<string, { what: string; read: string; limit: string }> = {
   broker: { what: "Total transaksi tiap broker dan arus bersih asing per saham.", read: "Broker dengan skor tinggi sedang jauh lebih aktif dari biasanya. Itu bukan berarti mereka membeli saham tertentu.", limit: "IDX tidak menerbitkan data broker per saham secara gratis; sistem tidak mengarangnya." },
 };
 
-export function HowTo({ tab }: { tab: string }) {
+export function HowTo({ tab, title }: { tab: string; title?: string }) {
   const t = TEXT[tab];
   if (!t) return null;
   return (
-    <details className="mb-3 rounded-2xl border border-line bg-surface px-4 py-2 text-[12.5px] text-fg-dim">
-      <summary className="cursor-pointer text-tick">Cara memahami halaman ini</summary>
-      <p className="mt-1.5"><span className="font-medium text-fg">Apa ini: </span>{t.what}</p>
-      <p className="mt-1"><span className="font-medium text-fg">Cara membaca: </span>{t.read}</p>
-      <p className="mt-1"><span className="font-medium text-fg">Batasnya: </span>{t.limit}</p>
-    </details>
+    <header className="rounded-2xl border border-line bg-surface/60 px-5 py-3.5">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {title && <h1 className="text-[16px] font-semibold">{title}</h1>}
+        <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-fg-dim">{t.what}</p>
+      </div>
+      <details className="group mt-2">
+        <summary className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-tick hover:underline">Cara membaca dan batasnya</summary>
+        <div className="mt-2 grid gap-2 text-[12.5px] leading-relaxed sm:grid-cols-2">
+          <div className="rounded-xl bg-canvas/40 p-3"><div className="mb-1 text-[11.5px] font-medium text-fg">Cara membaca</div><p className="text-fg-dim">{t.read}</p></div>
+          <div className="rounded-xl bg-canvas/40 p-3"><div className="mb-1 text-[11.5px] font-medium text-warn">Batasnya</div><p className="text-fg-dim">{t.limit}</p></div>
+        </div>
+      </details>
+    </header>
   );
 }

@@ -115,7 +115,7 @@ function StocksInner() {
       {tab === "screener" && <IdxScreener />}
       {tab === "ai" && <AiView />}
       {tab === "grafik" && <ChartView />}
-      <HowTo tab={tab} />
+      <HowTo tab={tab} title={TABS.find(([id]) => id === tab)?.[1]} />
       {tab === "eagle" && <EagleView />}
       {tab === "aliran" && <AliranView />}
       {tab === "lapkeu" && <StatementsView />}

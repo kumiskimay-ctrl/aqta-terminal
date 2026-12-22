@@ -23,7 +23,7 @@ export const KEY = {
   watch: "aqta:narr:watch:v1",
   hits: "aqta:narr:hits:v1",
   res: (code: string) => `aqta:narr:res:v1:${code}`,
-  doc: (url: string) => `aqta:narr:doc:v1:${sha(url)}`,
+  doc: (url: string) => `aqta:narr:doc:v2:${sha(url)}`,
 };
 const KEYWORDS = ["Laporan Tahunan", "Paparan Publik", "Laporan Keuangan"];
 const MAX_PDF = 20 * 1024 * 1024;
@@ -184,6 +184,7 @@ export async function processTicker(code: string, ctx: RunCtx): Promise<{ partia
     docs: digests.map((d) => ({ title: d.title, url: d.url, kind: d.kind, year: d.year, at: d.at, pages: d.pages, chars: d.chars })),
     errors: errors.slice(0, 6),
     themes,
+    promises: digests.flatMap((d) => (d.promises ?? []).map((c) => ({ ...c, docTitle: d.title, docKind: d.kind, docAt: d.at, docUrl: d.url }))).slice(0, 60),
     signals: { news30d, excess3m: excess3m(ctx.rows, code) },
   };
   await rSetEx(KEY.res(code), JSON.stringify(stored), 45 * DAY);

@@ -9,6 +9,7 @@
  *     sudah dibaca dan tidak menyebut tema sama sekali.
  *  4. Pilihan konservatif bila ada beberapa angka: persentase diambil yang terkecil.
  */
+import { extractPromises, type Candidate } from "./promises";
 import { sentences } from "./docText";
 import { EMPTY_EVIDENCE, THEMES, levelOf, type Dim, type Evidence, type Level, type ThemeId } from "./narrative";
 
@@ -30,6 +31,8 @@ export const docYear = (title: string): number | null => {
 export interface DocHit { page: number; quote: string; level: Level }
 /** Ringkasan satu dokumen: hanya kalimat bertema + nomor halaman. Teks penuh tidak disimpan. */
 export interface DocDigest {
+  /** janji/target berangka yang terbaca otomatis dari teks dokumen (hanya paparan publik dan laporan tahunan) */
+  promises?: Candidate[];
   url: string;
   title: string;
   kind: DocKind;
@@ -52,7 +55,9 @@ export function digestPages(meta: { url: string; title: string; at: number }, pa
       }
     }
   });
-  return { ...meta, kind: docKind(meta.title), year: docYear(meta.title), pages: pages.length, chars: pages.reduce((a, p) => a + p.length, 0), hits };
+  const kind = docKind(meta.title), year = docYear(meta.title);
+  const promises = kind === "paparan" || kind === "tahunan" ? extractPromises(pages.join("\n"), year ?? new Date(meta.at).getFullYear(), 40) : undefined;
+  return { ...meta, promises, kind, year, pages: pages.length, chars: pages.reduce((a, p) => a + p.length, 0), hits };
 }
 
 // ---------- angka ----------
@@ -244,5 +249,7 @@ export interface StoredNarrative {
   docs: StoredDoc[];
   errors: string[];
   themes: Record<ThemeId, AutoTheme>;
+  /** janji manajemen otomatis dari dokumen terbaru */
+  promises?: (Candidate & { docTitle: string; docKind: DocKind; docAt: number; docUrl: string })[];
   signals: { news30d: Record<ThemeId, number>; excess3m: number | null };
 }

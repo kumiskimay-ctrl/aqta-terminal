@@ -8,44 +8,16 @@ import type { NewsData } from "@/lib/stocks/newsApi";
 import { AiResult, useAi } from "./AiResult";
 import { NUM_INPUT, sign, toneCls, useIdx } from "./shared";
 
-type Mode = "brief" | "saham" | "tanya" | "berita" | "disclosure" | "aksi";
-const MODES: [Mode, string][] = [["brief", "Market Brief"], ["saham", "Analis Saham"], ["tanya", "Tanya AQUANT"], ["berita", "Berita"], ["disclosure", "Keterbukaan Info"], ["aksi", "Aksi Korporasi"]];
+type Mode = "brief" | "saham" | "tanya" | "berita" | "disclosure";
+const MODES: [Mode, string][] = [["brief", "Market Brief"], ["saham", "Analis Saham"], ["tanya", "Tanya AQUANT"], ["berita", "Berita"], ["disclosure", "Keterbukaan Info"]];
 const BOX = "min-h-[7rem] w-full rounded-lg border border-line-strong bg-canvas/60 p-2.5 text-[13px] outline-none transition focus:border-tick";
 const BTN = "rounded-xl bg-tick px-4 py-2 font-semibold text-canvas outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-60";
 const CHIP = "rounded-full border border-line-strong bg-panel px-3 py-1.5 text-[12.5px] text-fg-dim outline-none transition hover:border-tick hover:text-fg focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-60 aria-pressed:border-tick aria-pressed:bg-raised aria-pressed:text-fg";
 
-type Aksi = { label: string; fields: [string, string][] };
-const AKSI: Record<string, Aksi> = {
-  dividen: { label: "Dividen", fields: [["dps", "Dividen per saham (Rp)"], ["harga", "Harga saham (Rp)"]] },
-  rights: { label: "Rights issue", fields: [["saham_lama", "Rasio saham lama"], ["saham_baru", "Rasio saham baru"], ["harga_tebus", "Harga tebus (Rp)"], ["harga_cum", "Harga cum (Rp)"]] },
-  buyback: { label: "Buyback", fields: [["anggaran", "Anggaran (Rp)"], ["harga_rata2", "Harga rata-rata (Rp)"], ["saham_beredar", "Saham beredar"]] },
-  split: { label: "Stock split", fields: [["rasio", "Rasio split (mis. 5)"], ["harga", "Harga (Rp)"], ["saham_beredar", "Saham beredar"]] },
-  ipo: { label: "IPO", fields: [["harga_penawaran", "Harga penawaran (Rp)"], ["saham_ditawarkan", "Saham ditawarkan"], ["total_saham_setelah", "Total saham setelah IPO"]] },
-};
-
-/** Isian yang bisa dihitung dari data pasar begitu saham dipilih. Hasilnya perkiraan; pengguna tetap bisa mengubahnya. */
-function autofill(jenis: string, r: IdxRow): Record<string, string> {
-  const out: Record<string, string> = {};
-  const price = r.price != null && r.price > 0 ? Math.round(r.price) : null;
-  const shares = price && r.mcap ? String(Math.round(r.mcap / price)) : null;
-  if (jenis === "dividen") {
-    if (price) out.harga = String(price);
-    if (price && r.dy) out.dps = String(Math.round((price * r.dy) / 100));
-  } else if (jenis === "rights" && price) out.harga_cum = String(price);
-  else if (jenis === "buyback") {
-    if (price) out.harga_rata2 = String(price);
-    if (shares) out.saham_beredar = shares;
-  } else if (jenis === "split") {
-    if (price) out.harga = String(price);
-    if (shares) out.saham_beredar = shares;
-  }
-  return out;
-}
-
 /** Pilih saham tanpa mengetik: saham paling ramai hari ini sebagai tombol, plus pencarian opsional. */
 function StockPick({ rows, value, onPick, busy }: { rows: IdxRow[]; value: string; onPick: (code: string) => void; busy?: boolean }) {
-  const top = useMemo(() => [...rows].filter((r) => r.price != null && r.value != null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, 12), [rows]);
   const byCode = useMemo(() => new Map(rows.map((r) => [r.code, r])), [rows]);
+  const top = useMemo(() => [...rows].filter((r) => r.price != null && r.value != null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, 12), [rows]);
   const [text, setText] = useState("");
   return (
     <div className="space-y-2">
@@ -90,9 +62,6 @@ export function AiView() {
   const [brief, setBrief] = useState<(AiResponse & { date?: string; pending?: boolean }) | null>(null);
   const [kode, setKode] = useState("");
   const [q, setQ] = useState("");
-  const [teks, setTeks] = useState("");
-  const [jenis, setJenis] = useState("dividen");
-  const [vals, setVals] = useState<Record<string, string>>({});
 
   useEffect(() => {
     void fetch("/api/ai").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
@@ -120,15 +89,7 @@ export function AiView() {
     if (mode === "berita" && status?.enabled && !res && !busy) void run({ kind: "news" });
   }, [mode, status?.enabled, res, busy, run]);
 
-  const clear = (m: Mode) => { setMode(m); reset(); setKode(""); setTeks(""); setQ(""); setVals({}); };
-  const nilai = () => Object.fromEntries(Object.entries(vals).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v)]));
-  const byCode = useMemo(() => new Map(rows.map((r) => [r.code, r])), [rows]);
-  const pickAksi = (code: string, j = jenis) => {
-    setKode(code);
-    const r = byCode.get(code);
-    setVals(r ? autofill(j, r) : {});
-  };
-
+  const clear = (m: Mode) => { setMode(m); reset(); setKode(""); setQ(""); };
   const movers = useMemo(() => {
     const liquid = rows.filter((r) => (r.value ?? 0) >= 2e9 && r.ch != null);
     const up = [...liquid].sort((a, b) => b.ch! - a.ch!)[0];
@@ -228,33 +189,10 @@ export function AiView() {
               </ul>
             )}
           </Panel>
-          <details className="text-[13px]">
-            <summary className="cursor-pointer text-fg-dim hover:text-fg">Punya teks pengumuman lain? Tempel di sini</summary>
-            <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void run({ kind: "disclosure", teks }); }}>
-              <textarea value={teks} onChange={(e) => setTeks(e.target.value)} maxLength={8000} aria-label="Teks keterbukaan informasi" className={`${BOX} min-h-[10rem]`} placeholder="80 sampai 8.000 karakter. AI tidak memverifikasi keasliannya." />
-              <button type="submit" disabled={busy || teks.trim().length < 80} className={BTN}>Analisis teks ini</button>
-            </form>
-          </details>
           <AiResult res={res} busy={busy} />
         </>
       )}
 
-      {mode === "aksi" && (
-        <>
-          <Pills<string> value={jenis} onChange={(v) => { setJenis(v); setVals(byCode.get(kode) ? autofill(v, byCode.get(kode)!) : {}); }} options={Object.entries(AKSI).map(([k, v]) => [k, v.label] as [string, string])} />
-          <StockPick rows={rows} value={kode} busy={busy} onPick={(c) => pickAksi(c)} />
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run({ kind: "corpaction", jenis, kode: kode || undefined, nilai: nilai() }); }}>
-            {kode && <p className="text-[12px] text-fg-dim">Isian untuk {kode} diisi otomatis dari data pasar (perkiraan). Lengkapi angka dari pengumuman emiten.</p>}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {AKSI[jenis].fields.map(([k, label]) => (
-                <label key={k} className="block"><span className="mb-1 block truncate text-[11.5px] text-fg-dim">{label}</span><input type="number" step="any" value={vals[k] ?? ""} onChange={(e) => setVals((o) => ({ ...o, [k]: e.target.value }))} className={NUM_INPUT} /></label>
-              ))}
-            </div>
-            <button type="submit" disabled={busy} className={BTN}>Hitung dan analisis</button>
-          </form>
-          <AiResult res={res} busy={busy} />
-        </>
-      )}
     </div>
   );
 }

@@ -3,13 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
-import { flowStats, marketFlow, parseSummary, RULES, type Day, type FlowStat, type Signal } from "@/lib/stocks/flow";
+import { flowStats, marketFlow, RULES, type Day, type FlowStat, type Signal } from "@/lib/stocks/flow";
 import { unpackDay, type PackedDay } from "@/lib/stocks/flowAuto";
-import { readCsv, readXlsx } from "@/lib/stocks/sheet";
-import { clearDays, loadDays, saveDays } from "./flowStore";
+import { loadDays } from "./flowStore";
 import { DISCLAIMER, rp, sign, toneCls, useIdx } from "./shared";
 
-const IDX_PAGE = "https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ringkasan-saham";
 const SIGNALS: Signal[] = ["Akumulasi diam-diam", "Asing borong", "Jual saat harga naik", "Asing keluar", "Transaksi membesar", "Volume meledak", "Crossing besar"];
 const pct = (x: number | null, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
 const times = (x: number | null) => (x == null ? "–" : `${x.toFixed(1)}×`);
@@ -67,25 +65,6 @@ export function FlowView() {
 
   useEffect(() => { loadDays().then(setDays).catch(() => { setDays([]); setNotes(["Penyimpanan browser tidak tersedia; data hilang saat halaman ditutup."]); }); }, []);
 
-  const upload = async (files: FileList) => {
-    const out: Day[] = [];
-    const log: string[] = [];
-    for (const f of [...files]) {
-      try {
-        if (f.size > 5_000_000) throw new Error("berkas lebih dari 5 MB");
-        const table = /\.csv$/i.test(f.name) ? readCsv(await f.text()) : await readXlsx(await f.arrayBuffer());
-        const d = parseSummary(table, f.name);
-        out.push(d);
-        log.push(`${f.name}: ${d.date}, ${d.rows.length} saham`);
-      } catch (e) {
-        log.push(`${f.name}: GAGAL, ${e instanceof Error ? e.message : "tidak terbaca"}`);
-      }
-    }
-    await saveDays(out).catch(() => log.push("Gagal menyimpan ke browser."));
-    setDays((prev) => [...(prev ?? []).filter((d) => !out.some((n) => n.date === d.date)), ...out]);
-    setNotes(log);
-  };
-
   // Otomatis dan unggahan digabung per tanggal; unggahan manual menimpa bila tanggalnya sama.
   const sorted = useMemo(() => {
     const m = new Map<string, Day>();
@@ -138,16 +117,6 @@ export function FlowView() {
                 : "Data otomatis belum tersedia."}
             {auto.error && <span className="text-warn"> Catatan sumber: {auto.error}.</span>}
           </p>
-          <p className="text-[11.5px] text-fg-faint">
-            Opsional: tambah atau koreksi manual dengan unduhan dari <a href={IDX_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Ringkasan Saham di IDX</a> (centang semua kolom). Berkas yang tanggalnya sama menimpa data otomatis.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">
-              Tambah berkas manual (opsional)
-              <input type="file" multiple accept=".xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
-            </label>
-            {sorted.length > 0 && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua riwayat yang tersimpan di browser ini?")) void clearDays().then(() => { setDays([]); setNotes([]); }); }}>Hapus riwayat</button>}
-          </div>
           {notes.length > 0 && <ul className="max-h-28 overflow-auto text-[11.5px] text-fg-dim">{notes.map((n, i) => <li key={i} className={n.includes("GAGAL") ? "text-down" : ""}>{n}</li>)}</ul>}
         </div>
       </Panel>

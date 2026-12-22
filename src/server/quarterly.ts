@@ -1,4 +1,5 @@
 import { analyzeQuarters, LINES, parseTimeseries, type QRow } from "@/lib/stocks/quarterly";
+import { officialQuarterly } from "./idxFs";
 import { rGet, rSetEx } from "./redis";
 
 const TTL = 20 * 3600;
@@ -6,6 +7,7 @@ const template = () => process.env.YAHOO_TS_URL || "https://query1.finance.yahoo
 
 /** Laporan kuartalan satu emiten dari Yahoo (gratis, tidak resmi). Disimpan 20 jam dan dipakai bersama semua pengguna. */
 export async function loadQuarterly(code: string): Promise<{ rows: QRow[]; at: number; source: string } | null> {
+  const official = await officialQuarterly(code).catch(() => null); if (official && official.rows.length >= 4) return official;
   const key = `aqta:qtr:v1:${code}`; const hit = await rGet(key);
   if (hit) { try { return JSON.parse(hit); } catch { /* ambil ulang */ } }
   const now = Math.floor(Date.now() / 1000);

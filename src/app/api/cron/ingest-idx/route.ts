@@ -8,6 +8,7 @@ import { buildEdges, sanitizeGroups, saveGroups } from "@/server/idxGroups";
 import { parseBrokerCsv, type BrokerRow, type Trade } from "@/lib/stocks/brokerFlow";
 import { saveBrokerStock, saveDone } from "@/server/brokerStock";
 import { sanitize, saveIdxIngest } from "@/server/idxIngest";
+import { fsNeed, markMissing, saveFs } from "@/server/idxFs";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,10 @@ export async function POST(req: NextRequest) {
     if (!dd.stock || !dd.date || !Array.isArray(dd.trades)) return Response.json({ error: "doneDetail tidak valid." }, { status: 422, headers: h });
     await saveDone(dd.stock.toUpperCase(), dd.date, dd.trades); return Response.json({ ok: true, trades: dd.trades.length }, { headers: h });
   }
+  const fsb = body as { fsNeed?: unknown; fsFile?: unknown; fsMissing?: unknown } | null;
+  if (fsb?.fsNeed) return Response.json({ ok: true, todo: await fsNeed(Number(fsb.fsNeed) > 1 ? Math.min(120, Number(fsb.fsNeed)) : 60) }, { headers: h });
+  if (fsb?.fsFile) { const r = await saveFs(fsb.fsFile); return Response.json(r, { status: r.ok ? 200 : 422, headers: h }); }
+  if (Array.isArray(fsb?.fsMissing)) { await markMissing(fsb.fsMissing as { code: string; year: number; per: string }[]); return Response.json({ ok: true }, { headers: h }); }
   const ob = (body as { owners?: unknown } | null)?.owners;
   if (ob) { const os = sanitizeOwners(ob); if (!os) return Response.json({ error: "Data pemilik tidak valid." }, { status: 422, headers: h }); await saveOwners(os); return Response.json({ ok: true, owners: os.rows.length, date: os.date }, { headers: h }); }
   const gb = body as { groups?: unknown; groupsDone?: unknown } | null;

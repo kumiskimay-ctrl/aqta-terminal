@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell, BellOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WhaleData } from "@/app/api/whales/route";
 import { Icon } from "@/components/icons";
@@ -64,7 +65,7 @@ export function LiveFeed() {
     const fresh = events.filter((e) => !seen.current!.has(e.id));
     data.events.forEach((e) => seen.current!.add(e.id));
     if (notify && fresh.length && typeof Notification !== "undefined" && Notification.permission === "granted") {
-      for (const e of fresh.slice(0, 3)) new Notification(`🐋 ${e.title}`, { body: e.detail, tag: e.id });
+      for (const e of fresh.slice(0, 3)) new Notification(e.title, { body: e.detail, tag: e.id });
     }
   }, [data, events, notify]);
 
@@ -109,8 +110,9 @@ export function LiveFeed() {
               value={min}
               onChange={setMin}
             />
-            <button type="button" onClick={toggleNotify} className={`btn ml-auto h-8 text-[12px] ${notify ? "btn-primary" : ""}`}>
-              {notify ? "🔔 Notifikasi aktif" : "🔕 Aktifkan notifikasi"}
+            <button type="button" onClick={toggleNotify} className={`btn ml-auto inline-flex h-8 items-center gap-1.5 text-[12px] ${notify ? "btn-primary" : ""}`}>
+              {notify ? <Bell className="size-3.5" aria-hidden /> : <BellOff className="size-3.5" aria-hidden />}
+              {notify ? "Notifikasi aktif" : "Aktifkan notifikasi"}
             </button>
           </div>
         </div>

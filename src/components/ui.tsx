@@ -251,7 +251,7 @@ export function Tabs<T extends string>({
   onChange,
   className = "",
 }: {
-  tabs: [T, string][];
+  tabs: [T, ReactNode][];
   value: T;
   onChange: (next: T) => void;
   className?: string;
@@ -265,7 +265,7 @@ export function Tabs<T extends string>({
           type="button"
           aria-selected={value === id}
           onClick={() => onChange(id)}
-          className="shrink-0 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-raised aria-selected:text-fg aria-selected:shadow-[inset_0_-2px_0_var(--color-tick)]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-raised aria-selected:text-fg aria-selected:shadow-[inset_0_-2px_0_var(--color-tick)]"
         >
           {label}
         </button>

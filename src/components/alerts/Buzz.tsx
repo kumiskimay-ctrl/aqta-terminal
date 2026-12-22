@@ -1,5 +1,6 @@
 "use client";
 
+import { User } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BuzzData } from "@/app/api/buzz/route";
 import { Notice, Panel, Pills, SkeletonRows, freshness, useApi } from "@/components/ui";
@@ -61,8 +62,9 @@ export function Buzz() {
               </a>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {i.people.map((p) => (
-                  <span key={p} className="chip text-violet">
-                    👤 {p}
+                  <span key={p} className="chip inline-flex items-center gap-1 text-violet">
+                    <User className="size-3" aria-hidden />
+                    {p}
                   </span>
                 ))}
                 {i.tags.map((t) => (

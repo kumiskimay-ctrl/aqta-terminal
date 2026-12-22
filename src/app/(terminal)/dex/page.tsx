@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { Fish } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PoolDetail, PoolTrade } from "@/app/api/dex/pool/route";
 import type { PoolsData } from "@/app/api/dex/pools/route";
@@ -350,7 +351,7 @@ function Trades({ trades, explorer, symbol }: { trades: PoolTrade[]; explorer: s
                   <td className="px-3 py-1.5 whitespace-nowrap text-fg-dim">{ago(t.time)}</td>
                   <td className={`px-2 py-1.5 font-semibold ${t.kind === "buy" ? "text-up" : "text-down"}`}>
                     {t.kind === "buy" ? "Beli" : "Jual"}
-                    {big && " 🐋"}
+                    {big && <Fish className="ml-1 inline size-3.5 align-[-2px] opacity-80" aria-label="transaksi besar" />}
                   </td>
                   <td className={`px-2 py-1.5 text-right font-mono ${big ? "font-semibold" : ""}`}>{t.usd > 0 && t.usd < 0.01 ? "<$0.01" : usd(t.usd)}</td>
                   <td className="hidden px-2 py-1.5 text-right font-mono text-fg-dim sm:table-cell">{usd(t.amount).slice(1)}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Camera, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { HeatmapData } from "@/app/api/derivs/heatmap/route";
 import { Icon } from "@/components/icons";
@@ -776,11 +777,12 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
                 <span className={`h-1.5 w-1.5 rounded-full ${loading ? "animate-pulse bg-tick" : data?.stale ? "bg-down" : "bg-up"}`} />
                 {data ? `Diperbarui ${fmtTime.format(data.at)}` : "Memuat"}
               </span>
-              <button type="button" onClick={() => setNonce((n) => n + 1)} className="btn h-8 px-2.5" aria-label="Muat ulang">
-                ↻
+              <button type="button" onClick={() => setNonce((n) => n + 1)} className="btn inline-flex h-8 items-center px-2.5" aria-label="Muat ulang">
+                <RefreshCw className="size-3.5" aria-hidden />
               </button>
-              <button type="button" onClick={screenshot} className="btn h-8 px-2.5 text-[12px]">
-                📷 Screenshot
+              <button type="button" onClick={screenshot} className="btn inline-flex h-8 items-center gap-1.5 px-2.5 text-[12px]">
+                <Camera className="size-3.5" aria-hidden />
+                Screenshot
               </button>
             </div>
           </div>

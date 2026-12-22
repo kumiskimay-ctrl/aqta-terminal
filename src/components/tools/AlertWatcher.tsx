@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocal } from "@/lib/useLocal";
 import { ALERTS_KEY, type PriceAlert } from "./Alerts";
@@ -34,7 +35,7 @@ export function AlertWatcher() {
         for (const a of fired) {
           const text = `${a.coin} ${a.dir === "above" ? "naik ke ≥" : "turun ke ≤"} ${a.price} (harga ${a.hitPrice})`;
           setToasts((t) => [...t, { id: a.id, text }]);
-          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("🔔 Alert harga AQUANT LABS", { body: text, tag: `alert-${a.id}` });
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Alert harga AQUANT LABS", { body: text, tag: `alert-${a.id}` });
         }
       } catch {
         /* coba lagi pada putaran berikutnya */
@@ -53,9 +54,9 @@ export function AlertWatcher() {
     <div className="fixed top-16 right-3 z-[60] flex w-[min(92vw,22rem)] flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className="panel flex items-start gap-3 border-tick/50 px-3.5 py-3 shadow-xl">
-          <span aria-hidden>🔔</span>
+          <Bell className="mt-0.5 size-4 shrink-0 text-tick" aria-hidden />
           <p className="min-w-0 flex-1 text-[12.5px]">{t.text}</p>
-          <button type="button" aria-label="Tutup" className="text-fg-dim hover:text-fg" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>✕</button>
+          <button type="button" aria-label="Tutup" className="text-fg-dim hover:text-fg" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}><X className="size-4" aria-hidden /></button>
         </div>
       ))}
     </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Megaphone, Radar, Waves } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
 import { Buzz } from "@/components/alerts/Buzz";
 import { LiveFeed } from "@/components/alerts/LiveFeed";
 import { MemeRadar } from "@/components/alerts/MemeRadar";
@@ -9,11 +10,18 @@ import { WhalePositions } from "@/components/alerts/WhalePositions";
 import { Tabs } from "@/components/ui";
 
 type Tab = "feed" | "positions" | "memes" | "buzz";
-const TABS: [Tab, string][] = [
-  ["feed", "🐋 Live whale feed"],
+const ic = "size-3.5 opacity-80";
+const label = (icon: ReactNode, text: string) => (
+  <>
+    {icon}
+    {text}
+  </>
+);
+const TABS: [Tab, ReactNode][] = [
+  ["feed", label(<Waves className={ic} aria-hidden />, "Live whale feed")],
   ["positions", "Posisi whale"],
-  ["memes", "🚀 Radar memecoin"],
-  ["buzz", "📣 Buzz influencer"],
+  ["memes", label(<Radar className={ic} aria-hidden />, "Radar memecoin")],
+  ["buzz", label(<Megaphone className={ic} aria-hidden />, "Buzz influencer")],
 ];
 
 function Inner() {

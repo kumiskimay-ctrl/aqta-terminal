@@ -7,13 +7,15 @@ import { LiqHeatmap } from "@/components/derivs/LiqHeatmap";
 import { Liquidations } from "@/components/derivs/Liquidations";
 import { Options } from "@/components/derivs/Options";
 import { Overview } from "@/components/derivs/Overview";
+import { Grid3x3 } from "lucide-react";
+import type { ReactNode } from "react";
 import { Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
 
 type Tab = "overview" | "heatmap" | "funding" | "liq" | "options";
-const TABS: [Tab, string][] = [
+const TABS: [Tab, ReactNode][] = [
   ["overview", "Ringkasan koin"],
-  ["heatmap", "🔥 Heatmap likuidasi"],
+  ["heatmap", <><Grid3x3 className="size-3.5 opacity-80" aria-hidden />Heatmap likuidasi</>],
   ["funding", "Funding & OI lintas bursa"],
   ["liq", "Likuidasi"],
   ["options", "Opsi (Deribit)"],

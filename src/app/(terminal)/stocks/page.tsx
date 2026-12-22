@@ -10,6 +10,7 @@ import { BrokerView } from "@/components/stocks/BrokerView";
 import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
+import { BrokerFlowView } from "@/components/stocks/BrokerFlowView";
 import { SignalView } from "@/components/stocks/SignalView";
 import { HowTo } from "@/components/stocks/HowTo";
 import { QuantHub } from "@/components/stocks/QuantHub";
@@ -31,7 +32,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "quant" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -47,6 +48,7 @@ const TABS: [Tab, string][] = [
   ["arus", "Arus asing"],
   ["broker", "Broker"],
   ["sinyal", "Bandar & ritel"],
+  ["bflow", "Broker Flow"],
   ["peluang", "Opportunity"],
   ["valuasi", "Valuasi"],
   ["forensik", "Forensik"],
@@ -71,7 +73,7 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "C. Smart Money", desc: "Arus asing per saham (riwayat 25 hari) dan total transaksi per broker dari idx.co.id, terisi otomatis tiap sore (tab Arus asing dan Aktivitas volume). Siapa membeli saham tertentu (broker summary per saham) tidak tersedia gratis.", status: "Sebagian" },
   { name: "Kalkulator investasi", desc: "Average saham, rights issue (TERP/HMETD), recovery, dividen bola salju, alokasi dana. Murni hitungan dari angka yang diisi.", status: "Tersedia" },
   { name: "Top Gainer/Loser & Market Scanner", desc: "Gainer/loser dengan filter sektor, nilai transaksi, dan harga; scanner berdasarkan gerak, nilai, volume relatif. Dari data screener, tertunda ±10 menit.", status: "Tersedia" },
-  { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Tab Broker: transaksi tiap broker per hari (peringkat, porsi, ukuran rata-rata transaksi, lonjakan), broker stalker (pola satu broker dari hari ke hari), dan inventory asing per saham. Tab Bandar & ritel mendeteksi pola akumulasi, distribusi, jejak pelaku besar, dan ritel dari harga, volume, ukuran transaksi, dan arus asing (deteksi pola, bukan identitas pelaku). Broker summary PER SAHAM (siapa menumpuk saham apa) butuh data berlisensi dan tidak ditampilkan agar tidak menyesatkan.", status: "Sebagian" },
+  { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Tab Broker: transaksi tiap broker per hari (peringkat, porsi, ukuran rata-rata transaksi, lonjakan), broker stalker (pola satu broker dari hari ke hari), dan inventory asing per saham. Tab Broker Flow berisi inventory dan broker pengendali, broker stalker, fase aliran dana, HAKA/HAKI, rotasi sektor, dan musiman; bagian yang butuh broker summary per saham atau tick menunggu feed EOD (penerima data sudah siap, mode simulasi berlabel untuk mencoba). Tab Bandar & ritel mendeteksi pola akumulasi, distribusi, jejak pelaku besar, dan ritel dari harga, volume, ukuran transaksi, dan arus asing (deteksi pola, bukan identitas pelaku). Broker summary PER SAHAM (siapa menumpuk saham apa) butuh data berlisensi dan tidak ditampilkan agar tidak menyesatkan.", status: "Sebagian" },
   { name: "Conglomerate Mapping", desc: "Peta anak usaha tiap emiten dari profil IDX (tab Peta grup) dan pemegang saham di atas 5% dari KSEI: siapa pemilik besar, asing atau lokal, portofolio satu investor lintas emiten, dan perubahan harian (tab Pemilik saham). Grup keluarga yang memakai banyak entitas berbeda tidak otomatis tergabung.", status: "Tersedia" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
   { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
@@ -97,6 +99,7 @@ function StocksInner() {
       <HowTo tab={tab} />
       {tab === "quant" && <QuantHub />}
       {tab === "sinyal" && <SignalView />}
+      {tab === "bflow" && <BrokerFlowView />}
       {tab === "faktor" && <FactorView />}
       {tab === "event" && <EventView />}
       {tab === "dossier" && <DossierView />}

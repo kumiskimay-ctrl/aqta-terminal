@@ -5,6 +5,8 @@ import { saveFlowDayFromBody } from "@/server/flowDaily";
 import { saveBrokerDay } from "@/server/idxBrokerHistory";
 import { sanitizeOwners, saveOwners } from "@/server/idxOwners";
 import { buildEdges, sanitizeGroups, saveGroups } from "@/server/idxGroups";
+import { parseBrokerCsv, type BrokerRow, type Trade } from "@/lib/stocks/brokerFlow";
+import { saveBrokerStock, saveDone } from "@/server/brokerStock";
 import { sanitize, saveIdxIngest } from "@/server/idxIngest";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +34,19 @@ export async function POST(req: NextRequest) {
   if (text.length > 4_000_000) return Response.json({ error: "Data terlalu besar." }, { status: 413, headers: h });
   let body: unknown;
   try { body = JSON.parse(text); } catch { return Response.json({ error: "JSON tidak valid." }, { status: 400, headers: h }); }
+  const bs = (body as { brokerStock?: { csv?: string; rows?: unknown } } | null)?.brokerStock;
+  if (bs) {
+    let rows: BrokerRow[] = []; let skipped = 0;
+    if (typeof bs.csv === "string") { const p = parseBrokerCsv(bs.csv); rows = p.rows; skipped = p.skipped; }
+    else if (Array.isArray(bs.rows)) { const csv = "d,s,b,bl,bv,sl,sv\n" + (bs.rows as BrokerRow[]).map((r) => [r.d, r.s, r.b, r.bl, r.bv, r.sl, r.sv].join(",")).join("\n"); const p = parseBrokerCsv(csv); rows = p.rows; skipped = p.skipped; }
+    if (!rows.length) return Response.json({ error: "Tidak ada baris broker summary yang valid.", skipped }, { status: 422, headers: h });
+    return Response.json({ ok: true, skipped, ...(await saveBrokerStock(rows)) }, { headers: h });
+  }
+  const dd = (body as { doneDetail?: { stock?: string; date?: string; trades?: Trade[] } } | null)?.doneDetail;
+  if (dd) {
+    if (!dd.stock || !dd.date || !Array.isArray(dd.trades)) return Response.json({ error: "doneDetail tidak valid." }, { status: 422, headers: h });
+    await saveDone(dd.stock.toUpperCase(), dd.date, dd.trades); return Response.json({ ok: true, trades: dd.trades.length }, { headers: h });
+  }
   const ob = (body as { owners?: unknown } | null)?.owners;
   if (ob) { const os = sanitizeOwners(ob); if (!os) return Response.json({ error: "Data pemilik tidak valid." }, { status: 422, headers: h }); await saveOwners(os); return Response.json({ ok: true, owners: os.rows.length, date: os.date }, { headers: h }); }
   const gb = body as { groups?: unknown; groupsDone?: unknown } | null;

@@ -11,6 +11,7 @@ import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
 import { BrokerFlowView } from "@/components/stocks/BrokerFlowView";
+import { WinRateView } from "@/components/stocks/WinRateView";
 import { InsiderView } from "@/components/stocks/InsiderView";
 import { VerdictView } from "@/components/stocks/VerdictView";
 import { SignalView } from "@/components/stocks/SignalView";
@@ -34,7 +35,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "nilai" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -42,6 +43,7 @@ const TABS: [Tab, string][] = [
   ["grafik", "Grafik"],
   ["nilai", "Penilaian"],
   ["insider", "Insider Flow"],
+  ["winrate", "Win Rate Lab"],
   ["quant", "Quant"],
   ["faktor", "Riset faktor"],
   ["event", "Event & analog"],
@@ -103,6 +105,7 @@ function StocksInner() {
       <HowTo tab={tab} />
       {tab === "nilai" && <VerdictView />}
       {tab === "insider" && <InsiderView />}
+      {tab === "winrate" && <WinRateView />}
       {tab === "quant" && <QuantHub />}
       {tab === "sinyal" && <SignalView />}
       {tab === "bflow" && <BrokerFlowView />}

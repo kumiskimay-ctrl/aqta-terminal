@@ -96,8 +96,8 @@ function Connected({ stock, demo }: { stock: string; demo: boolean }) {
   );
 }
 
-function Inventory() {
-  const [demo, setDemo] = useState(false); const [stock, setStock] = useState("BBCA"); const [mode, setMode] = useState<"val" | "lot">("val");
+export function Inventory({ fixed }: { fixed?: string } = {}) {
+  const [demo, setDemo] = useState(false); const [own, setStock] = useState("BBCA"); const stock = fixed ?? own; const [mode, setMode] = useState<"val" | "lot">("val");
   const { d, err } = useGet<{ status: string; label: string | null; stocks: string[]; result: InventoryResult; message?: string }>(`/api/stocks/brokerflow?kind=inventory&stock=${stock}${demo ? "&demo=1" : ""}`);
   const r = d?.result;
   const series: SeriesSpec[] = r ? [
@@ -106,7 +106,7 @@ function Inventory() {
   ] : [];
   return (
     <Gate demo={demo} setDemo={setDemo} d={d}>
-      <div className="flex items-center gap-2"><span className="text-[12.5px] text-fg-dim">Saham</span><input className="input w-24" value={stock} onChange={(e) => setStock(e.target.value.toUpperCase().slice(0, 4))} /></div>
+      {!fixed && <div className="flex items-center gap-2"><span className="text-[12.5px] text-fg-dim">Saham</span><input className="input w-24" value={stock} onChange={(e) => setStock(e.target.value.toUpperCase().slice(0, 4))} /></div>}
       {err && <Notice error>{err}</Notice>}{!d && !err && <Notice>Memuat...</Notice>}
       {d?.status === "ready" && r && (<>
         <SimBanner label={d.label} />

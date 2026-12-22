@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Notice, Panel, Pills, freshness, useApi } from "@/components/ui";
 import { price, timeWib } from "@/lib/format";
 import { useTerminal } from "@/lib/store";
+import { ConsensusCard } from "./ConsensusCard";
 
 interface TfRow {
   tf: string;
@@ -54,7 +55,8 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
   return (
     <div className="grid gap-3 xl:grid-cols-3">
       <div className="flex flex-col gap-3 xl:col-span-2">
-        <Panel title={`Analisis ${coin}`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
+        <ConsensusCard coin={coin} here="analyst" />
+        <Panel title={`Sinyal teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
             <form
               className="flex items-center gap-2"
@@ -80,7 +82,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
             <div className="space-y-4 p-4">
               <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
                 <div>
-                  <p className="text-[11.5px] text-fg-dim">Rekomendasi</p>
+                  <p className="text-[11.5px] text-fg-dim">Sinyal teknikal</p>
                   <p className={`font-mono text-[34px] leading-none font-extrabold ${tone(data.decision)}`}>{data.decision}</p>
                 </div>
                 <div>

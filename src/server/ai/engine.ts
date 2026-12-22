@@ -6,7 +6,7 @@ import { aiConfig, aiEnabled, wibDate } from "./config";
 import { callLlm } from "./llm";
 import { parseAnalysis, verifyAnalysis } from "./verify";
 
-export const AI_FEATURES = ["stock", "news", "disclosure", "forensics", "volume", "sector", "opportunity", "brief", "corpaction", "chat", "promise"] as const;
+export const AI_FEATURES = ["stock", "news", "disclosure", "forensics", "volume", "sector", "opportunity", "brief", "corpaction", "chat", "promise", "crypto"] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
 const SYSTEM = `Anda analis pasar modal Indonesia untuk AQUANT LABS. Anda menerima PAKET DATA (JSON) yang sudah dihitung oleh sistem.
@@ -19,6 +19,9 @@ ATURAN KETAT:
 6. Tulis dalam bahasa Indonesia yang ringkas.
 Keluarkan HANYA satu objek JSON tanpa teks lain, dengan bentuk:
 {"judul":string,"ringkasan":string,"fakta":[{"t":string,"src":[id sumber]}],"interpretasi":[{"t":string,"alasan":string}],"prediksi":[{"t":string,"keyakinan":"rendah"|"sedang"|"tinggi","syarat":string}],"risiko":[string],"celah_data":[string]}`;
+
+/** Fitur kripto memakai peran analis kripto; aturan ketat (hanya paket data, tanpa janji) tetap sama. */
+const systemFor = (f: AiFeature) => (f === "crypto" ? SYSTEM.replace("Anda analis pasar modal Indonesia untuk AQUANT LABS.", "Anda analis kripto dan derivatif untuk AQUANT LABS.") : SYSTEM);
 
 const inflight = new Map<string, Promise<AiResponse>>();
 const usd = (micro: number) => micro / 1e6;
@@ -89,7 +92,7 @@ async function generate(o: RunOptions, key: string): Promise<AiResponse> {
   let analysis: Analysis | null = null;
   try {
     for (let attempt = 0; attempt < 2 && !analysis; attempt++) {
-      const r = await callLlm({ system: SYSTEM, user: attempt === 0 ? user : `${user}\n\nJawaban sebelumnya bukan JSON yang valid. Kembalikan HANYA objek JSON sesuai bentuk yang diminta.` });
+      const r = await callLlm({ system: systemFor(o.feature), user: attempt === 0 ? user : `${user}\n\nJawaban sebelumnya bukan JSON yang valid. Kembalikan HANYA objek JSON sesuai bentuk yang diminta.` });
       cost += r.costUsd;
       model = r.model;
       analysis = parseAnalysis(r.text);

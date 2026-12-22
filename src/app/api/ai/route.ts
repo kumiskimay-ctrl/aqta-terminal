@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { AiResponse } from "@/lib/ai/types";
 import { aiConfig, aiEnabled } from "@/server/ai/config";
 import { runAnalysis, type AiFeature } from "@/server/ai/engine";
-import { buildChat, buildCorpAction, buildDisclosure, buildForensics, buildNews, buildOpportunity, buildSector, buildStock, buildVolume, type Built } from "@/server/ai/packets";
+import { buildChat, buildCrypto, buildCorpAction, buildDisclosure, buildForensics, buildNews, buildOpportunity, buildSector, buildStock, buildVolume, type Built } from "@/server/ai/packets";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -40,6 +40,7 @@ export async function POST(req: Request) {
     case "sector": built = await buildSector(); break;
     case "opportunity": built = await buildOpportunity(); break;
     case "corpaction": built = await buildCorpAction({ jenis: b.jenis, kode: b.kode, teks: b.teks, nilai: b.nilai }); break;
+    case "crypto": built = await buildCrypto(String(b.coin ?? "")); break;
     case "chat": built = await buildChat(String(b.pertanyaan ?? "")); break;
     default: return NextResponse.json({ ok: false, code: "input", message: "Jenis analisis tidak dikenal." } satisfies AiResponse, { status: 400 });
   }

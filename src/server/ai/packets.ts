@@ -8,6 +8,7 @@ import type { Packet, Source } from "@/lib/ai/types";
 import * as CA from "@/lib/stocks/corpAction";
 import { analyze, FIELDS, type Year, type YearKey } from "@/lib/stocks/forensics";
 import { opportunities, sectorStats, volumeSignals } from "@/lib/stocks/market";
+import { coinConsensus } from "../consensus";
 import { loadGlobalMarket } from "../globalMarket";
 import { loadIdx } from "../idxData";
 import { latestClose, listDates, minutesWib, priceHistory } from "../idxHistory";
@@ -346,5 +347,37 @@ export async function buildChat(q: string): Promise<Built> {
     ttlSec: 6 * 3600,
     task: "Jawab pertanyaan pengguna HANYA berdasarkan paket data. Bila pertanyaan butuh data yang tidak ada (laporan keuangan, berita spesifik, prediksi harga), katakan itu di celah_data dan jangan menebak.",
     packet: { feature: "chat", version: `${await marketVersion()}|q:${hash(question)}`, asOf: d.at, sources: g ? [d.src, globalSource(g.at)] : [d.src], facts, gaps: [...GAPS_MARKET, "Asisten hanya mengetahui data pada paket ini, bukan seluruh internet."] },
+  };
+}
+
+/** Paket kripto: verdict terpadu (aturan sistem) beserta bahan dari mesin teknikal dan quant. AI hanya menjelaskan, tidak boleh mengubah verdict. */
+export async function buildCrypto(coinIn: string): Promise<Built> {
+  const coin = coinIn.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/USDT$/, "");
+  if (!/^[A-Z0-9]{1,15}$/.test(coin)) return { ok: false, code: "input", message: "Koin tidak valid." };
+  let d;
+  try {
+    d = await coinConsensus(coin);
+  } catch {
+    return { ok: false, code: "data", message: "Data pasar koin ini belum bisa dimuat." };
+  }
+  if (!d.tech && !d.quant) return { ok: false, code: "data", message: "Kedua mesin analisis tidak tersedia; analisis tidak dibuat." };
+  const c = d.consensus;
+  const sources: Source[] = [{ id: "verdict", label: "Verdict terpadu AQUANT (aturan deterministik atas dua mesin)", at: d.at }];
+  if (d.tech) sources.push({ id: "teknikal", label: `Mesin teknikal AQUANT: candle ${d.tech.source} 15m/1h/4h/1d`, at: d.at });
+  if (d.quant) sources.push({ id: "quant", label: "Mesin Quant AQUANT: histori harian, faktor, kalibrasi probabilitas historis", at: d.at });
+  // Angka yang berubah tiap tick (harga, entry, TP) sengaja tidak dimasukkan agar cache berlaku antarpengguna.
+  const facts = {
+    koin: coin,
+    verdict_terpadu: { final: c.final, status: c.status, tingkat: c.grade, condong: c.lean, keyakinan_gabungan: c.confidence, judul: c.headline, konflik: c.conflict, alasan: c.reasons, tindakan: c.actions, peringatan: c.caveats },
+    teknikal: d.tech ? { keputusan: d.tech.decision, confidence: d.tech.confidence, validitas: d.tech.validity, skor_gabungan: r2(d.tech.score), skor_per_timeframe: d.tech.tfs, funding_persen: d.tech.derivatives ? r2(d.tech.derivatives.fundingPct) : null, jarak_stop_persen: d.tech.levels ? r2(d.tech.levels.riskPct) : null, horizon: "15 menit sampai 1 hari (timing)" } : null,
+    quant: d.quant ? { keputusan: d.quant.decision, tingkat_bukti: d.quant.evidenceLevel, batas_bawah_winrate_persen: d.quant.confidence, skor_komposit: r2(d.quant.composite), rezim_volatilitas: d.quant.regime, horizon_hari: d.quant.horizonDays, win_rate_terkalibrasi: d.quant.win ? { win_rate: r2(d.quant.win.rate), ci95_bawah: r2(d.quant.win.ciLow), ci95_atas: r2(d.quant.win.ciHigh), expectancy: r2(d.quant.win.expectancy), n: d.quant.win.n, n_efektif: d.quant.win.nEff } : null, jarak_stop_persen: d.quant.levels ? r2(d.quant.levels.slPct) : null, risiko_per_trade_persen_ekuitas: d.quant.sizing ? r2(d.quant.sizing.riskPctEquity) : null } : null,
+    galat_mesin: d.errors,
+  };
+  const hourBucket = Math.floor(d.at / 3_600_000);
+  return {
+    ok: true,
+    ttlSec: 3600,
+    task: `Jelaskan verdict terpadu ${coin}. Verdict final (verdict_terpadu.final) SUDAH ditentukan aturan sistem dan TIDAK boleh diubah, dibantah, atau diganti dengan rekomendasi lain. Tugas Anda: (1) jelaskan mengapa mesin teknikal (timing 15m–1d) dan mesin quant (edge ${d.quant?.horizonDays ?? 5} hari) sampai pada arah masing-masing; (2) bila bertentangan atau sebagian, jelaskan bahwa keduanya mengukur horizon berbeda dan apa yang perlu terjadi agar selaras; (3) sebutkan syarat yang akan mengubah verdict. Jangan menambahkan level harga atau angka baru, dan jangan menyebut perintah beli atau jual.`,
+    packet: { feature: "crypto", version: `crypto:${coin}:${c.final}:${c.status}:${d.tech?.decision ?? "-"}:${d.quant?.decision ?? "-"}:${d.quant?.evidenceLevel ?? "-"}:${hourBucket}`, asOf: d.at, sources, facts, gaps: ["Harga dan candle dari API publik bursa (Binance Futures, OKX cadangan); bisa tertunda atau berbeda dari bursa lain.", "Tidak ada data on-chain, whale, atau likuidasi di paket ini.", "Probabilitas quant dikalibrasi dari histori sinyal serupa dan bukan jaminan; verdict bukan nasihat keuangan."] },
   };
 }

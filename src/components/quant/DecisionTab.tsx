@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { DataTable, Kpi, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
 import type { DecisionRow, QuantDecision } from "@/server/quant/decision";
+import { ConsensusCard } from "@/components/analyst/ConsensusCard";
 import { Stat, day, f2, fin, pc, pcPlain, tone } from "./fmt";
 
 const price = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4) : n.toPrecision(5));
@@ -44,6 +45,7 @@ export function DecisionTab({ coin, setCoin }: { coin: string; setCoin: (c: stri
 
   return (
     <div className="flex flex-col gap-3">
+      <ConsensusCard coin={coin} here="quant" />
       <Panel title={`Keputusan Quant · ${coin}`} meta={d ? `horizon ${d.horizonDays} hari · ${freshness(d ? { at: d.at, stale: d.stale === true } : null, error)}` : ""}>
         <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const c = draft.trim().toUpperCase().replace(/USDT$/, ""); if (c) setCoin(c); setDraft(""); }}>
@@ -59,7 +61,7 @@ export function DecisionTab({ coin, setCoin }: { coin: string; setCoin: (c: stri
           <div className="space-y-4 p-4">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
               <div>
-                <p className="text-[11.5px] text-fg-dim">Keputusan</p>
+                <p className="text-[11.5px] text-fg-dim">Keputusan quant (edge {d.horizonDays} hari)</p>
                 <p className={`font-mono text-[34px] leading-none font-extrabold ${dec(d.decision)}`}>{d.decision}</p>
               </div>
               <div>

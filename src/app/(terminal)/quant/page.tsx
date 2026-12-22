@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import { DecisionTab } from "@/components/quant/DecisionTab";
 import { QuantStart, TabGuide, type QTab } from "@/components/quant/Guide";
 import { LabTab } from "@/components/quant/LabTab";
-import { CarryTab, DataTab, EventsTab, MicroTab, PairsTab, VolTab } from "@/components/quant/MarketTabs";
+import { EventsTab } from "@/components/quant/EventsView";
+import { CarryTab, DataTab, PairsTab, VolTab } from "@/components/quant/MarketTabs";
+import { MicroTab } from "@/components/quant/MicroView";
 import { Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
 

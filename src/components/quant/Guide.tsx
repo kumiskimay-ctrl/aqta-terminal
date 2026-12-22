@@ -46,10 +46,10 @@ export const GUIDE: Record<Exclude<QTab, "start">, { name: string; what: string;
   },
   micro: {
     name: "Order Book & Arus Transaksi",
-    what: "Melihat tekanan beli dan jual di order book sekarang, biaya slippage bila order besar, dan arus taker (CVD).",
-    use: "Pilih koin. Data diperbarui tiap beberapa detik.",
-    read: "Dipakai untuk menimbang waktu dan ukuran eksekusi, bukan untuk meramal arah jangka panjang. Slippage menunjukkan berapa mahal order market sebesar tertentu.",
-    limit: "Order book bisa dipasang lalu ditarik. Satu snapshot tidak cukup untuk menarik kesimpulan.",
+    what: "Menunjukkan seberapa mudah membeli atau menjual koin ini sekarang, siapa yang lebih banyak mengantre (pembeli atau penjual), dan berapa biaya tambahan bila order Anda besar.",
+    use: "Pilih koin, lalu baca tiga kotak kesimpulan paling atas. Angka di bawahnya adalah buktinya.",
+    read: "Dipakai untuk menentukan waktu dan ukuran order, bukan untuk meramal arah harga jangka panjang.",
+    limit: "Antrean order bisa dipasang lalu ditarik dalam hitungan detik. Satu tampilan saja tidak cukup untuk mengambil keputusan.",
   },
   events: {
     name: "Studi Peristiwa & Faktor",

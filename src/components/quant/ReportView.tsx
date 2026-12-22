@@ -5,10 +5,10 @@ import type { QuantReport, Row } from "@/server/quant/report";
 import { Lines, Stat, day, f2, fin, pc, pcPlain, tone } from "./fmt";
 
 const VERDICT = {
-  "bukti-kuat": { label: "BUKTI KUAT", cls: "text-up border-up/40 bg-up/5" },
-  "bukti-lemah": { label: "BUKTI LEMAH", cls: "text-tick border-tick/40 bg-tick/5" },
-  "tidak-ada-bukti": { label: "TIDAK ADA BUKTI EDGE", cls: "text-down border-down/40 bg-down/5" },
-  "tidak-valid": { label: "TIDAK VALID", cls: "text-fg-dim border-line bg-raised/40" },
+  "bukti-kuat": { label: "ADA BUKTI KUAT", cls: "text-up border-up/40 bg-up/5" },
+  "bukti-lemah": { label: "BUKTI MASIH LEMAH", cls: "text-tick border-tick/40 bg-tick/5" },
+  "tidak-ada-bukti": { label: "BELUM TERBUKTI MENGUNGGULI PASAR", cls: "text-down border-down/40 bg-down/5" },
+  "tidak-valid": { label: "TIDAK BISA DINILAI", cls: "text-fg-dim border-line bg-raised/40" },
 } as const;
 
 /** Tampilan laporan backtest kuantitatif: setiap angka berasal dari evaluasi out-of-sample (walk-forward). */
@@ -25,7 +25,7 @@ export function ReportView({ r }: { r: QuantReport }) {
   return (
     <div className="flex flex-col gap-3">
       <div className={`rounded-xl border px-4 py-3 ${v.cls}`}>
-        <p className="text-[11px] tracking-wide">VONIS BERBASIS BUKTI (out-of-sample)</p>
+        <p className="text-[11px] tracking-wide">KESIMPULAN (dari periode uji yang terpisah)</p>
         <p className="text-[20px] font-extrabold">{v.label}</p>
         <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-[12px] text-fg">
           {r.verdict.reasons.map((x) => (
@@ -39,7 +39,15 @@ export function ReportView({ r }: { r: QuantReport }) {
 
       {o && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi label="Hasil per tahun" value={pc(o.cagr)} accent={tone(o.cagr)} sub={`Tanpa strategi (beli dan tahan): ${pc(r.buyHold?.cagr)}`} />
+            <Kpi label="Penurunan terburuk" value={pc(o.maxDrawdown)} accent="text-down" sub={`Beli dan tahan: ${pc(r.buyHold?.maxDrawdown)}`} />
+            <Kpi label="Peluang rugi" value={r.mc ? pc(r.mc.probLoss, 0) : "–"} accent={r.mc && r.mc.probLoss > 0.3 ? "text-down" : ""} sub="Dari simulasi acak ulang" />
+            <Kpi label="Jumlah transaksi" value={String(o.trades)} sub={o.trades < 30 ? "Sedikit, hasil kurang meyakinkan" : "Cukup untuk dinilai"} />
+          </div>
+          <details className="panel px-4 py-3">
+          <summary className="cursor-pointer text-[13px] font-semibold">Semua metrik teknis <span className="ml-2 text-[12px] font-normal text-fg-dim">Sharpe, Sortino, VaR, dan lainnya</span></summary>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">
             <Kpi label="CAGR OOS" value={pc(o.cagr)} accent={tone(o.cagr)} sub={`B&H ${pc(r.buyHold?.cagr)}`} />
             <Kpi label="Sharpe OOS" value={f2(o.sharpe)} accent={tone(o.sharpe)} sub={`CI95 ${f2(o.sharpeCI[0])} … ${f2(o.sharpeCI[1])}`} />
             <Kpi label="Sortino" value={f2(o.sortino)} sub={`Calmar ${f2(o.calmar)}`} />
@@ -53,15 +61,16 @@ export function ReportView({ r }: { r: QuantReport }) {
             <Kpi label="Eksposur / turnover" value={`${pc(o.exposure, 0)} / ${f2(o.turnoverPerYear, 1)}×`} sub={`biaya ${pc(o.costDrag, 1)}/thn`} />
             <Kpi label="Rentang data" value={`${day(r.span.from)}`} sub={`s/d ${day(r.span.to)} · ${r.span.bars} bar`} />
           </div>
+          </details>
 
-          <Panel title="Kurva ekuitas out-of-sample vs buy & hold" meta={`${o.bars} bar OOS · skala log`}>
+          <Panel title="Pertumbuhan modal: strategi vs beli dan tahan" meta={`periode uji ${o.bars} bar · skala log`}>
             <div className="p-4">
-              <Lines log series={[{ name: "Strategi (OOS, setelah biaya & funding)", values: r.equity.strat, color: "up" }, { name: "Buy & hold", values: r.equity.bench, color: "dim", dash: true }]} labels={[day(r.equity.t[0]), day(r.equity.t[r.equity.t.length - 1])]} />
+              <Lines log series={[{ name: "Strategi (setelah biaya)", values: r.equity.strat, color: "up" }, { name: "Beli dan tahan", values: r.equity.bench, color: "dim", dash: true }]} labels={[day(r.equity.t[0]), day(r.equity.t[r.equity.t.length - 1])]} />
             </div>
           </Panel>
 
           {r.mc && (
-            <Panel title="Monte Carlo (stationary bootstrap)" meta={`${r.mc.sims} simulasi · blok ${r.mc.blockLen} · seed ${r.mc.seed}`}>
+            <Panel title="Simulasi 1.000 kemungkinan hasil" meta={`${r.mc.sims} simulasi · blok ${r.mc.blockLen} · seed ${r.mc.seed}`}>
               <div className="grid gap-3 p-4 lg:grid-cols-2">
                 <div>
                   <Lines log series={[{ name: "P95", values: r.mc.fan.p95, color: "up", dash: true }, { name: "Median", values: r.mc.fan.p50, color: "tick" }, { name: "P5", values: r.mc.fan.p5, color: "down", dash: true }]} />
@@ -79,7 +88,9 @@ export function ReportView({ r }: { r: QuantReport }) {
         </>
       )}
 
-      <div className="grid gap-3 xl:grid-cols-2">
+      <details className="panel px-4 py-3">
+        <summary className="cursor-pointer text-[13px] font-semibold">Detail teknis <span className="ml-2 text-[12px] font-normal text-fg-dim">kestabilan parameter, walk-forward, rezim volatilitas</span></summary>
+      <div className="mt-3 grid gap-3 xl:grid-cols-2">
         <Panel title="Sensitivitas parameter (seluruh sampel)" meta={`${pc(r.sensitivity.fractionNearBest, 0)} grid ≥ 50% dari terbaik`}>
           <DataTable rows={r.sensitivity.rows} columns={rowCols} rowKey={(x) => x.id} initialSort={{ key: "sh", dir: -1 }} />
           <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Kinerja in-sample ini hanya untuk melihat kestabilan. Edge yang kokoh terlihat sebagai dataran luas, bukan satu puncak tajam.</p>
@@ -130,6 +141,8 @@ export function ReportView({ r }: { r: QuantReport }) {
           <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">{r.wfo.note}</p>
         </Panel>
       </div>
+
+      </details>
 
       <Panel title="Spesifikasi strategi (dapat ditelusuri)" meta={`${r.spec.family} · ${r.version}`}>
         <div className="grid gap-4 p-4 text-[12px] lg:grid-cols-2">

@@ -6,12 +6,20 @@ import type { QuantReport, StrategyId } from "@/server/quant/report";
 import { ReportView } from "./ReportView";
 
 const NAMES: Record<StrategyId, string> = {
-  tsmom: "Time-Series Momentum (vol-targeted)",
-  xsmom: "Cross-Sectional Momentum (market-neutral)",
-  rotation: "Momentum Rotation (RS vs BTC)",
-  pairs: "Statistical Arbitrage — Pairs",
-  carry: "Funding Carry — Delta-Neutral",
-  cvd: "Order Flow — Taker Imbalance",
+  tsmom: "Ikuti tren satu koin",
+  xsmom: "Beli koin terkuat, jual yang terlemah",
+  rotation: "Pindah ke koin yang mengalahkan BTC",
+  pairs: "Dua koin yang bergerak berpasangan",
+  carry: "Ambil bunga funding tanpa menebak arah",
+  cvd: "Ikuti dominasi pembeli atau penjual",
+};
+const DESC: Record<StrategyId, string> = {
+  tsmom: "Beli saat harga sedang naik, keluar saat turun. Ukuran posisi mengecil saat pasar bergejolak.",
+  xsmom: "Pegang koin yang naik paling kuat dan jual yang paling lemah, sehingga tidak bergantung pada arah pasar.",
+  rotation: "Pegang hanya koin yang lebih kuat dari BTC. Bila tidak ada, tetap di kas.",
+  pairs: "Dua koin yang biasanya bergerak bersama. Beli yang murah dan jual yang mahal saat jaraknya melebar.",
+  carry: "Beli spot dan short perpetual dengan jumlah sama. Penghasilan dari funding, risiko arah harga hampir nol.",
+  cvd: "Masuk searah pembeli atau penjual agresif yang dominan di pasar.",
 };
 
 /** Menjalankan backtest walk-forward penuh untuk satu strategi dan menampilkan laporan. */
@@ -51,38 +59,50 @@ export function LabTab({ allowed, initial, coin, coinB, autorun = false }: { all
   const multi = strategy === "xsmom" || strategy === "rotation";
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Backtest kuantitatif walk-forward" meta="Out-of-sample · purged · Monte Carlo · DSR">
-        <div className="flex flex-wrap items-end gap-3 p-4">
+      <Panel title="Uji strategi pada data masa lalu" meta="hasil dihitung di data yang tidak dipakai untuk memilih parameter">
+        <div className="space-y-4 p-4">
           {allowed.length > 1 && (
-            <label className="block text-[11.5px] text-fg-dim">
-              Strategi
-              <select className="input mt-1 h-9 w-72 max-w-full" value={strategy} onChange={(e) => setStrategy(e.target.value as StrategyId)}>
-                {allowed.map((s) => <option key={s} value={s}>{NAMES[s]}</option>)}
-              </select>
-            </label>
+            <div>
+              <p className="mb-2 text-[12.5px] font-medium">1. Pilih strategi</p>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {allowed.map((st) => (
+                  <button key={st} type="button" onClick={() => setStrategy(st)} aria-pressed={strategy === st} className={`rounded-xl border p-3 text-left transition ${strategy === st ? "border-tick bg-tick/10" : "border-line/70 bg-canvas/30 hover:border-line-strong"}`}>
+                    <p className={`text-[13.5px] font-semibold ${strategy === st ? "text-tick" : ""}`}>{NAMES[st]}</p>
+                    <p className="mt-1 text-[12px] leading-snug text-fg-dim">{DESC[st]}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
-          {!multi && (
-            <label className="block text-[11.5px] text-fg-dim">
-              {strategy === "pairs" ? "Aset Y" : "Koin"}
-              <input className="input mt-1 h-9 w-28" value={a} onChange={(e) => setA(e.target.value.toUpperCase())} />
-            </label>
-          )}
-          {strategy === "pairs" && (
-            <label className="block text-[11.5px] text-fg-dim">
-              Aset X
-              <input className="input mt-1 h-9 w-28" value={b} onChange={(e) => setB(e.target.value.toUpperCase())} />
-            </label>
-          )}
-          <label className="block text-[11.5px] text-fg-dim">Fee/sisi (bps)<input className="input mt-1 h-9 w-24" value={fee} onChange={(e) => setFee(e.target.value)} /></label>
-          <label className="block text-[11.5px] text-fg-dim">Slippage (bps)<input className="input mt-1 h-9 w-24" value={slip} onChange={(e) => setSlip(e.target.value)} /></label>
-          <button className="btn btn-primary h-9" onClick={() => run()} disabled={busy}>{busy ? "Menghitung… (10–40 detik)" : "Jalankan backtest"}</button>
+          {allowed.length === 1 && <p className="text-[12.5px] leading-relaxed text-fg-dim">{DESC[strategy]}</p>}
+          <div>
+            <p className="mb-2 text-[12.5px] font-medium">{allowed.length > 1 ? "2. Atur koin dan biaya" : "Atur koin dan biaya"}</p>
+            <div className="flex flex-wrap items-end gap-3">
+              {!multi && (
+                <label className="block text-[12px] text-fg-dim">
+                  {strategy === "pairs" ? "Koin pertama" : "Koin"}
+                  <input className="input mt-1 h-10 w-28" value={a} onChange={(e) => setA(e.target.value.toUpperCase())} />
+                </label>
+              )}
+              {strategy === "pairs" && (
+                <label className="block text-[12px] text-fg-dim">
+                  Koin kedua
+                  <input className="input mt-1 h-10 w-28" value={b} onChange={(e) => setB(e.target.value.toUpperCase())} />
+                </label>
+              )}
+              <label className="block text-[12px] text-fg-dim">Biaya transaksi<span className="ml-1 text-fg-faint">(bps per sisi)</span><input className="input mt-1 h-10 w-28" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} /></label>
+              <label className="block text-[12px] text-fg-dim">Selisih harga<span className="ml-1 text-fg-faint">(slippage, bps)</span><input className="input mt-1 h-10 w-28" inputMode="decimal" value={slip} onChange={(e) => setSlip(e.target.value)} /></label>
+              <button className="btn btn-primary h-10 px-5" onClick={() => run()} disabled={busy}>{busy ? "Menghitung… (10–40 detik)" : "Jalankan uji"}</button>
+            </div>
+            <p className="mt-2 text-[11.5px] text-fg-dim">100 bps = 1%. Nilai awal (5 dan 2) cocok untuk futures Binance reguler.</p>
+          </div>
         </div>
-        <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">
-          Seluruh histori nyata Binance (spot sejak 2017, futures sejak kontrak tersedia). Parameter dipilih HANYA pada data latih; angka utama selalu dari periode uji di luar sampel. {multi ? "Universe: ±26 perpetual dengan volume terbesar saat ini (survivorship bias berlaku)." : ""}
+        <p className="border-t border-line/70 px-4 py-2.5 text-[11.5px] leading-relaxed text-fg-dim">
+          Memakai seluruh histori nyata Binance. Parameter hanya dipilih dari data latih, dan angka utama selalu dari periode uji yang terpisah. {multi ? "Daftar koin: ±26 perpetual dengan volume terbesar saat ini, jadi hasil cenderung lebih bagus dari kenyataan (survivorship bias)." : ""}
         </p>
       </Panel>
       {err && <Notice error>{err}</Notice>}
-      {busy && !rep && <Notice>Memuat histori lengkap lalu menjalankan walk-forward, purged K-fold, Monte Carlo…</Notice>}
+      {busy && !rep && <Notice>Mengambil histori lengkap dan menjalankan pengujian. Biasanya 10–40 detik…</Notice>}
       {rep && <ReportView r={rep} />}
     </div>
   );

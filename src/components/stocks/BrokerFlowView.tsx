@@ -23,7 +23,7 @@ function useGet<T>(url: string | null) {
   return { d, err };
 }
 type Empty = { status: "empty"; message: string };
-const SimBanner = ({ label }: { label: string | null }) => (label ? <div className="rounded-lg border border-warn/50 bg-warn/10 px-3 py-2 text-[12.5px] text-warn">{label}</div> : null);
+const SimBanner = ({ label }: { label: string | null }) => (label ? <div className={`rounded-lg border px-3 py-2 text-[12.5px] ${label.startsWith("DATA SIMULASI") ? "border-warn/50 bg-warn/10 text-warn" : "border-tick/40 bg-tick/10 text-fg-dim"}`}>{label}</div> : null);
 const rp = (v: number) => `Rp${big(v)}`;
 
 function Gate({ demo, setDemo, children, d }: { demo: boolean; setDemo: (v: boolean) => void; children: React.ReactNode; d: { status?: string; message?: string } | null }) {
@@ -229,7 +229,7 @@ export function BrokerFlowView() {
   void BROKER_BASE;
   return (
     <div className="flex flex-col gap-3">
-      <Notice>{st && st.brokerDays > 0 ? `Broker summary per saham: ${st.brokerDays} hari (${st.from} s/d ${st.to}).` : "Broker summary per saham belum terhubung: IDX tidak menerbitkannya gratis. Alat di bawah sudah siap menerima feed EOD (CSV/JSON). Rotasi sektor, musiman, dan posisi asing vs domestik sudah memakai data nyata."}</Notice>
+      <Notice>{st && st.brokerDays > 0 ? `Broker summary per saham: ${st.brokerDays} hari (${st.from} s/d ${st.to}).` : "IDX tidak menerbitkan data per broker per saham secara gratis, jadi alat di bawah memakai perkiraan Asing vs Domestik per saham dari Ringkasan Saham IDX (data nyata, nilai ditaksir dari lembar × harga rata-rata). Transaksi HAKA/HAKI butuh data tick dan belum tersedia. Rotasi sektor, musiman, dan posisi asing vs domestik memakai data nyata."}</Notice>
       <Tabs tabs={SUBS} value={sub} onChange={setSub} />
       {sub === "inv" && <Inventory />}{sub === "stalk" && <Stalker />}{sub === "fase" && <Phases />}{sub === "done" && <Done />}{sub === "rot" && <Rotation />}{sub === "musim" && <Seasonal />}
     </div>

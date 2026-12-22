@@ -8,6 +8,7 @@ import { unpackDay } from "@/lib/stocks/flowAuto";
 import { brokerStockDates, doneDates, loadBrokerStock, loadDone } from "@/server/brokerStock";
 import { fetchPx, readyPanel } from "@/server/factorData";
 import { loadFlowDays } from "@/server/flowDaily";
+import { FOREIGN_LABEL, foreignFeed } from "@/lib/stocks/foreignFeed";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -46,8 +47,11 @@ export async function GET(req: NextRequest) {
   // jenis yang butuh broker summary per saham
   let rows: BrokerRow[]; let label: string | null = null; let simCloses: Close[] | null = null;
   if (demo) { const f = simulateBrokerFeed(clean(q.get("stock")) || "DEMO", 90); rows = f.rows; simCloses = f.closes; label = DEMO; }
-  else rows = await loadBrokerStock();
-  if (!rows.length) return NextResponse.json({ status: "empty", message: "Broker summary per saham belum masuk. IDX tidak menerbitkannya gratis; kirim feed EOD (CSV/JSON) ke penerima data, atau pakai mode simulasi untuk mencoba tampilan." });
+  else {
+    rows = await loadBrokerStock();
+    if (!rows.length) { rows = foreignFeed((await loadFlowDays()).map(unpackDay)); if (rows.length) label = FOREIGN_LABEL; }
+  }
+  if (!rows.length) return NextResponse.json({ status: "empty", message: "Data arus asing harian belum terkumpul, jadi perkiraan Asing vs Domestik belum bisa dibuat. Data terisi otomatis setelah Ringkasan Saham IDX berhasil diambil (buka tab Arus asing sekali). Broker summary per saham tidak diterbitkan gratis oleh IDX." });
   if (kind === "table" || kind === "action") {
     const stock = clean(q.get("stock")) || rows[0].s; const dates = [...new Set(rows.filter((r) => r.s === stock).map((r) => r.d))].sort(); const date = q.get("date") && dates.includes(q.get("date")!) ? q.get("date")! : dates[dates.length - 1];
     return NextResponse.json({ status: "ready", label, stock, dates, date, action: brokerAction(rows, stock, date, date), ...dayTables(rows, stock, date), matrix: flowMatrix(rows, stock, date), actionRange: brokerAction(rows, stock, start, end) });
@@ -60,7 +64,7 @@ export async function GET(req: NextRequest) {
     if (panel && panel.status === "ready") { const p = panel.px.find((x) => x.code === stock); if (p) { const days = (await loadFlowDays()).map(unpackDay).sort((a, b) => a.date.localeCompare(b.date)); const fr: FlowRow[] = days.flatMap((d) => d.rows.filter((x) => x.code === stock).map((x) => ({ date: d.date, close: x.close, volume: x.volume, value: x.value, freq: x.freq, fBuy: x.fBuy, fSell: x.fSell }))); const sg = stockSignal(p, fr, null); if (sg) signal = { label: sg.label, reasons: sg.reasons }; } }
     let quant: { rank: number | null; verdict: string | null; asOf: number | null } | null = null;
     if (qr) { try { const j = JSON.parse(qr) as { picks: { code: string }[]; verdict: { label: string }; asOf: number }; const i = j.picks.findIndex((x) => x.code === stock); quant = { rank: i >= 0 ? i + 1 : null, verdict: j.verdict.label, asOf: j.asOf }; } catch { /* abaikan */ } }
-    const dots = connectDots({ stock, inv, action: { label: act.label, score: act.score }, simulated: !!label, owners: lk?.owners ? { date: lk.owners.date, holders: lk.owners.holders, foreignPct: lk.owners.foreignPct } : null, group: lk?.group ? { parents: lk.group.parents.map((p) => ({ code: (p as { code?: string }).code, name: (p as { name?: string }).name })), children: lk.group.listedChildren.map((p) => ({ code: (p as { code?: string }).code, name: (p as { name?: string }).name })) } : null, foreign: lk?.flow ? { net5: lk.flow.net5, net10: lk.flow.net10 } : null, signal, quant });
+    const dots = connectDots({ stock, inv, action: { label: act.label, score: act.score }, simulated: demo, owners: lk?.owners ? { date: lk.owners.date, holders: lk.owners.holders, foreignPct: lk.owners.foreignPct } : null, group: lk?.group ? { parents: lk.group.parents.map((p) => ({ code: (p as { code?: string }).code, name: (p as { name?: string }).name })), children: lk.group.listedChildren.map((p) => ({ code: (p as { code?: string }).code, name: (p as { name?: string }).name })) } : null, foreign: lk?.flow ? { net5: lk.flow.net5, net10: lk.flow.net10 } : null, signal, quant });
     return NextResponse.json({ status: "ready", label, stock, ...dots });
   }
   if (kind === "stalker") return NextResponse.json({ status: "ready", label, brokers: [...new Set(rows.map((r) => r.b))].sort(), ...brokerStalker(rows, clean(q.get("broker")) || rows[0].b, start, end) });

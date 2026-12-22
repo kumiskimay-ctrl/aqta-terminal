@@ -38,7 +38,7 @@ export function MoversView() {
     <Gate data={data} error={error}>
       <div className="flex flex-col gap-3">
         <SourceBar data={data} error={error} />
-        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-panel/40 p-3">
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-panel/40 p-3">
           <label className="text-[11.5px] text-fg-dim">Sektor<select value={sector} onChange={(e) => setSector(e.target.value)} className={`${NUM} mt-1 block`}><option value="">Semua</option>{sectors.map((s) => <option key={s}>{s}</option>)}</select></label>
           <label className="text-[11.5px] text-fg-dim">Min. nilai transaksi (Rp miliar)<input type="number" value={minVal} onChange={(e) => setMinVal(e.target.value)} className={`${NUM} mt-1 block w-28`} /></label>
           <label className="text-[11.5px] text-fg-dim">Min. harga (Rp)<input type="number" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className={`${NUM} mt-1 block w-24`} /></label>

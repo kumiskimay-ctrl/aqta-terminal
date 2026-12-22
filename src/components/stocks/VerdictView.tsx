@@ -74,7 +74,7 @@ export function VerdictView() {
       </div>
       {e && <Notice error>{e}</Notice>}{!d && !e && <Notice>Menghitung penilaian {code}...</Notice>}
       {d && v && (<>
-        <div className={`rounded-xl border p-4 ${SC[v.stance]}`}>
+        <div className={`rounded-2xl border p-5 ${SC[v.stance]}`}>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1"><span className="text-[22px] font-semibold">{d.code} · {v.stance}</span><span className="text-[13px] opacity-90">{d.name}{d.sector ? ` · ${d.sector}` : ""}</span><span className="ml-auto font-mono text-[22px]">{v.score}<span className="text-[13px] opacity-70">/100</span></span></div>
           <p className="mt-1 text-[12.5px] opacity-90">Cakupan data {Math.round(v.coverage * 100)}%{v.coverage < 0.7 ? ": sebagian dimensi tidak punya data, jadi kesimpulan kurang kuat" : ""}.{v.conflict ? " Sinyal saling bertentangan: baca kedua sisi." : ""}</p>
         </div>

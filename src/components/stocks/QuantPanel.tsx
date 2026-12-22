@@ -26,7 +26,7 @@ export function Section({ title, hint, children }: { title: string; hint?: React
 
 export function Tile({ label, value, sub, tone, hint, children }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string; hint?: string; children?: ReactNode }) {
   return (
-    <div title={hint} className="min-w-0 rounded-xl border border-line bg-canvas/40 p-3">
+    <div title={hint} className="min-w-0 rounded-2xl border border-line bg-canvas/40 p-3">
       <p className="truncate text-[11.5px] text-fg-dim">{label}</p>
       <p className={`mt-0.5 truncate font-mono text-[17px] font-semibold leading-tight ${tone ?? ""}`}>{value}</p>
       {sub && <p className="mt-0.5 truncate text-[11px] text-fg-faint">{sub}</p>}
@@ -77,7 +77,7 @@ export function QuantBody({ q, chart, notes }: { q: QuantResult; chart?: ReactNo
   return (
     <div className="space-y-6 p-4">
       {q.score && (
-        <div className="flex flex-col gap-4 rounded-xl border border-line bg-canvas/40 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+        <div className="flex flex-col gap-4 rounded-2xl border border-line bg-canvas/40 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
           <ScoreRing total={q.score.total} />
           <div className="min-w-0 flex-1 sm:min-w-[12rem]">
             <p className="text-[13px] font-semibold">Skor kuantitatif</p>
@@ -104,7 +104,7 @@ export function QuantBody({ q, chart, notes }: { q: QuantResult; chart?: ReactNo
       <Section title="Return">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {rets.map(([k, v]) => (
-            <div key={k} className="rounded-xl border border-line bg-canvas/40 p-3">
+            <div key={k} className="rounded-2xl border border-line bg-canvas/40 p-3">
               <p className="text-[11.5px] text-fg-dim">{k}</p>
               <p className={`font-mono text-[17px] font-semibold ${toneCls(v)}`}>{v == null ? "–" : sign(v * 100)}</p>
               <div className="mt-2 flex h-1.5 items-center"><div className="relative h-full w-full rounded-full bg-raised">
@@ -140,12 +140,12 @@ export function QuantBody({ q, chart, notes }: { q: QuantResult; chart?: ReactNo
         </div>
 
         <div className="mt-2 grid gap-2 lg:grid-cols-2">
-          <div className="rounded-xl border border-line bg-canvas/40 p-3">
+          <div className="rounded-2xl border border-line bg-canvas/40 p-3">
             <div className="flex items-baseline justify-between"><p className="text-[11.5px] text-fg-dim">Rentang 52 minggu</p><p className="font-mono text-[12px] text-fg-dim">{f(q.lo52, 0)} – {f(q.hi52, 0)}</p></div>
             <Meter pos={q.pos52} zones={[{ to: 0.33, cls: "bg-down" }, { to: 0.66, cls: "bg-warn" }, { to: 1, cls: "bg-up" }]} labels={["terendah", "tertinggi"]} />
             <p className="mt-1 text-[12.5px]">Harga di <b className="font-mono">{pc(q.pos52, 0)}</b> dari rentang · jarak ke support <b className="font-mono">{q.support == null ? "–" : f(q.support, 0)}</b> · resistance <b className="font-mono">{q.resistance == null ? "–" : f(q.resistance, 0)}</b></p>
           </div>
-          <div className="rounded-xl border border-line bg-canvas/40 p-3">
+          <div className="rounded-2xl border border-line bg-canvas/40 p-3">
             <p className="text-[11.5px] text-fg-dim">Harga vs rata-rata bergerak</p>
             <ul className="mt-1 grid grid-cols-3 gap-2">
               {ma.map(([k, v]) => {

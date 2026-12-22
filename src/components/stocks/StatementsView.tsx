@@ -47,7 +47,7 @@ function Body({ r }: { r: Extract<Resp, { status: "ready" }> }) {
   ];
   return (
     <>
-      <div className={`rounded-xl border p-4 ${SC[s.stance]}`}>
+      <div className={`rounded-2xl border p-5 ${SC[s.stance]}`}>
         <div className="flex flex-wrap items-baseline gap-x-4"><span className="text-[22px] font-semibold">{r.code} · Laporan {s.stance.toLowerCase()}</span><span className="text-[13px] text-fg-dim">{r.name}{r.sector ? ` · ${r.sector}` : ""}</span>{s.score != null && <span className="ml-auto font-mono text-[22px]">{s.score}<span className="text-[13px] text-fg-dim">/100</span></span>}</div>
         <p className="mt-1 text-[13px]">{s.summary}</p>
         <p className="mt-1 text-[12px] text-fg-dim">Cakupan data {Math.round(s.coverage * 100)}%, {s.quarters} kuartal sampai {qLabel(s.latest)}.{s.coverage < 0.7 ? " Sebagian pemeriksaan tidak punya data, jadi kesimpulan kurang kuat." : ""}</p>

@@ -21,7 +21,7 @@ export function HowTo({ tab }: { tab: string }) {
   const t = TEXT[tab];
   if (!t) return null;
   return (
-    <details className="mb-3 rounded-xl border border-line bg-surface px-4 py-2 text-[12.5px] text-fg-dim">
+    <details className="mb-3 rounded-2xl border border-line bg-surface px-4 py-2 text-[12.5px] text-fg-dim">
       <summary className="cursor-pointer text-tick">Cara memahami halaman ini</summary>
       <p className="mt-1.5"><span className="font-medium text-fg">Apa ini: </span>{t.what}</p>
       <p className="mt-1"><span className="font-medium text-fg">Cara membaca: </span>{t.read}</p>

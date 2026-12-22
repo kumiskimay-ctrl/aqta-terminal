@@ -81,7 +81,7 @@ export function Panel({
 
 /** Pesan pengganti isi panel: memuat, gagal, atau kosong. */
 export function Notice({ error, children }: { error?: boolean; children: ReactNode }) {
-  return <p className={`px-4 py-4 ${error ? "text-down" : "text-fg-dim"}`}>{children}</p>;
+  return <p className={`m-3 rounded-xl px-4 py-3 text-[13px] leading-relaxed ${error ? "bg-down/10 text-down" : "bg-raised/40 text-fg-dim"}`}>{children}</p>;
 }
 
 export function Stat({
@@ -361,9 +361,9 @@ export function Kpi({
   accent?: string;
 }) {
   return (
-    <div className="panel min-w-0 px-4 py-3">
-      <p className="truncate text-[11.5px] text-fg-dim">{label}</p>
-      <p className={`mt-1 truncate font-mono text-[19px] font-semibold tracking-tight ${accent ?? ""}`}>{value}</p>
+    <div className="panel min-w-0 px-4 py-3.5">
+      <p className="truncate text-[12px] text-fg-dim">{label}</p>
+      <p className={`mt-1 truncate font-mono text-[22px] font-semibold tracking-tight ${accent ?? ""}`}>{value}</p>
       {sub != null && <div className="mt-0.5 truncate text-[11.5px] text-fg-dim">{sub}</div>}
     </div>
   );

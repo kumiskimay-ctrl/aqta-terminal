@@ -37,9 +37,9 @@ export function SectorView() {
         <AiButton body={{ kind: "sector" }} label="Analisis AI sektor" />
         {ranked.length >= 2 && (
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-up/30 bg-up/5 p-3"><p className="text-[11.5px] text-fg-dim">Sektor terkuat</p><p className="mt-0.5 text-[15px] font-semibold text-up">{ranked[0].sector}</p><p className="font-mono text-[12px] text-fg-dim">skor {ranked[0].rs}</p></div>
-            <div className="rounded-xl border border-down/30 bg-down/5 p-3"><p className="text-[11.5px] text-fg-dim">Sektor terlemah</p><p className="mt-0.5 text-[15px] font-semibold text-down">{ranked.at(-1)!.sector}</p><p className="font-mono text-[12px] text-fg-dim">skor {ranked.at(-1)!.rs}</p></div>
-            <div className="rounded-xl border border-line bg-raised/40 p-3"><p className="text-[11.5px] text-fg-dim">Memimpin / Tertinggal</p><p className="mt-0.5 font-mono text-[15px] font-semibold"><span className="text-up">{stats.filter((x) => x.phase === "Memimpin").length}</span> <span className="text-fg-faint">/</span> <span className="text-down">{stats.filter((x) => x.phase === "Tertinggal").length}</span></p><p className="text-[12px] text-fg-faint">skor = peringkat relatif, bukan sinyal</p></div>
+            <div className="rounded-2xl border border-up/30 bg-up/5 p-3"><p className="text-[11.5px] text-fg-dim">Sektor terkuat</p><p className="mt-0.5 text-[15px] font-semibold text-up">{ranked[0].sector}</p><p className="font-mono text-[12px] text-fg-dim">skor {ranked[0].rs}</p></div>
+            <div className="rounded-2xl border border-down/30 bg-down/5 p-3"><p className="text-[11.5px] text-fg-dim">Sektor terlemah</p><p className="mt-0.5 text-[15px] font-semibold text-down">{ranked.at(-1)!.sector}</p><p className="font-mono text-[12px] text-fg-dim">skor {ranked.at(-1)!.rs}</p></div>
+            <div className="rounded-2xl border border-line bg-raised/40 p-3"><p className="text-[11.5px] text-fg-dim">Memimpin / Tertinggal</p><p className="mt-0.5 font-mono text-[15px] font-semibold"><span className="text-up">{stats.filter((x) => x.phase === "Memimpin").length}</span> <span className="text-fg-faint">/</span> <span className="text-down">{stats.filter((x) => x.phase === "Tertinggal").length}</span></p><p className="text-[12px] text-fg-faint">skor = peringkat relatif, bukan sinyal</p></div>
           </div>
         )}
         <Panel title="Sektor IDX" meta={`${stats.length} sektor`}>

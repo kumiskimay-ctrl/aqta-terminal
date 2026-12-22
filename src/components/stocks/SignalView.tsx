@@ -47,7 +47,7 @@ export function SignalView() {
       <Notice>Ini deteksi pola dari harga, volume, ukuran transaksi, dan arus asing. Bukan data identitas pelaku: IDX tidak menerbitkan broker per saham secara gratis. Perlakukan sebagai bahan telaah, bukan bukti ada bandar.</Notice>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {MODES.map(([id, name]) => (
-          <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id} className={`rounded-xl border p-3 text-left transition ${mode === id ? "border-tick bg-tick/10" : "border-line bg-surface hover:border-tick/50"}`}>
+          <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id} className={`rounded-2xl border p-3 text-left transition ${mode === id ? "border-tick bg-tick/10" : "border-line bg-surface hover:border-tick/50"}`}>
             <div className="text-[12px] text-fg-dim">{name}</div><div className="font-mono text-[24px] font-semibold">{cnt(id)}</div><div className="text-[11.5px] text-fg-faint">dari {r.rows.length} saham</div>
           </button>))}
       </div>

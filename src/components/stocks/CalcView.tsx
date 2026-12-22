@@ -226,7 +226,7 @@ export function CalcView() {
     <div className="grid gap-3 lg:grid-cols-[18rem_1fr]">
       <div className="flex flex-col gap-2">
         {CALCS.map((c) => (
-          <button key={c.id} onClick={() => setId(c.id)} aria-pressed={c.id === id} className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${c.id === id ? "border-tick bg-tick/5" : "border-line bg-panel/40 hover:border-line-strong"}`}>
+          <button key={c.id} onClick={() => setId(c.id)} aria-pressed={c.id === id} className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${c.id === id ? "border-tick bg-tick/5" : "border-line bg-panel/40 hover:border-line-strong"}`}>
             <c.icon className="mt-0.5 h-5 w-5 shrink-0 text-tick" aria-hidden />
             <span className="min-w-0"><span className="block text-[13.5px] font-semibold">{c.title}</span><span className="mt-0.5 block text-[12px] text-fg-dim">{c.desc}</span></span>
           </button>

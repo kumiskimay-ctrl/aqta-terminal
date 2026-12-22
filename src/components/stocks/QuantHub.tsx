@@ -58,7 +58,7 @@ export function QuantHub() {
   ];
   return (
     <div className="flex flex-col gap-3">
-      <div className={`rounded-xl border p-4 ${v.cls}`}>
+      <div className={`rounded-2xl border p-5 ${v.cls}`}>
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span className="text-[11.5px] uppercase tracking-wide opacity-70">Hasil uji komposit multi-faktor</span>
           <span className="text-[22px] font-semibold">{x.verdict.label}</span>
@@ -68,7 +68,7 @@ export function QuantHub() {
         <p className="mt-2 text-[12.5px]"><span className="chip mr-2">Peluruhan: {x.decay.status}</span><span className="text-fg-dim">{x.decay.reason}{Number.isFinite(x.decay.recent) ? ` Terbaru ${pc(x.decay.recent, 1)}/th vs sebelumnya ${pc(x.decay.prior, 1)}/th (${x.decay.nRecent} periode).` : ""}</span></p>
         <ul className="mt-2 space-y-0.5 text-[12.5px] text-fg-dim">{x.verdict.reasons.map((s) => <li key={s}>• {s}</li>)}</ul>
       </div>
-      <div className="rounded-xl border border-line bg-surface p-4">
+      <div className="rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-5">
         <p className="text-[15px] font-semibold">{x.plain.headline}</p>
         <ul className="mt-1.5 space-y-1 text-[13px] text-fg-dim">{x.plain.points.map((t) => <li key={t}>• {t}</li>)}</ul>
         <details className="mt-2 text-[12.5px] text-fg-dim"><summary className="cursor-pointer text-tick">Arti istilah di halaman ini</summary>
@@ -77,7 +77,7 @@ export function QuantHub() {
           </dl></details>
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-        {kpi.map(([k, val, sub, cls]) => <div key={k} className="rounded-xl border border-line bg-surface p-3"><div className="text-[11.5px] text-fg-dim">{k}</div><div className={`font-mono text-[22px] font-semibold ${cls ?? ""}`}>{val}</div><div className="text-[11.5px] text-fg-faint">{sub}</div></div>)}
+        {kpi.map(([k, val, sub, cls]) => <div key={k} className="rounded-2xl border border-line bg-surface px-3.5 py-3"><div className="text-[11.5px] text-fg-dim">{k}</div><div className={`font-mono text-[22px] font-semibold ${cls ?? ""}`}>{val}</div><div className="text-[11.5px] text-fg-faint">{sub}</div></div>)}
       </div>
       <Panel title="Kinerja walk-forward" meta={`rebalance ${x.cfg.rebalance} hari · luar-sampel mulai ${new Date(x.oosStart * 1000).toISOString().slice(0, 10)} · biaya ${(x.cfg.costRoundTrip * 100).toFixed(1)}% per perputaran`}>
         <div className="p-3"><LwChart series={series} log className="h-[320px]" /></div>
@@ -92,7 +92,7 @@ export function QuantHub() {
         {x.picks.length === 0 ? <Notice>Tidak ada faktor yang punya bukti saat ini, jadi tidak ada ide yang dihasilkan. Sistem tidak memaksa sinyal.</Notice> : (
           <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">
             {x.picks.map((p, i) => (
-              <button key={p.code} onClick={() => router.push(`/stocks?tab=dossier&kode=${p.code}`)} className="rounded-xl border border-line bg-canvas/40 p-3 text-left transition hover:border-tick/50">
+              <button key={p.code} onClick={() => router.push(`/stocks?tab=dossier&kode=${p.code}`)} className="rounded-2xl border border-line bg-canvas/40 p-3 text-left transition hover:border-tick/50">
                 <div className="flex items-baseline justify-between"><span className="text-[15px] font-semibold">{i + 1}. {p.code}</span><span className="flex items-center gap-1.5"><span className="chip">{p.prevRank == null ? "baru masuk" : p.prevRank === i + 1 ? "bertahan" : p.prevRank > i + 1 ? `naik dari #${p.prevRank}` : `turun dari #${p.prevRank}`}</span><span className="font-mono text-[12px] text-tick">skor {p.score.toFixed(2)}</span></span></div>
                 <div className="text-[11.5px] text-fg-faint">{p.sector ?? "sektor ?"} · 1 bln {p.ret1m == null ? "–" : pc(p.ret1m, 1)} · vol {p.vol60 == null ? "–" : pc(p.vol60, 0)} · nilai/hari {rp(p.value60)}</div>
                 <div className="mt-2 space-y-1">{p.contrib.map((c) => { const part = c.w * c.z; return (

@@ -47,7 +47,7 @@ export function AiResult({ res, busy }: { res: (AiResponse & { facts?: unknown }
   return (
     <Panel title={a.judul || "Analisis AI"} meta={m.cached ? "dari cache" : "baru"}>
       <div className="space-y-4 p-4 text-[13px]">
-        <div className="rounded-xl border border-tick/25 bg-gradient-to-br from-tick/10 via-tick/[0.03] to-transparent p-4">
+        <div className="rounded-2xl border border-tick/25 bg-gradient-to-br from-tick/10 via-tick/[0.03] to-transparent p-4">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-tick/30 bg-tick/10 px-2 py-0.5 text-[11px] font-semibold text-tick"><span className="size-1.5 rounded-full bg-tick" />Ringkasan AI</span>
             {a.sentimen && <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${SENT[a.sentimen]}`}>sentimen {a.sentimen}</span>}
@@ -103,7 +103,7 @@ export function AiResult({ res, busy }: { res: (AiResponse & { facts?: unknown }
           </Block>
         )}
         {a.celah_data.length > 0 && (
-          <details className="group rounded-xl border border-line/70 bg-raised/40 px-3.5 py-2.5">
+          <details className="group rounded-2xl border border-line/70 bg-raised/40 px-3.5 py-2.5">
             <summary className="flex cursor-pointer items-center justify-between text-[12px] font-medium text-fg-dim">
               <span>Keterbatasan data <span className="text-fg-faint">({a.celah_data.length})</span></span>
               <span className="text-fg-faint transition group-open:rotate-180">▾</span>
@@ -130,7 +130,7 @@ const TONE = { up: "border-up/70 text-up", tick: "border-tick/70 text-tick", war
 
 function Block({ tone, title, hint, count, children }: { tone: keyof typeof TONE; title: string; hint: string; count: number; children: React.ReactNode }) {
   return (
-    <section className={`rounded-xl border border-line/70 border-l-[3px] bg-raised/30 p-3.5 ${TONE[tone].split(" ")[0]}`}>
+    <section className={`rounded-2xl border border-line/70 border-l-[3px] bg-raised/30 p-3.5 ${TONE[tone].split(" ")[0]}`}>
       <h3 className="mb-2.5 flex flex-wrap items-baseline gap-x-2 text-[12px] font-semibold uppercase tracking-wider">
         <span className={TONE[tone].split(" ")[1]}>{title}</span>
         <span className="rounded-full bg-canvas/60 px-1.5 font-mono text-[10px] font-medium text-fg-faint">{count}</span>

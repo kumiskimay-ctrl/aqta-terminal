@@ -107,7 +107,7 @@ export function ForensicsView() {
       {loading && <Panel title="Memuat"><Notice>Mengambil data {code}...</Notice></Panel>}
       {error && <Panel title="Tidak tersedia"><Notice error>{error}</Notice></Panel>}
       {d && <AutoForensicsPanel d={d} />}
-      <details className="rounded-xl border border-line/70 bg-surface/40 p-3">
+      <details className="rounded-2xl border border-line/70 bg-surface/40 p-3">
         <summary className="cursor-pointer font-medium text-fg-dim">Mode lanjutan: Beneish &amp; Piotroski penuh (butuh angka dua tahun, isi manual)</summary>
         <div className="mt-3"><ManualForensics /></div>
       </details>

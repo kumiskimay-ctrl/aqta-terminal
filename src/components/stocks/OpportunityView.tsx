@@ -48,7 +48,7 @@ function ScoreBar({ parts }: { parts: Opportunity["parts"] }) {
 
 function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string, number?][] }) {
   return (
-    <div role="group" aria-label={label} className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1">
+    <div role="group" aria-label={label} className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-panel p-1">
       {options.map(([id, text, count]) => (
         <button
           key={id}

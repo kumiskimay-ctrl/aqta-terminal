@@ -24,12 +24,12 @@ export function InsiderView() {
   const kpi: [string, string, string, string?][] = [["Beli (perkiraan)", rp(t.buy), `${(d.events ?? []).filter((e) => e.delta > 0).length} aksi`, "text-up"], ["Jual (perkiraan)", rp(t.sell), `${(d.events ?? []).filter((e) => e.delta < 0).length} aksi`, "text-down"], ["Bersih", rp(t.net), "beli − jual", tone(t.net)], ["Asing bersih", rp(t.foreignNet), "pemegang asing", tone(t.foreignNet)], ["Lokal bersih", rp(t.localNet), "pemegang lokal", tone(t.localNet)]];
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-line bg-surface p-4">
+      <div className="rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-5">
         <div className="text-[11.5px] text-fg-dim">Kesimpulan insider flow · data KSEI per {d.date}</div>
         <p className="text-[17px] font-semibold">{d.conclusion.headline}</p>
         <ul className="mt-1.5 space-y-1 text-[12.5px] text-fg-dim">{d.conclusion.points.map((p) => <li key={p}>• {p}</li>)}</ul>
       </div>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">{kpi.map(([k, v, s, c]) => <div key={k} className="rounded-xl border border-line bg-surface p-3"><div className="text-[11.5px] text-fg-dim">{k}</div><div className={`font-mono text-[20px] font-semibold ${c ?? ""}`}>{v}</div><div className="text-[11.5px] text-fg-faint">{s}</div></div>)}</div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">{kpi.map(([k, v, s, c]) => <div key={k} className="rounded-2xl border border-line bg-surface px-3.5 py-3"><div className="text-[11.5px] text-fg-dim">{k}</div><div className={`font-mono text-[20px] font-semibold ${c ?? ""}`}>{v}</div><div className="text-[11.5px] text-fg-faint">{s}</div></div>)}</div>
       <div className="flex flex-wrap items-center gap-2">
         {([["feed", "Feed pergerakan"], ["saham", "Per saham"], ["pemegang", "Per pemegang"]] as const).map(([id, nm]) => <button key={id} className={`chip cursor-pointer ${view === id ? "!border-tick !text-tick" : ""}`} onClick={() => setView(id)}>{nm}</button>)}
         {view === "feed" && <><span className="mx-1 text-fg-faint">|</span>

@@ -100,7 +100,7 @@ function Graph({ d }: { d: Dossier }) {
   const W = 420, H = 380, cx = W / 2, cy = H / 2, R = 145;
   const pos = new Map(others.map((n, i) => { const a = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2; return [n.id, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }]; }));
   return (
-    <div className="rounded-xl border border-line bg-canvas/40 p-2">
+    <div className="rounded-2xl border border-line bg-canvas/40 p-2">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Graf koneksi ${d.code}`}>
         {d.edges.map((e) => { const other = e.from === d.code ? e.to : e.from; const p = pos.get(other); if (!p) return null; const k = KIND[e.kind]; return <line key={e.id} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke={k.stroke} strokeWidth={e.quality === "tinggi" ? 1.8 : 1.1} strokeDasharray={k.dash} opacity={0.75} />; })}
         {others.map((n) => { const p = pos.get(n.id)!; return (

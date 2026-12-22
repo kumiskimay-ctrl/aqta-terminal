@@ -14,7 +14,7 @@ const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 function Kpi({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-panel/40 p-4">
+    <div className="min-w-0 rounded-2xl border border-line bg-panel/40 p-4">
       <p className="text-[11.5px] uppercase tracking-wider text-fg-dim">{label}</p>
       <p className={`mt-1 truncate font-mono text-[24px] font-semibold leading-tight ${tone ?? ""}`}>{value}</p>
       {sub && <p className="mt-0.5 truncate text-[12px] text-fg-faint">{sub}</p>}
@@ -117,7 +117,7 @@ export function OverviewView() {
           <Kpi label="Sentimen berita" value={sentTotal ? `${Math.round((sent.positif / sentTotal) * 100)}% positif` : "–"} sub={sentTotal ? `${sent.negatif} negatif · ${sentTotal} berita` : "menunggu berita"} />
         </div>
 
-        <div className="rounded-xl border border-line bg-panel/40 p-4">
+        <div className="rounded-2xl border border-line bg-panel/40 p-4">
           <div className="flex items-baseline justify-between text-[12px] text-fg-dim"><span>Breadth pasar</span><span>{m.n ? `${((m.up / m.n) * 100).toFixed(0)}% saham naik` : ""}</span></div>
           <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-raised" role="img" aria-label={`${m.up} naik, ${m.flat} tetap, ${m.down} turun`}>
             <span className="bg-up" style={{ width: `${m.n ? (m.up / m.n) * 100 : 0}%` }} />
@@ -167,7 +167,7 @@ export function OverviewView() {
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {SHORTCUTS.map((s) => (
-            <Link key={s.label} href={s.href} className="group rounded-xl border border-line bg-panel/40 p-3 transition hover:border-tick">
+            <Link key={s.label} href={s.href} className="group rounded-2xl border border-line bg-panel/40 p-3 transition hover:border-tick">
               <s.icon className="h-5 w-5 text-tick" aria-hidden />
               <p className="mt-2 text-[13px] font-semibold">{s.label}</p>
               <p className="text-[11.5px] text-fg-faint">{s.desc}</p>

@@ -267,9 +267,11 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
       }
     }
 
-    // Level kunci
+    // Level kunci: garis putus-putus di harga asli, label berupa pill gelap yang dijauhkan satu sama lain agar terbaca di atas heatmap
     if (display.levels) {
-      ctx.font = "10px ui-monospace, monospace";
+      ctx.font = "bold 10.5px ui-monospace, monospace";
+      const GAP = 15;
+      const items: { y: number; ly: number; color: string; text: string }[] = [];
       for (const [list, color] of [
         [data.above, "#ff5c8a"],
         [data.below, "#3ff0b4"],
@@ -277,18 +279,42 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
         for (const l of list) {
           const y = Y(l.price);
           if (y < 0 || y > P.h) continue;
-          ctx.strokeStyle = color;
-          ctx.globalAlpha = 0.85;
-          ctx.setLineDash([2, 3]);
-          ctx.beginPath();
-          ctx.moveTo(P.w - 46, y);
-          ctx.lineTo(P.w, y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = color;
-          ctx.fillText(compactUsd(l.usd), P.w - 44, y - 3);
+          items.push({ y, ly: y, color, text: compactUsd(l.usd) });
         }
+      }
+      items.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < items.length; i++) items[i].ly = Math.max(items[i].ly, items[i - 1].ly + GAP);
+      if (items.length) {
+        const last = items.length - 1;
+        items[last].ly = Math.min(items[last].ly, P.h - 8);
+        for (let i = last - 1; i >= 0; i--) items[i].ly = Math.min(items[i].ly, items[i + 1].ly - GAP);
+      }
+      for (const it of items) {
+        ctx.strokeStyle = it.color;
+        ctx.globalAlpha = 0.9;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath();
+        ctx.moveTo(P.w - 62, it.y);
+        ctx.lineTo(P.w, it.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        const tw = ctx.measureText(it.text).width;
+        const bx = P.w - 66 - tw - 8;
+        ctx.fillStyle = "rgba(8,12,16,0.88)";
+        ctx.beginPath();
+        ctx.roundRect(bx, it.ly - 8, tw + 12, 15, 4);
+        ctx.fill();
+        ctx.strokeStyle = it.color;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#f4f7fa";
+        ctx.fillText(it.text, bx + 6, it.ly + 3);
+        ctx.strokeStyle = it.color;
+        ctx.beginPath();
+        ctx.moveTo(bx + tw + 12, it.ly);
+        ctx.lineTo(P.w - 62, it.y);
+        ctx.stroke();
       }
     }
 

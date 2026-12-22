@@ -1,5 +1,7 @@
 # Kolektor data IDX (broker dan arus asing)
 
+> Tidak wajib bila `IDX_RELAY_URL` sudah terpasang: server mengambil data ini sendiri lewat perantara itu. Kolektor hanya cadangan.
+
 Server cloud ditolak Cloudflare di idx.co.id, jadi data ini diambil dari komputer pemilik dan dikirim ke aplikasi.
 Pengguna aplikasi tidak perlu mengimpor apa pun; satu kali kirim melayani semua pengguna.
 

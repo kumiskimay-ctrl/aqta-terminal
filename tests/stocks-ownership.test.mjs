@@ -67,3 +67,30 @@ test("berkas KSEI nyata bila tersedia", { skip: !fs.existsSync("/home/claude/wor
   assert.ok(st.every((x) => x.disclosed <= 100.0001));
   assert.ok(st.find((x) => x.code === "ADRO")?.treasury);
 });
+
+import { lines, parseLine, tableFromPages } from "../src/lib/stocks/ownershipPdf.ts";
+const it = (s, x, y) => ({ s, x, y });
+test("PDF: sel kosong dibedakan dari posisi (domisili kosong, nationality ada)", () => {
+  const l = [it("27-Feb-2026", 22, 9), it("ABBA", 56, 9), it("MAHAKA MEDIA Tbk", 75, 9), it("DRS. WINARTO", 168, 9), it("ID", 435, 9), it("L", 467, 9), it("INDONESIAN", 501, 9), it("178.745.400", 620, 9), it("0", 686, 9), it("178.745.400", 717, 9), it("4,54", 761, 9)];
+  const r = parseLine(l);
+  assert.deepEqual([r[4], r[5], r[6], r[7], r[8], r[11]], ["ID", "L", "INDONESIAN", "", "178.745.400", "4,54"]);
+});
+test("PDF: rekening warkat khusus tanpa jenis, dan baris judul diabaikan", () => {
+  const l = [it("27-Feb-2026", 22, 9), it("ABBA", 56, 9), it("MAHAKA MEDIA Tbk", 75, 9), it("MEDIAHUIS IRELAND LIMITED", 168, 9), it("0", 686, 9), it("282.886.300", 700, 9), it("282.886.300", 717, 9), it("7,19", 761, 9)];
+  const t = tableFromPages([[...l, it("DATE", 28, 30), it("SHARE_CODE", 48, 30)]]);
+  assert.equal(t.length, 2);
+  const s = parseOwnership(t, "x.pdf");
+  assert.equal(s.rows[0].inv, "MEDIAHUIS IRELAND LIMITED");
+  assert.equal(s.rows[0].sc, 282886300);
+  assert.equal(s.rows[0].pct, 7.19);
+});
+import { extractPdfPages } from "../src/lib/stocks/ownershipPdf.ts";
+const PDF = "/home/claude/work/data/own/Data Kepemilikan Saham Perusahaan Terbuka di atas 1%.pdf";
+test("PDF KSEI asli bila tersedia: jumlah baris dan nilai kunci", { skip: !fs.existsSync(PDF), timeout: 120000 }, async () => {
+  const s = parseOwnership(tableFromPages(await extractPdfPages(new Uint8Array(fs.readFileSync(PDF)))), "k.pdf");
+  assert.equal(s.date, "2026-02-27");
+  assert.equal(s.rows.length, 7257);
+  const aadi = s.rows.find((r) => r.c === "AADI" && r.inv === "ADARO STRATEGIC INVESTMENTS");
+  assert.deepEqual([aadi.sl, aadi.tot, aadi.pct], [3200142830, 3200142830, 41.1]);
+  assert.ok(s.rows.some((r) => r.c === "ABBA" && r.type === "OT" && r.sc === 282886300));
+});

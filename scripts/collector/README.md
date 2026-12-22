@@ -18,7 +18,10 @@ Bila skrip melaporkan "idx.co.id menolak", Cloudflare menantang koneksi itu. Skr
 ## Windows, tanpa mengetik perintah
 Klik dua kali `jalankan-kolektor.bat`. Pertama kali ia meminta alamat aplikasi dan CRON_SECRET, lalu membuat jadwal harian sendiri.
 
-## Laporan kepemilikan ≥1% (KSEI)
-Sebulan sekali unduh "Pemegang Efek di atas 1%" dari Keterbukaan Informasi IDX (simpan sebagai CSV), lalu:
-`INGEST_TOKEN=... node kirim-kepemilikan.mjs kepemilikan_saham_20260227.csv`
-Server menyimpan 12 laporan terakhir; tab Struktur pemilik memuatnya otomatis untuk semua pengguna.
+## Laporan kepemilikan ≥1% (KSEI), PDF dari IDX
+IDX hanya menerbitkan PDF (halaman Data Kepemilikan Saham), dan situsnya dijaga Cloudflare, jadi satu-satunya langkah manual adalah mengunduh PDF dari browser Anda sebulan sekali. Sisanya otomatis:
+- Pantau folder Unduhan terus-menerus (PDF baru yang namanya memuat "kepemilikan" dikirim sendiri):
+  `INGEST_TOKEN=... node scripts/collector/kirim-kepemilikan.mjs --watch ~/Downloads`
+- Atau kirim satu berkas: `INGEST_TOKEN=... node scripts/collector/kirim-kepemilikan.mjs "Data Kepemilikan Saham ....pdf"`
+- Atau `--url <alamat PDF>` bila Anda punya tautan langsung yang tidak ditantang Cloudflare.
+Server menyimpan 12 laporan terakhir; tab Struktur pemilik memuatnya untuk semua pengguna.

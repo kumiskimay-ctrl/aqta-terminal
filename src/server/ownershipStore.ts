@@ -2,6 +2,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { rMget, rSadd, rSetEx, rSmembers } from "./redis";
 import { parseOwnership, type Holding, type Snapshot } from "@/lib/stocks/ownership";
 import { readCsv } from "@/lib/stocks/sheet";
+import { tableFromPages, type PdfItem } from "@/lib/stocks/ownershipPdf";
 
 /** Laporan KSEI pemegang ≥1% per tanggal. Dikirim pemilik (INGEST_TOKEN) dari komputernya; dibaca semua pengguna. Disimpan terkompresi agar muat di batas Redis. */
 const DAY = (d: string) => `aqta:own1:day:v1:${d}`;
@@ -39,4 +40,12 @@ export async function loadOwnership(max = KEEP): Promise<Snapshot[]> {
     } catch { /* abaikan entri rusak */ }
   });
   return out;
+}
+
+/** Halaman PDF (teks berposisi) dari kolektor: JSON [[[teks,x,y],...],...] dikompresi gzip lalu base64. */
+export function snapshotFromPdfPages(gzB64: string, name = ""): Snapshot {
+  const raw = JSON.parse(gunzipSync(Buffer.from(gzB64, "base64")).toString("utf8")) as [string, number, number][][];
+  if (!Array.isArray(raw) || raw.length > 400) throw new Error("Format halaman PDF tidak dikenal.");
+  const pages: PdfItem[][] = raw.map((pg) => pg.map(([s, x, y]) => ({ s: String(s), x: Number(x), y: Number(y) })));
+  return parseOwnership(tableFromPages(pages), name);
 }

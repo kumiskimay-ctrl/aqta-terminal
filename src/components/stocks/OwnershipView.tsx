@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
 import { allStructures, changes, ego, GRAPH_SIZE, history, investors, normName, ownerGroups, parseOwnership, structureOf, groupByCode, TYPE_LABEL, type Change, type Focus, type InvAgg, type InvType, type Snapshot, type Structure } from "@/lib/stocks/ownership";
+import { extractPdfPages, tableFromPages } from "@/lib/stocks/ownershipPdf";
 import { readCsv, readXlsx } from "@/lib/stocks/sheet";
 import { clearSnaps, loadSnaps, saveSnaps } from "./ownStore";
 import { DISCLAIMER, NUM_INPUT } from "./shared";
 
-const KSEI_PAGE = "https://www.idx.co.id/id/perusahaan-tercatat/keterbukaan-informasi";
+const KSEI_PAGE = "https://www.idx.co.id/id/perusahaan-tercatat/data-kepemilikan-saham/";
 type Section = "struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri";
 const SECTIONS: [Section, string][] = [["struktur", "Struktur emiten"], ["jaringan", "Jaringan pemilik"], ["pemilik", "Investor lintas emiten"], ["perubahan", "Perubahan posisi"], ["grup", "Grup pemilik"], ["treasuri", "Treasuri & warkat"]];
 const TYPE_CLS: Record<InvType, string> = { ID: "#e0a458", CP: "#5aa9e6", MF: "#8e8e93", IB: "#7bc47f", SC: "#b58ae0", IS: "#e07a8f", PF: "#4fc1b0", OT: "#8e8e93" };
@@ -90,8 +91,8 @@ export function OwnershipView() {
     const log: string[] = [];
     for (const f of [...files]) {
       try {
-        if (f.size > 25_000_000) throw new Error("berkas lebih dari 25 MB");
-        const table = /\.csv$/i.test(f.name) ? readCsv(await f.text()) : await readXlsx(await f.arrayBuffer());
+        if (f.size > 40_000_000) throw new Error("berkas lebih dari 25 MB");
+        const table = /\.pdf$/i.test(f.name) ? tableFromPages(await extractPdfPages(new Uint8Array(await f.arrayBuffer()))) : /\.csv$/i.test(f.name) ? readCsv(await f.text()) : await readXlsx(await f.arrayBuffer());
         const s = parseOwnership(table, f.name);
         out.push(s);
         log.push(`${f.name}: ${s.date}, ${s.rows.length} baris pemegang, ${new Set(s.rows.map((r) => r.c)).size} emiten`);
@@ -146,10 +147,10 @@ export function OwnershipView() {
     <div className="flex flex-col gap-3">
       <Panel title="Kepemilikan Saham ≥1% (KSEI)" meta={cur ? `${snaps!.length} laporan · terbaru ${cur.date}` : "belum ada data"}>
         <div className="space-y-3 p-4">
-          <p className="text-[12.5px] text-fg-dim">Unggah laporan bulanan “Pemegang Efek di atas 1%” dari KSEI/IDX (CSV atau XLSX; kolom SHARE_CODE, INVESTOR_NAME, HOLDINGS_SCRIPLESS, HOLDINGS_SCRIP, PERCENTAGE). Dari sini muncul struktur pemilik, jaringan pemilik, perubahan posisi, treasuri dan porsi warkat. Unggah beberapa bulan untuk melihat perubahan dan riwayat.</p>
-          <p className="text-[11.5px] text-fg-faint">Unduh dari <a href={KSEI_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Keterbukaan Informasi IDX</a> (cari “Pemegang Saham di atas 1%”). Unggahan disimpan hanya di browser ini. {fromServer > 0 ? `Server menyediakan ${fromServer} laporan untuk semua pengguna.` : "Server belum menyediakan laporan; pemilik dapat mengirimnya lewat scripts/collector/kirim-kepemilikan.mjs."}</p>
+          <p className="text-[12.5px] text-fg-dim">Unggah laporan bulanan “Data Kepemilikan Saham di atas 1%” dari IDX apa adanya (PDF; CSV/XLSX hasil olahan juga bisa). Dari sini muncul struktur pemilik, jaringan pemilik, perubahan posisi, treasuri dan porsi warkat. Unggah beberapa bulan untuk melihat perubahan dan riwayat.</p>
+          <p className="text-[11.5px] text-fg-faint">Unduh dari <a href={KSEI_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">halaman Data Kepemilikan Saham IDX</a>. Unggahan disimpan hanya di browser ini. {fromServer > 0 ? `Server menyediakan ${fromServer} laporan untuk semua pengguna.` : "Server belum menyediakan laporan; pemilik dapat mengirim otomatis lewat scripts/collector/kirim-kepemilikan.mjs."}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">Unggah laporan<input type="file" multiple accept=".xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} /></label>
+            <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">Unggah laporan<input type="file" multiple accept=".pdf,.xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} /></label>
             {!!local?.length && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua laporan unggahan di browser ini? (Data dari server tetap ada.)")) void clearSnaps().then(() => { setSnaps([]); setNotes([]); }); }}>Hapus semua</button>}
           </div>
           {notes.length > 0 && <ul className="max-h-28 overflow-auto text-[11.5px] text-fg-dim">{notes.map((n, i) => <li key={i} className={n.includes("GAGAL") ? "text-down" : ""}>{n}</li>)}</ul>}

@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     const saved = await saveClose(value, Date.now(), { ignoreHours: process.env.CRON_IGNORE_HOURS === "1" });
     let brief: string = "dilewati";
     const latest = saved.status === "saved" ? await rGet("aqta:ai:brief:latest:v1") : null;
-    if (saved.status === "saved" && latest && (JSON.parse(latest) as { date?: string }).date === saved.date) brief = "sudah ada";
+    if (saved.status === "saved" && latest && (() => { const l = JSON.parse(latest) as { date?: string; lazy?: boolean }; return l.date === saved.date && !l.lazy; })()) brief = "sudah ada";
     else if (saved.status === "saved" && aiEnabled()) {
       const built = await buildBrief();
       if (built.ok) {

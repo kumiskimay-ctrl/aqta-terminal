@@ -6,11 +6,11 @@
  */
 import { FACTORS, factorValue, ranks, spearman, normCdf, type Panel } from "./factorLab";
 
-export interface CompCfg { rebalance: number; horizon: number; quantile: number; costRoundTrip: number; targetVol: number; minHistory: number; minNames: number; oosFraction: number; minPastIc: number }
-export const COMP_CFG: CompCfg = { rebalance: 21, horizon: 21, quantile: 0.2, costRoundTrip: 0.005, targetVol: 0.15, minHistory: 252, minNames: 30, oosFraction: 0.4, minPastIc: 6 };
+export interface CompCfg { rebalance: number; horizon: number; quantile: number; costRoundTrip: number; targetVol: number; minHistory: number; minNames: number; oosFraction: number; minPastIc: number; minValue: number }
+export const COMP_CFG: CompCfg = { rebalance: 21, horizon: 21, quantile: 0.2, costRoundTrip: 0.005, targetVol: 0.15, minHistory: 252, minNames: 30, oosFraction: 0.4, minPastIc: 6, minValue: 2e9 };
 export type Wt = "equal" | "invvol" | "voltarget";
 export interface Perf { n: number; cagr: number; vol: number; sharpe: number; maxDD: number; hit: number; excessAnn: number; turnover: number }
-export interface Pick { code: string; sector: string | null; score: number; contrib: { id: string; z: number; w: number }[]; ret1m: number | null; value60: number | null; vol60: number | null }
+export interface Pick { prevRank: number | null; code: string; sector: string | null; score: number; contrib: { id: string; z: number; w: number }[]; ret1m: number | null; value60: number | null; vol60: number | null }
 export interface PortfolioW { name: string; w: { code: string; w: number }[]; vol: number | null; avgCorr: number | null; topSector: { name: string; w: number } | null }
 export interface CompResult {
   version: string; asOf: number; cfg: CompCfg; universe: { n: number; from: number; to: number };
@@ -21,6 +21,8 @@ export interface CompResult {
   oosStart: number;
   boot: { meanExcess: number; lo: number; hi: number; pPos: number; n: number };
   decay: { status: "HEALTHY" | "WATCH" | "DECAYING" | "INVALIDATED" | "DATA KURANG"; recent: number; prior: number; nRecent: number; reason: string };
+  stress: { excessDoubleCost: number; excessNoCost: number };
+  plain: { headline: string; points: string[] };
   psr: number | null; trialsTotal: number;
   verdict: { label: "belum terbukti" | "indikasi lemah" | "indikasi kuat" | "tidak ada keunggulan"; reasons: string[] };
   regime: { breadth200: number | null; ret63: number | null; label: "risk-on" | "netral" | "risk-off" | "data kurang" };
@@ -78,11 +80,12 @@ export function runComposite(P: Panel, o: { trialsTotal?: number; asOf?: number;
     const m = mean(past), s = sdv(past), t = s > 0 ? (m / s) * Math.sqrt(past.length) : 0;
     return { m, t, w: Math.abs(t) >= 1 ? m : 0 };
   });
+  const val60 = (k: number, i: number) => { let t = 0, c = 0; for (let j = i - 59; j <= i; j++) { const v = P.vol[k][j] * P.c[k][j]; if (Number.isFinite(v)) { t += v; c++; } } return c > 40 ? t / c : 0; };
   const scoreAt = (i: number, wts: { w: number }[]) => {
     const ks: number[] = [], sc: number[] = [], zf: number[][] = FACTORS.map(() => []);
     const raw: number[][] = FACTORS.map(() => new Array(K).fill(NaN));
     FACTORS.forEach((F, fi) => { for (let k = 0; k < K; k++) raw[fi][k] = factorValue(F.id, P, k, i); });
-    for (let k = 0; k < K; k++) if (FACTORS.every((_, fi) => Number.isFinite(raw[fi][k]) || wts[fi].w === 0)) ks.push(k);
+    for (let k = 0; k < K; k++) if (val60(k, i) >= cfg.minValue && FACTORS.every((_, fi) => Number.isFinite(raw[fi][k]) || wts[fi].w === 0)) ks.push(k);
     const sumAbs = wts.reduce((s, x) => s + Math.abs(x.w), 0);
     if (!ks.length || sumAbs === 0) return null;
     const Z = FACTORS.map((_, fi) => (wts[fi].w === 0 ? ks.map(() => 0) : zs(ks.map((k) => raw[fi][k]))));
@@ -134,6 +137,9 @@ export function runComposite(P: Panel, o: { trialsTotal?: number; asOf?: number;
   const T = ex.length;
   const sr0 = trialsTotal > 1 ? Math.sqrt(1 / Math.max(1, T - 1)) * 1.6 * Math.sqrt(Math.log(trialsTotal)) / 1.2 : 0;
   const psr = Number.isFinite(sr) && T > 8 ? normCdf(((sr - sr0) * Math.sqrt(T - 1)) / Math.sqrt(1 + 0.5 * sr * sr)) : null;
+  const meanTurn = mean(turns.equal.slice(split));
+  const stress = { excessDoubleCost: oosExAnn(0) - meanTurn * cfg.costRoundTrip * ppy, excessNoCost: oosExAnn(0) + meanTurn * cfg.costRoundTrip * ppy };
+  function oosExAnn(_: number) { return mean(ex) * ppy; }
   // keputusan jujur
   const reasons: string[] = [];
   const oosEx = boot.meanExcess * ppy;
@@ -174,9 +180,11 @@ export function runComposite(P: Panel, o: { trialsTotal?: number; asOf?: number;
   if (scNow) {
     const sumAbs = scNow.sumAbs;
     const order = scNow.ks.map((k, q) => ({ k, q, s: scNow.sc[q] })).sort((a, b) => b.s - a.s).slice(0, 15);
+    const prevSc = iNow - cfg.rebalance > cfg.minHistory ? scoreAt(iNow - cfg.rebalance, wNow) : null;
+    const prevOrder = prevSc ? prevSc.ks.map((k, q) => [k, prevSc.sc[q]] as const).sort((a, b) => b[1] - a[1]).map((x) => x[0]) : [];
     order.forEach(({ k, q, s }) => {
       const v: number[] = []; for (let j = iNow - 59; j <= iNow; j++) v.push(P.vol[k][j] * P.c[k][j]);
-      picks.push({ code: P.codes[k], sector: P.sectors[k], score: s, contrib: FACTORS.map((F, fi) => ({ id: F.id, z: scNow.zf[fi][q], w: wNow[fi].w / sumAbs })).filter((c) => c.w !== 0), ret1m: P.adj[k][iNow] / P.adj[k][iNow - 21] - 1, value60: v.every(Number.isFinite) ? mean(v) : null, vol60: vol60(k, iNow) * Math.sqrt(245) });
+      picks.push({ prevRank: prevOrder.indexOf(k) >= 0 ? prevOrder.indexOf(k) + 1 : null, code: P.codes[k], sector: P.sectors[k], score: s, contrib: FACTORS.map((F, fi) => ({ id: F.id, z: scNow.zf[fi][q], w: wNow[fi].w / sumAbs })).filter((c) => c.w !== 0), ret1m: P.adj[k][iNow] / P.adj[k][iNow - 21] - 1, value60: v.every(Number.isFinite) ? mean(v) : null, vol60: vol60(k, iNow) * Math.sqrt(245) });
     });
     const ks = order.map((x) => x.k);
     const R = ks.map((k) => { const r: number[] = []; for (let j = iNow - 119; j <= iNow; j++) r.push(P.adj[k][j] / P.adj[k][j - 1] - 1); return r; });
@@ -198,11 +206,18 @@ export function runComposite(P: Panel, o: { trialsTotal?: number; asOf?: number;
   for (let k = 0; k < K; k++) { const a = P.adj[k]; if (iNow >= 200 && Number.isFinite(a[iNow])) { let s = 0, c = 0; for (let j = iNow - 199; j <= iNow; j++) if (Number.isFinite(a[j])) { s += a[j]; c++; } if (c > 150) { tot++; if (a[iNow] > s / c) above++; } } const x = a[iNow] / a[iNow - 63] - 1; if (Number.isFinite(x)) r63.push(x); }
   const breadth = tot ? above / tot : null, m63 = r63.length ? mean(r63) : null;
   const regimeLabel = breadth == null || m63 == null ? "data kurang" : breadth > 0.6 && m63 > 0 ? "risk-on" : breadth < 0.4 && m63 < 0 ? "risk-off" : "netral";
+  const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const plain = { headline: "", points: [] as string[] };
+  plain.headline = label === "indikasi kuat" ? "Metode ini menunjukkan keunggulan yang layak dipantau terus." : label === "indikasi lemah" ? "Ada petunjuk keunggulan, tetapi belum cukup yakin." : label === "belum terbukti" ? "Belum ada bukti metode ini mengalahkan pasar." : "Metode ini tidak terbukti mengalahkan pasar, jadi jangan dijadikan dasar keputusan.";
+  plain.points.push(`Selama periode uji yang tidak dipakai untuk melatih, strategi ini ${oosEx >= 0 ? "unggul" : "kalah"} ${pct(Math.abs(oosEx))} per tahun dari rata-rata ${K} saham besar, sudah dikurangi biaya transaksi.`);
+  plain.points.push(Number.isFinite(boot.pPos) ? `Setelah diuji ribuan kali dengan data diacak ulang, peluang keunggulan ini bukan kebetulan adalah ${(boot.pPos * 100).toFixed(0)}% (dianggap meyakinkan bila di atas 97,5%).` : "Data uji terlalu sedikit untuk menilai apakah ini kebetulan.");
+  plain.points.push(`Jika biaya transaksi dua kali lipat, selisihnya menjadi ${pct(stress.excessDoubleCost)} per tahun${stress.excessDoubleCost < 0 ? ", artinya keunggulan hilang bila biaya sebenarnya lebih besar" : ""}.`);
+  plain.points.push(`Hanya saham dengan nilai transaksi rata-rata di atas Rp${(cfg.minValue / 1e9).toFixed(0)} miliar per hari yang dihitung, supaya hasilnya masih bisa dibeli dan dijual.`);
   return {
-    version: "aqta-composite-1.0", asOf: o.asOf ?? Date.now(), cfg, universe: { n: K, from: P.dates[0], to: P.dates[n - 1] },
+    version: "aqta-composite-1.1", asOf: o.asOf ?? Date.now(), cfg, universe: { n: K, from: P.dates[0], to: P.dates[n - 1] },
     weightsNow: FACTORS.map((F, fi) => ({ id: F.id, name: F.name, w: wNow[fi].w, pastIc: wNow[fi].m, pastT: wNow[fi].t })),
     perf: perfAll, curve: { dates, equal: cum(wm.equal), invvol: cum(wm.invvol), voltarget: cum(wm.voltarget), bench: cum(bench) },
-    active: { n: activeN, of: idxs.length }, decay: { status: dStatus, recent, prior, nRecent: NR, reason: dReason }, oosStart: dates[split] ?? 0, boot, psr, trialsTotal, verdict: { label, reasons },
+    active: { n: activeN, of: idxs.length }, stress, plain, decay: { status: dStatus, recent, prior, nRecent: NR, reason: dReason }, oosStart: dates[split] ?? 0, boot, psr, trialsTotal, verdict: { label, reasons },
     regime: { breadth200: breadth, ret63: m63, label: regimeLabel }, picks, portfolios,
     limits: [
       "Bobot faktor dilatih walk-forward: hanya IC yang return majunya sudah selesai sebelum tanggal rebalance. Faktor tanpa bukti diberi bobot nol.",

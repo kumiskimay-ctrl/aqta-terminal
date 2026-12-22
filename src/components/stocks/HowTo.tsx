@@ -1,0 +1,22 @@
+"use client";
+
+const TEXT: Record<string, { what: string; read: string; limit: string }> = {
+  quant: { what: "Menggabungkan beberapa ciri saham (tren, volatilitas, likuiditas) menjadi satu skor, lalu menguji apakah skor itu pernah mengalahkan rata-rata pasar.", read: "Lihat vonis di atas dulu. Bila bukan 'indikasi kuat', anggap papan ide hanya bahan telaah, bukan sinyal.", limit: "Hanya 150 saham besar, harga Yahoo tidak resmi, dan hasil lalu bukan jaminan." },
+  faktor: { what: "Menguji satu per satu ciri saham: apakah saham dengan ciri tertentu cenderung naik lebih baik sebulan kemudian.", read: "Status HEALTHY berarti lolos uji ketat. Status lain berarti belum terbukti; itu hasil normal, bukan error.", limit: "Makin banyak ciri diuji, makin besar peluang lolos karena kebetulan; sistem sudah mengoreksinya." },
+  event: { what: "Melihat apa yang biasanya terjadi setelah kejadian tertentu (lonjakan volume, harga tertinggi 52 minggu, anjlok) dan mencari kondisi masa lalu yang mirip saham ini.", read: "Bandingkan dengan 'acak' (garis dasar). Bila selisihnya kecil, kejadian itu tidak punya pola.", limit: "Kejadian yang berdekatan saling tumpang tindih; sistem hanya memakai kejadian yang berjarak." },
+  dossier: { what: "Satu halaman per emiten yang menggabungkan harga, kepemilikan, grup, arus asing, dan saham yang bergerak bersamanya.", read: "Garis hijau = terverifikasi dari sumber resmi, biru = hubungan statistik, abu-abu = dugaan yang belum terbukti.", limit: "Hubungan statistik bukan sebab-akibat." },
+  broker: { what: "Total transaksi tiap broker dan arus bersih asing per saham.", read: "Broker dengan skor tinggi sedang jauh lebih aktif dari biasanya. Itu bukan berarti mereka membeli saham tertentu.", limit: "IDX tidak menerbitkan data broker per saham secara gratis; sistem tidak mengarangnya." },
+};
+
+export function HowTo({ tab }: { tab: string }) {
+  const t = TEXT[tab];
+  if (!t) return null;
+  return (
+    <details className="mb-3 rounded-xl border border-line bg-surface px-4 py-2 text-[12.5px] text-fg-dim">
+      <summary className="cursor-pointer text-tick">Cara memahami halaman ini</summary>
+      <p className="mt-1.5"><span className="font-medium text-fg">Apa ini: </span>{t.what}</p>
+      <p className="mt-1"><span className="font-medium text-fg">Cara membaca: </span>{t.read}</p>
+      <p className="mt-1"><span className="font-medium text-fg">Batasnya: </span>{t.limit}</p>
+    </details>
+  );
+}

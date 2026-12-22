@@ -9,7 +9,7 @@ function make(n, days, drift) {
   const r = rng(21), t0 = 1_600_000_000;
   return Array.from({ length: n }, (_, k) => {
     const mu = drift ? (r() - 0.5) * 0.006 : 0; let p = 1000; const t = [], c = [], vol = [];
-    for (let i = 0; i < days; i++) { p *= 1 + mu + gauss(r) * 0.02; t.push(t0 + i * 86400); c.push(p); vol.push(1e6 * (1 + r())); }
+    for (let i = 0; i < days; i++) { p *= 1 + mu + gauss(r) * 0.02; t.push(t0 + i * 86400); c.push(p); vol.push(1e7 * (1 + r())); }
     return { code: "S" + String(k).padStart(3, "0"), sector: k % 5 ? "A" : "B", t, c, adj: c, vol };
   });
 }

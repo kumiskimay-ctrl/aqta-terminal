@@ -10,6 +10,7 @@ import { BrokerView } from "@/components/stocks/BrokerView";
 import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
+import { HowTo } from "@/components/stocks/HowTo";
 import { QuantHub } from "@/components/stocks/QuantHub";
 import { ChartView } from "@/components/stocks/ChartView";
 import { DetailView } from "@/components/stocks/DetailView";
@@ -91,6 +92,7 @@ function StocksInner() {
       {tab === "screener" && <IdxScreener />}
       {tab === "ai" && <AiView />}
       {tab === "grafik" && <ChartView />}
+      <HowTo tab={tab} />
       {tab === "quant" && <QuantHub />}
       {tab === "faktor" && <FactorView />}
       {tab === "event" && <EventView />}

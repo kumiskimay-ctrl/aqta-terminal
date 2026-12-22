@@ -50,7 +50,7 @@ export function QuantHub() {
   const series = [mk(C.bench, "#9aa7a1", "Rata-rata universe", true), mk(C.equal, "#2fe08a", "Komposit (bobot sama)"), mk(C.invvol, "#4cc9f0", "Komposit (inverse vol)"), mk(C.voltarget, "#f5c451", "Komposit (target vol 15%)")];
   const P = x.portfolios[pf] ?? x.portfolios[0];
   const kpi: [string, string, string, string?][] = [
-    ["Unggul vs universe (luar-sampel)", pc(oos.excessAnn, 1), "per tahun, bersih biaya", tone(oos.excessAnn)],
+    ["Unggul vs universe (luar-sampel)", pc(oos.excessAnn, 1), `biaya 2x: ${pc(x.stress.excessDoubleCost, 1)}`, tone(oos.excessAnn)],
     ["Sharpe luar-sampel", f2(oos.sharpe), `universe ${f2(x.perf.bench.oos.sharpe)}`],
     ["Maks drawdown", `-${pc(oos.maxDD, 0)}`, `universe -${pc(x.perf.bench.oos.maxDD, 0)}`, "text-down"],
     ["Peluang benar-benar unggul", pc(x.boot.pPos, 0), `bootstrap, ${x.boot.n} periode`],
@@ -67,6 +67,14 @@ export function QuantHub() {
         </div>
         <p className="mt-2 text-[12.5px]"><span className="chip mr-2">Peluruhan: {x.decay.status}</span><span className="text-fg-dim">{x.decay.reason}{Number.isFinite(x.decay.recent) ? ` Terbaru ${pc(x.decay.recent, 1)}/th vs sebelumnya ${pc(x.decay.prior, 1)}/th (${x.decay.nRecent} periode).` : ""}</span></p>
         <ul className="mt-2 space-y-0.5 text-[12.5px] text-fg-dim">{x.verdict.reasons.map((s) => <li key={s}>• {s}</li>)}</ul>
+      </div>
+      <div className="rounded-xl border border-line bg-surface p-4">
+        <p className="text-[15px] font-semibold">{x.plain.headline}</p>
+        <ul className="mt-1.5 space-y-1 text-[13px] text-fg-dim">{x.plain.points.map((t) => <li key={t}>• {t}</li>)}</ul>
+        <details className="mt-2 text-[12.5px] text-fg-dim"><summary className="cursor-pointer text-tick">Arti istilah di halaman ini</summary>
+          <dl className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+            {([["Luar-sampel", "Periode uji yang tidak pernah dipakai untuk melatih bobot, jadi lebih jujur."], ["Sharpe", "Imbal hasil per satuan risiko. Di atas 1 bagus, di bawah 0,5 lemah."], ["Drawdown", "Penurunan terdalam dari puncak ke lembah."], ["Turnover", "Seberapa banyak isi portofolio berganti tiap periode; makin besar, makin besar biaya."], ["Bootstrap", "Data diacak ulang ribuan kali untuk melihat apakah hasil bisa terjadi karena kebetulan."], ["IC", "Seberapa baik sebuah faktor menebak urutan saham yang naik. 0 berarti tidak berguna."], ["Risk parity", "Bobot dibagi supaya tiap saham menyumbang risiko yang sama."], ["Walk-forward", "Bobot dilatih hanya dari masa lalu, lalu diuji ke depan, berulang."]] as const).map(([a, b]) => <div key={a}><dt className="inline font-medium text-fg">{a}: </dt><dd className="inline">{b}</dd></div>)}
+          </dl></details>
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
         {kpi.map(([k, val, sub, cls]) => <div key={k} className="rounded-xl border border-line bg-surface p-3"><div className="text-[11.5px] text-fg-dim">{k}</div><div className={`font-mono text-[22px] font-semibold ${cls ?? ""}`}>{val}</div><div className="text-[11.5px] text-fg-faint">{sub}</div></div>)}
@@ -85,7 +93,7 @@ export function QuantHub() {
           <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">
             {x.picks.map((p, i) => (
               <button key={p.code} onClick={() => router.push(`/stocks?tab=dossier&kode=${p.code}`)} className="rounded-xl border border-line bg-canvas/40 p-3 text-left transition hover:border-tick/50">
-                <div className="flex items-baseline justify-between"><span className="text-[15px] font-semibold">{i + 1}. {p.code}</span><span className="font-mono text-[12px] text-tick">skor {p.score.toFixed(2)}</span></div>
+                <div className="flex items-baseline justify-between"><span className="text-[15px] font-semibold">{i + 1}. {p.code}</span><span className="flex items-center gap-1.5"><span className="chip">{p.prevRank == null ? "baru masuk" : p.prevRank === i + 1 ? "bertahan" : p.prevRank > i + 1 ? `naik dari #${p.prevRank}` : `turun dari #${p.prevRank}`}</span><span className="font-mono text-[12px] text-tick">skor {p.score.toFixed(2)}</span></span></div>
                 <div className="text-[11.5px] text-fg-faint">{p.sector ?? "sektor ?"} · 1 bln {p.ret1m == null ? "–" : pc(p.ret1m, 1)} · vol {p.vol60 == null ? "–" : pc(p.vol60, 0)} · nilai/hari {rp(p.value60)}</div>
                 <div className="mt-2 space-y-1">{p.contrib.map((c) => { const part = c.w * c.z; return (
                   <div key={c.id} className="flex items-center gap-2 text-[11px]"><span className="w-28 shrink-0 truncate text-fg-dim">{fname(c.id)}</span>

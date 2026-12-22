@@ -305,8 +305,20 @@ async function tronRawFor(addr: string, mode: "both" | "out", since: number, max
 /** Graf Tron dibangun dengan alamat heksa internal; sebelum dikirim ke klien kembalikan ke base58 (T...). */
 function tronDisplay(g: FlowGraph): FlowGraph {
   const conv = (a: string | null) => (a && /^0x[0-9a-f]{40}$/.test(a) ? tronToBase58(a) : a);
+  // teks kesimpulan memuat alamat pendek heksa ("0xd65f…baf6"); ganti dengan bentuk pendek base58 ("TXyz12…ab9c")
+  const shortMap = new Map<string, string>();
+  const note = (a: string | null) => {
+    if (a && /^0x[0-9a-f]{40}$/.test(a)) shortMap.set(`${a.slice(0, 6)}…${a.slice(-4)}`, `${tronToBase58(a).slice(0, 6)}…${tronToBase58(a).slice(-4)}`);
+  };
+  for (const n of g.nodes) note(n.address);
+  for (const e of g.edges) for (const t of e.txs) (note(t.from), note(t.to));
+  const text = (x: string) => x.replace(/0x[0-9a-f]{4}…[0-9a-f]{4}/g, (m) => shortMap.get(m) ?? m);
   return {
     ...g,
+    conclusion: text(g.conclusion),
+    patterns: g.patterns.map((q) => ({ ...q, detail: text(q.detail) })),
+    risk: { ...g.risk, reasons: g.risk.reasons.map(text) },
+    coverage: { ...g.coverage, notes: g.coverage.notes.map(text) },
     params: { ...g.params, address: conv(g.params.address) ?? g.params.address },
     nodes: g.nodes.map((n) => ({ ...n, address: conv(n.address) })),
     destinations: g.destinations.map((d) => ({ ...d, address: conv(d.address) })),

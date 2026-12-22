@@ -10,16 +10,32 @@ import type { SignalRow } from "@/lib/stocks/flowSignals";
 import type { EyeOut, EyeRow } from "@/lib/stocks/eagleEye";
 
 type Resp = Omit<EyeOut, "rows"> & { at: number; partial: boolean; leadingSectors: string[]; error?: string };
+const SOURCES = ["Penilaian", "Quant", "Insider", "Pola dana", "Asing", "Sektor", "Setup"];
 const SRC: Record<string, string> = { Penilaian: "bg-tick/15 text-tick", Quant: "bg-up/15 text-up", Insider: "bg-warn/15 text-warn", "Pola dana": "bg-up/15 text-up", Asing: "bg-tick/15 text-tick", Sektor: "bg-raised text-fg-dim", Setup: "bg-up/15 text-up" };
-const MS: Record<string, string> = { "edge terbukti": "text-up", "indikasi kuat": "text-up", "indikasi lemah": "text-warn" };
+const MS: Record<string, string> = { "edge terbukti": "bg-up/15 text-up", "indikasi kuat": "bg-up/15 text-up", "indikasi lemah": "bg-warn/15 text-warn" };
+
+function Strength({ r, pos }: { r: EyeRow; pos: boolean }) {
+  const on = new Set(r.signals.filter((s) => (pos ? s.dir > 0 : s.dir < 0)).map((s) => s.src));
+  const n = pos ? r.pos : r.neg;
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex gap-0.5" aria-label={`${n} dari ${SOURCES.length} sumber sejalan`}>{SOURCES.map((k) => <span key={k} title={k} className={`h-2 w-4 rounded-sm ${on.has(k) ? (pos ? "bg-up" : "bg-down") : "bg-raised"}`} />)}</div>
+      <span className={`text-[11px] font-medium ${pos ? "text-up" : "text-down"}`}>{n} dari {SOURCES.length} sumber {pos ? "mendukung" : "memperingatkan"}</span>
+    </div>
+  );
+}
 
 function Card({ r, onOpen }: { r: EyeRow; onOpen: (c: string) => void }) {
-  const pos = r.label === "Konfluensi positif";
+  const pos = r.score >= 0;
   return (
-    <button onClick={() => onOpen(r.code)} className={`rounded-xl border bg-surface p-3 text-left transition hover:border-tick/50 ${pos ? "border-up/30" : "border-down/30"}`}>
-      <div className="flex items-baseline justify-between"><span className="text-[16px] font-semibold">{r.code}</span><span className={`font-mono text-[12px] ${pos ? "text-up" : "text-down"}`}>{pos ? r.pos : r.neg} sumber sejalan · {r.score >= 0 ? "+" : ""}{r.score.toFixed(2)}</span></div>
-      <div className="text-[11.5px] text-fg-faint">{(r.name ?? "").slice(0, 28)} · {r.sector ?? ""} · Rp{big(r.value)}/hari</div>
-      <ul className="mt-2 space-y-1">{r.signals.filter((s) => s.dir !== 0).slice(0, 5).map((s) => <li key={s.text} className="flex items-start gap-1.5 text-[12px]"><span className={`mt-0.5 shrink-0 rounded px-1 text-[10px] ${SRC[s.src] ?? "bg-raised"}`}>{s.src}</span><span className={s.dir > 0 ? "text-fg-dim" : "text-down/90"}>{s.dir > 0 ? "" : "⚠ "}{s.text}</span></li>)}</ul>
+    <button onClick={() => onOpen(r.code)} className={`group flex flex-col gap-2.5 rounded-2xl border bg-surface p-3.5 text-left transition hover:-translate-y-0.5 hover:bg-raised/40 hover:shadow-lg ${pos ? "border-up/25 hover:border-up/60" : "border-down/25 hover:border-down/60"}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0"><div className="text-[17px] font-semibold leading-tight">{r.code}</div><div className="truncate text-[11.5px] text-fg-faint">{(r.name ?? "").slice(0, 30)}</div></div>
+        <Strength r={r} pos={pos} />
+      </div>
+      <div className="flex flex-wrap gap-1.5 text-[11px] text-fg-dim"><span className="chip">{r.sector ?? "Sektor ?"}</span><span className="chip">Rp{big(r.value)}/hari</span></div>
+      <ul className="space-y-1.5">{r.signals.filter((s) => s.dir !== 0).slice(0, 5).map((s) => <li key={s.text} className="flex items-start gap-2 text-[12.5px] leading-snug"><span className={`mt-px shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${SRC[s.src] ?? "bg-raised"}`}>{s.src}</span><span className={s.dir > 0 ? "text-fg-dim" : "text-down/90"}>{s.text}</span></li>)}</ul>
+      <span className="mt-auto text-[11.5px] text-fg-faint transition group-hover:text-tick">Lihat bandarmologi dan inventory ↓</span>
     </button>
   );
 }
@@ -43,26 +59,42 @@ function Bandar({ code }: { code: string }) {
 export function EagleView() {
   const router = useRouter();
   const [d, setD] = useState<Resp | null>(null); const [pick, setPick] = useState("BBCA"); const [typed, setTyped] = useState("BBCA");
+  const [tab, setTab] = useState<"pos" | "neg">("pos"); const [q, setQ] = useState(""); const [all, setAll] = useState(false);
   useEffect(() => { const k = new URLSearchParams(window.location.search).get("kode"); if (k && /^[A-Za-z]{4}$/.test(k)) { setPick(k.toUpperCase()); setTyped(k.toUpperCase()); } }, []);
   useEffect(() => { let alive = true; fetch("/api/stocks/eagle").then(async (r) => { if (r.status === 401) { window.location.href = "/login"; return; } const j = await r.json(); if (alive) setD(j); }).catch(() => alive && setD({ error: "Tidak bisa menghubungi server." } as Resp)); return () => { alive = false; }; }, []);
   if (!d) return <Notice>Eagle Eye sedang memindai semua saham...</Notice>; if (d.error) return <Notice error>{d.error}</Notice>;
   const open = (c: string) => { setPick(c); setTyped(c); document.getElementById("meja")?.scrollIntoView({ behavior: "smooth" }); };
-  const kpi: [string, number, string][] = [["Dipindai", d.summary.scanned, "saham likuid (≥ Rp2 M/hari)"], ["Konfluensi positif", d.summary.positive, "≥3 sumber sejalan"], ["Konfluensi negatif", d.summary.negative, "hindari / waspada"], ["Campuran", d.summary.mixed, "sinyal bertentangan"]];
+  const list = (tab === "pos" ? d.positive : d.negative).filter((r) => !q || r.code.includes(q.toUpperCase()) || (r.name ?? "").toUpperCase().includes(q.toUpperCase()));
+  const shown = all || q ? list : list.slice(0, 12);
+  const tabs: ["pos" | "neg", string, number, string][] = [["pos", "Layak diperhatikan", d.summary.positive, "text-up"], ["neg", "Waspada", d.summary.negative, "text-down"]];
   return (
-    <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-line bg-surface p-4"><div className="text-[11.5px] text-fg-dim">Eagle Eye · gabungan semua alat</div><p className="text-[16px] font-semibold">{d.headline}</p>
-        {d.partial && <p className="mt-1 text-[12px] text-warn">Riwayat harga masih disiapkan; sinyal pola dana, sektor, dan setup belum ikut dihitung. Muat ulang beberapa menit lagi.</p>}
-        {d.leadingSectors.length > 0 && <p className="mt-1 text-[12.5px] text-fg-dim">Sektor terkuat saat ini: {d.leadingSectors.slice(0, 5).join(", ")}.</p>}</div>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{kpi.map(([k, v, s]) => <div key={k} className="rounded-xl border border-line bg-surface p-3"><div className="text-[11.5px] text-fg-dim">{k}</div><div className="font-mono text-[24px] font-semibold">{v}</div><div className="text-[11.5px] text-fg-faint">{s}</div></div>)}</div>
-      <div id="meja" className="flex flex-col gap-3 rounded-xl border border-tick/30 p-3">
-        <div className="flex flex-wrap items-center gap-2"><span className="text-[14px] font-semibold">Meja analisis saham</span><input className="input w-24" value={typed} placeholder="Kode" onChange={(e) => { const v = e.target.value.toUpperCase().slice(0, 4); setTyped(v); if (v.length === 4) setPick(v); }} /><button className="btn" onClick={() => router.push(`/stocks?tab=nilai&kode=${pick}`)}>Buka Penilaian lengkap</button><span className="text-[12px] text-fg-faint">Klik kartu mana pun di bawah untuk memilih saham.</span></div>
+    <div className="flex flex-col gap-4">
+      <div className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-5">
+        <div className="text-[12px] font-medium text-tick">Eagle Eye</div>
+        <p className="mt-1 max-w-3xl text-[19px] font-semibold leading-snug">{d.headline}</p>
+        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fg-dim">Cara kerjanya: {SOURCES.length} alat (penilaian, quant, insider, pola dana, asing, sektor, setup) dicek untuk tiap saham. Saham baru ditandai bila minimal 3 alat yang berbeda sepakat, jadi bukan satu sinyal yang kebetulan.</p>
+        {d.partial && <p className="mt-2 text-[12px] text-warn">Riwayat harga masih disiapkan; sinyal pola dana, sektor, dan setup belum ikut dihitung. Muat ulang beberapa menit lagi.</p>}
+        {d.leadingSectors.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-dim">Sektor terkuat: {d.leadingSectors.slice(0, 5).map((x) => <span key={x} className="chip text-up">{x}</span>)}</div>}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{([["Dipindai", d.summary.scanned, "saham likuid"], ["Layak diperhatikan", d.summary.positive, "tiga sumber atau lebih sejalan"], ["Waspada", d.summary.negative, "sinyal melemah serentak"], ["Campuran", d.summary.mixed, "sinyal saling bertentangan"]] as [string, number, string][]).map(([k, v, sub]) => <div key={k} className="rounded-xl bg-canvas/50 px-3 py-2"><div className="font-mono text-[22px] font-semibold leading-none">{v}</div><div className="mt-1 text-[12px] text-fg">{k}</div><div className="text-[11px] text-fg-faint">{sub}</div></div>)}</div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl bg-raised p-1">{tabs.map(([k, l, n, c]) => <button key={k} onClick={() => { setTab(k); setAll(false); }} className={`rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition ${tab === k ? "bg-surface shadow " + c : "text-fg-dim hover:text-fg"}`}>{l} <span className="font-mono text-[12px] opacity-80">{n}</span></button>)}</div>
+        <input className="input w-40" value={q} placeholder="Cari kode atau nama" onChange={(e) => setQ(e.target.value)} />
+        <span className="text-[12px] text-fg-faint">Urut dari yang paling kuat. Klik kartu untuk analisis detail.</span>
+      </div>
+
+      {shown.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((r) => <Card key={r.code} r={r} onOpen={open} />)}</div> : <Notice>{q ? "Tidak ada saham yang cocok dengan pencarian." : tab === "pos" ? "Belum ada saham yang memenuhi syarat (minimal 3 sumber sejalan dan tanpa sinyal berat yang bertentangan). Sistem tidak memaksa ide." : "Tidak ada saham dengan sinyal negatif serentak."}</Notice>}
+      {!q && !all && list.length > 12 && <button className="btn self-center" onClick={() => setAll(true)}>Tampilkan semua {list.length} saham</button>}
+
+      <div id="meja" className="flex flex-col gap-3 rounded-2xl border border-tick/30 bg-surface/40 p-4">
+        <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">Detail saham</span><input className="input w-24" value={typed} placeholder="Kode" onChange={(e) => { const v = e.target.value.toUpperCase().slice(0, 4); setTyped(v); if (v.length === 4) setPick(v); }} /><button className="btn" onClick={() => router.push(`/stocks?tab=nilai&kode=${pick}`)}>Buka Penilaian lengkap</button><span className="text-[12px] text-fg-faint">Ketik kode atau klik kartu di atas.</span></div>
         <Bandar code={pick} />
         <Inventory fixed={pick} />
       </div>
-      <Panel title="Konfluensi positif" meta="urut kekuatan x jumlah sumber sejalan">{d.positive.length ? <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">{d.positive.map((r) => <Card key={r.code} r={r} onOpen={open} />)}</div> : <Notice>Tidak ada saham yang memenuhi syarat (minimal 3 sumber sejalan dan tanpa sinyal berat yang bertentangan). Sistem tidak memaksa ide.</Notice>}</Panel>
-      <Panel title="Konfluensi negatif" meta="sinyal melemah serentak">{d.negative.length ? <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">{d.negative.map((r) => <Card key={r.code} r={r} onOpen={open} />)}</div> : <Notice>Tidak ada saham dengan sinyal negatif serentak.</Notice>}</Panel>
-      <Panel title="Meter edge: alat mana yang benar-benar terbukti" meta="bobot sinyal mengikuti bukti ini"><ul className="divide-y divide-line/60">{d.edgeMeter.map((m) => <li key={m.tool} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2 text-[12.5px]"><span>{m.tool}</span><span className={`font-semibold ${MS[m.status] ?? "text-fg-dim"}`}>{m.status}</span><span className="w-full text-[11.5px] text-fg-faint">{m.note}</span></li>)}</ul></Panel>
-      <Notice>Konfluensi adalah penyaring: ia memilih saham yang didukung banyak sumber independen, bukan memastikan harga naik. Alat yang belum terbukti diberi bobot kecil dan tetap ditampilkan agar Anda bisa menilai sendiri. Klik kartu untuk penilaian lengkap. Bukan nasihat investasi.</Notice>
+
+      <Panel title="Seberapa terbukti tiap alat?" meta="makin terbukti, makin besar bobotnya di skor"><ul className="divide-y divide-line/60">{d.edgeMeter.map((m) => <li key={m.tool} className="grid gap-1 px-4 py-2.5 text-[12.5px] sm:grid-cols-[10rem_9rem_1fr] sm:items-center"><span className="font-medium">{m.tool}</span><span className={`w-fit rounded-md px-2 py-0.5 text-[11.5px] font-medium ${MS[m.status] ?? "bg-raised text-fg-dim"}`}>{m.status}</span><span className="text-[11.5px] text-fg-faint">{m.note}</span></li>)}</ul></Panel>
+      <Notice>Eagle Eye adalah penyaring: ia memilih saham yang didukung banyak sumber independen, bukan memastikan harga naik. Alat yang belum terbukti diberi bobot kecil tetapi tetap ditampilkan. Bukan nasihat investasi.</Notice>
     </div>
   );
 }

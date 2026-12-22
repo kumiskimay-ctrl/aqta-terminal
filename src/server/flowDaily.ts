@@ -101,3 +101,15 @@ export async function ensureFlow(o: { deadline: number; force?: boolean; now?: n
   await rSetEx(KEY.status, JSON.stringify(status), 7 * 86_400).catch(() => undefined);
   return status;
 }
+
+/** Simpan satu hari Ringkasan Saham yang dikirim dari luar (browser admin di idx.co.id). Libur (data kosong) dicatat sekali. */
+export async function saveFlowDayFromBody(date: string, body: unknown): Promise<"day" | "off"> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("tanggal tidak valid");
+  const data = (body as { data?: unknown })?.data;
+  if (Array.isArray(data) && data.length === 0) { await rSadd(KEY.off, date); return "off"; }
+  const day = summaryJsonToDay(body, compact(date));
+  if (!isTradingDay(day)) { await rSadd(KEY.off, date); return "off"; }
+  await rSetEx(KEY.day(date), JSON.stringify(packDay(day)), TTL);
+  await rSadd(KEY.dates, date);
+  return "day";
+}

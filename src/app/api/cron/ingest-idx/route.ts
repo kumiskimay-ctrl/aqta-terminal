@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { cronAuthorized } from "@/server/cronAuth";
+import { saveFlowDayFromBody } from "@/server/flowDaily";
 import { sanitize, saveIdxIngest } from "@/server/idxIngest";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,11 @@ export async function POST(req: NextRequest) {
   if (text.length > 4_000_000) return Response.json({ error: "Data terlalu besar." }, { status: 413, headers: h });
   let body: unknown;
   try { body = JSON.parse(text); } catch { return Response.json({ error: "JSON tidak valid." }, { status: 400, headers: h }); }
+  const fd = (body as { flowDay?: { date?: unknown; data?: unknown } } | null)?.flowDay;
+  if (fd) {
+    try { return Response.json({ ok: true, flowDay: await saveFlowDayFromBody(String(fd.date), { data: fd.data }) }, { headers: h }); }
+    catch (e) { return Response.json({ error: e instanceof Error ? e.message : "gagal" }, { status: 422, headers: h }); }
+  }
   const d = sanitize(body);
   if (!d) return Response.json({ error: "Data tidak berisi baris yang valid." }, { status: 422, headers: h });
   await saveIdxIngest(d);

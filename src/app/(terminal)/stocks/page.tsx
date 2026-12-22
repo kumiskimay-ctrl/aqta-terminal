@@ -7,6 +7,7 @@ import { Panel, Tabs } from "@/components/ui";
 import { MacroView } from "@/components/macro/MacroView";
 import { AiView } from "@/components/stocks/AiView";
 import { DetailView } from "@/components/stocks/DetailView";
+import { OwnersView } from "@/components/stocks/OwnersView";
 import { GroupView } from "@/components/stocks/GroupView";
 import { FlowView } from "@/components/stocks/FlowView";
 import { ForensicsView } from "@/components/stocks/ForensicsView";
@@ -21,7 +22,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -39,6 +40,7 @@ const TABS: [Tab, string][] = [
   ["berita", "Berita"],
   ["janji", "Janji manajemen"],
   ["narasi", "Narasi vs realitas"],
+  ["pemilik", "Pemilik saham"],
   ["grup", "Peta grup"],
   ["modul", "Status modul"],
 ];
@@ -54,7 +56,7 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "Kalkulator investasi", desc: "Average saham, rights issue (TERP/HMETD), recovery, dividen bola salju, alokasi dana. Murni hitungan dari angka yang diisi.", status: "Tersedia" },
   { name: "Top Gainer/Loser & Market Scanner", desc: "Gainer/loser dengan filter sektor, nilai transaksi, dan harga; scanner berdasarkan gerak, nilai, volume relatif. Dari data screener, tertunda ±10 menit.", status: "Tersedia" },
   { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Butuh data broker summary per saham yang berlisensi (BEI/penyedia data) dan belum tersambung. Tidak ditampilkan agar tidak menyesatkan; tab Aktivitas volume hanya proksi volume.", status: "Belum tersedia" },
-  { name: "Conglomerate Mapping", desc: "Peta anak usaha tiap emiten dari profil resmi IDX (persen kepemilikan, bidang usaha) dan hubungan induk-anak antar emiten (tab Peta grup). Pemegang saham pengendali belum ada: IDX tidak lagi menampilkannya di profil.", status: "Sebagian" },
+  { name: "Conglomerate Mapping", desc: "Peta anak usaha tiap emiten dari profil IDX (tab Peta grup) dan pemegang saham di atas 5% dari KSEI: siapa pemilik besar, asing atau lokal, portofolio satu investor lintas emiten, dan perubahan harian (tab Pemilik saham). Grup keluarga yang memakai banyak entitas berbeda tidak otomatis tergabung.", status: "Tersedia" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
   { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
   { name: "F. Opportunity Finder", desc: "Skor transparan (value, momentum, dividen, likuiditas, RSI) dengan alasan dan risiko. Dari data screener, tanpa fundamental mendalam.", status: "Tersedia" },
@@ -88,6 +90,7 @@ function StocksInner() {
       {tab === "kalkulator" && <CalcView />}
       {tab === "janji" && <PromiseView />}
       {tab === "narasi" && <NarrativeView />}
+      {tab === "pemilik" && <OwnersView />}
       {tab === "grup" && <GroupView />}
       {tab === "ringkasan" && <OverviewView />}
       {tab === "modul" && (

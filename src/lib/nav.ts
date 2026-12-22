@@ -200,6 +200,7 @@ export const STOCKS_NAV: NavCategory[] = [
     icon: BarChart3,
     entries: [
       L("s-screener", "Screener IDX", "/stocks?tab=screener", ScanSearch, "Semua saham BEI: tabel dan heatmap"),
+      L("s-grafik", "Grafik saham", "/stocks?tab=grafik", ChartCandlestick, "Candle, indikator, dan IHSG tanpa pindah ke tab crypto"),
       L("s-detail", "Detail saham", "/stocks?tab=detail", Microscope, "Quant, fundamental, valuasi, dan forensik otomatis per emiten"),
       L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Kekuatan relatif dan valuasi sektor"),
       L("s-own", "Struktur pemilik", "/stocks?tab=kepemilikan", Network, "Pemegang ≥1% KSEI: jaringan pemilik, treasuri, warkat, perubahan posisi"),

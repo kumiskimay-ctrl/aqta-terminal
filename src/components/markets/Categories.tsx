@@ -68,7 +68,7 @@ export function Categories() {
           value={view}
           onChange={setView}
         />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari sektor atau kelompok (AI, RWA, meme, L2)…" className="input h-8 md:ml-auto md:w-72" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari sektor atau kelompok (AI, RWA, meme, L2)…" className="input md:ml-auto md:w-80" />
       </div>
 
       {error && !data ? (
@@ -107,34 +107,32 @@ export function Categories() {
           {rows.length === 0 ? (
             <p className="py-10 text-center text-sm text-fg-dim">Tidak ada sektor untuk “{query}”. Coba kata kunci lain.</p>
           ) : view === "group" ? (
-            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {groups.map((g) => (
-                <details key={g.name} open={!!query} className="group rounded-2xl border border-line bg-raised/40 p-4">
+                <details key={g.name} open={!!query} className="group rounded-2xl border border-line bg-raised/30 p-4 transition open:bg-raised/50 hover:border-line-strong">
                   <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
-                    <span>
-                      <span className="block text-[14px] font-semibold">{g.name}</span>
-                      <span className="mt-0.5 block text-[11px] text-fg-dim">
-                        {g.rows.length} sektor · terbesar {short(g.lead.name)} {usd(g.lead.mcap)}
-                      </span>
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-semibold">{g.name}</span>
+                      <span className="mt-1 block text-[12px] leading-snug text-fg-dim">{g.rows.length} sektor. Terbesar: {short(g.lead.name)} ({usd(g.lead.mcap)})</span>
                     </span>
-                    <Delta value={g.change} />
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${(g.change ?? 0) >= 0 ? "bg-up/15" : "bg-down/15"}`}><Delta value={g.change} /></span>
                   </summary>
-                  <ul className="mt-2 divide-y divide-line/60 border-t border-line/60">
+                  <ul className="mt-3 space-y-2.5 border-t border-line/60 pt-3">
                     {g.rows.slice(0, 30).map((r) => (
-                      <li key={r.id} className="py-1.5">
+                      <li key={r.id}>
                         <div className="flex items-center justify-between gap-3 text-[13px]">
                           <span className="truncate">{r.name}</span>
-                          <span className="flex shrink-0 items-center gap-3 font-mono text-[12px]">
+                          <span className="flex shrink-0 items-center gap-3 text-[12px] tabular-nums">
                             <span className="text-fg-dim">{usd(r.mcap)}</span>
                             <Delta value={r.ch24h} className="w-20 text-right" />
                           </span>
                         </div>
-                        <div className="mt-1 h-[3px] rounded-full bg-line">
+                        <div className="mt-1 h-1 rounded-full bg-line/70">
                           <div className="h-full rounded-full" style={{ width: `${(Math.log10(r.mcap ?? 1) / maxLog) * 100}%`, background: heatColor(r.ch24h) }} />
                         </div>
                       </li>
                     ))}
-                    {g.rows.length > 30 && <li className="py-1.5 text-[11px] text-fg-faint">+{g.rows.length - 30} sektor lain, lihat di tab Tabel.</li>}
+                    {g.rows.length > 30 && <li className="text-[11.5px] text-fg-faint">+{g.rows.length - 30} sektor lain, lihat di tab Tabel.</li>}
                   </ul>
                 </details>
               ))}
@@ -170,17 +168,18 @@ export function Categories() {
             </div>
           ) : view === "heatmap" ? (
             <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-[11.5px] text-fg-dim"><span>Luas kotak = market cap sektor. Warna = perubahan 24 jam.</span><span className="flex items-center gap-2"><span>turun</span><span className="h-2 w-28 rounded-full" style={{ background: `linear-gradient(90deg, ${heatColor(-5)}, ${heatColor(0)}, ${heatColor(5)})` }} /><span>naik</span></span></div>
               <Treemap
                 items={rows.slice(0, 40).map((r) => ({ id: r.id, weight: Math.sqrt(r.mcap ?? 0), value: r.mcap ?? 0, change: r.ch24h, label: short(r.name), sub: usd(r.mcap) }))}
                 range={5}
                 groupSmall={0.012}
                 format={(n) => pct(n)}
-                className="h-[62dvh] min-h-[420px] rounded-xl"
+                className="h-[62dvh] min-h-[420px] rounded-2xl"
               />
-              <p className="mt-2 text-center text-[11px] text-fg-faint">Top 40 sektor, sisanya digabung. Luas kotak = akar kuadrat market cap. Warna jenuh di ±5%.</p>
+              <p className="mt-2 text-center text-[11.5px] text-fg-faint">40 sektor teratas, sisanya digabung. Luas memakai akar kuadrat market cap agar sektor kecil tetap terlihat. Warna paling pekat di ±5%.</p>
             </div>
           ) : (
-            <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} initialSort={{ key: "mcap", dir: -1 }} />
+            <div className="overflow-hidden rounded-2xl border border-line"><DataTable rows={rows} columns={columns} rowKey={(r) => r.id} initialSort={{ key: "mcap", dir: -1 }} /></div>
           )}
 
           {!query && dropped > 0 && <p className="text-[11px] text-fg-faint">{dropped} sektor kembar atau kosong disembunyikan agar market cap tidak terhitung dua kali.</p>}

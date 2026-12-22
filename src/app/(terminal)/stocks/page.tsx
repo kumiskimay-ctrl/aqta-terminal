@@ -18,6 +18,7 @@ import { WinRateView } from "@/components/stocks/WinRateView";
 import { InsiderView } from "@/components/stocks/InsiderView";
 import { VerdictView } from "@/components/stocks/VerdictView";
 import { SignalView } from "@/components/stocks/SignalView";
+import { IntelView } from "@/components/stocks/IntelView";
 import { OwnershipView } from "@/components/stocks/OwnershipView";
 import { HowTo } from "@/components/stocks/HowTo";
 import { QuantHub } from "@/components/stocks/QuantHub";
@@ -39,7 +40,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "eagle" | "aliran" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "eagle" | "aliran" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["eagle", "Eagle Eye"],
@@ -73,6 +74,7 @@ const TABS: [Tab, string][] = [
   ["narasi", "Narasi vs realitas"],
   ["pemilik", "Pemilik saham"],
   ["kepemilikan", "Struktur pemilik"],
+  ["intel", "Intel lanjutan"],
   ["grup", "Peta grup"],
   ["modul", "Status modul"],
 ];
@@ -142,6 +144,7 @@ function StocksInner() {
       {tab === "narasi" && <NarrativeView />}
       {tab === "pemilik" && <OwnersView />}
       {tab === "kepemilikan" && <OwnershipView />}
+      {tab === "intel" && <IntelView />}
       {tab === "grup" && <GroupView />}
       {tab === "ringkasan" && <OverviewView />}
       {tab === "modul" && (

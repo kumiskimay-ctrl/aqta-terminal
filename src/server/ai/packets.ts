@@ -1,3 +1,4 @@
+import { loadIdxIngest } from "@/server/idxIngest";
 import { createHash } from "node:crypto";
 import type { IdxRow } from "@/app/api/idx/route";
 import { IDX_STOCKS } from "@/data/idx";
@@ -180,11 +181,14 @@ export async function buildVolume(): Promise<Built> {
   if (!d) return noData;
   const sig = volumeSignals(d.rows).slice(0, 20);
   if (!sig.length) return { ok: false, code: "data", message: "Tidak ada saham dengan volume tak biasa saat ini." };
+  const sm = await loadIdxIngest();
+  const topF = sm ? [...sm.foreign].map((f) => ({ kode: f.code, net_lembar: f.buy - f.sell })).sort((a, b) => Math.abs(b.net_lembar) - Math.abs(a.net_lembar)).slice(0, 15) : [];
+  const topB = sm ? [...sm.brokers].sort((a, b) => b.value - a.value).slice(0, 10).map((b) => ({ kode_broker: b.id, nama: b.name, nilai_transaksi_rp: b.value })) : [];
   return {
     ok: true,
     ttlSec: 3 * 3600,
     task: "Interpretasikan daftar saham volume tak biasa ini. INGAT: ini hanya proksi dari volume relatif, bukan data broker atau asing; jangan menyimpulkan akumulasi atau distribusi oleh pihak tertentu.",
-    packet: { feature: "volume", version: await marketVersion(), asOf: d.at, sources: [d.src], facts: { sinyal_volume: sig.map((s) => ({ kode: s.code, volume_relatif: r2(s.rvol), nilai_transaksi_rp: s.value, perubahan_persen: r2(s.ch), pola: s.label })) }, gaps: [...GAPS_MARKET, "Data broker summary dan kepemilikan asing TIDAK tersedia: tidak bisa menyimpulkan siapa yang membeli atau menjual."] },
+    packet: { feature: "volume", version: await marketVersion(), asOf: d.at, sources: [d.src], facts: { sinyal_volume: sig.map((s) => ({ kode: s.code, volume_relatif: r2(s.rvol), nilai_transaksi_rp: s.value, perubahan_persen: r2(s.ch), pola: s.label })), ...(sm ? { tanggal_data_idx: sm.date, net_asing_terbesar_lembar: topF, broker_teraktif_nilai: topB } : {}) }, gaps: [...GAPS_MARKET, sm ? "Broker summary PER SAHAM tidak tersedia: data broker hanya total per anggota bursa, bukan siapa membeli saham tertentu. Arus asing dalam lembar saham, bukan nilai." : "Data broker summary dan arus asing TIDAK tersedia: tidak bisa menyimpulkan siapa yang membeli atau menjual."] },
   };
 }
 

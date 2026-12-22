@@ -7,7 +7,9 @@ import { f2, pc, tone } from "@/components/quant/fmt";
 import { breakEvenWinRate, positionSize, wilson, type SetupResult } from "@/lib/stocks/winRateLab";
 
 type Resp = { status: "ready"; stocks: number; results: SetupResult[]; honesty: string[]; cfg: { hold: number; stop: number; cost: number } } | { status: "building"; progress: { have: number; need: number } } | { status: "error"; error: string };
-const VC: Record<string, string> = { "edge terbukti": "border-up/50 bg-up/10 text-up", "indikasi lemah": "border-warn/50 bg-warn/10 text-warn", "tidak ada edge": "border-down/50 bg-down/10 text-down", "sampel kurang": "border-line bg-surface text-fg-dim" };
+const VC: Record<string, string> = { "edge terbukti": "border-up/40", "indikasi lemah": "border-warn/40", "tidak ada edge": "border-line", "sampel kurang": "border-line" };
+const VB: Record<string, string> = { "edge terbukti": "bg-up/15 text-up", "indikasi lemah": "bg-warn/15 text-warn", "tidak ada edge": "bg-down/15 text-down", "sampel kurang": "bg-raised text-fg-dim" };
+const VT: Record<string, string> = { "edge terbukti": "Terbukti menguntungkan", "indikasi lemah": "Indikasi lemah", "tidak ada edge": "Tidak terbukti", "sampel kurang": "Data kurang" };
 const num = (s: string) => Number(s.replace(/[^0-9.]/g, ""));
 
 function Calc() {
@@ -27,31 +29,58 @@ function Calc() {
   );
 }
 
+function WrBar({ wr, lo, be }: { wr: number; lo: number; be: number }) {
+  const p = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
+  return (
+    <div>
+      <div className="relative h-2.5 rounded-full bg-raised">
+        <div className={`absolute inset-y-0 left-0 rounded-full ${wr >= be ? "bg-up/80" : "bg-down/70"}`} style={{ width: p(wr) }} />
+        <div className="absolute -top-1 h-4.5 w-0.5 bg-fg" style={{ left: p(be), height: "1.1rem" }} title={`Titik impas ${pc(be, 0)}`} />
+        <div className="absolute inset-y-0 w-px bg-fg-faint" style={{ left: p(lo) }} title={`Batas bawah ${pc(lo, 0)}`} />
+      </div>
+      <div className="mt-1 flex justify-between text-[10.5px] text-fg-faint"><span>0%</span><span>garis putih = titik impas {pc(be, 0)}</span><span>100%</span></div>
+    </div>
+  );
+}
+
 export function WinRateView() {
   const router = useRouter();
-  const [r, setR] = useState<Resp | null>(null);
+  const [r, setR] = useState<Resp | null>(null); const [showAll, setShowAll] = useState(false);
   useEffect(() => { let alive = true; let t: ReturnType<typeof setTimeout>; const load = async () => { try { const res = await fetch("/api/stocks/winrate"); if (res.status === 401) { window.location.href = "/login"; return; } const b = (await res.json()) as Resp; if (!alive) return; setR(b); if (b.status === "building") t = setTimeout(load, 3000); } catch { if (alive) setR({ status: "error", error: "Tidak bisa menghubungi server." }); } }; load(); return () => { alive = false; clearTimeout(t); }; }, []);
-  const now = useMemo(() => (r && r.status === "ready" ? r.results.flatMap((x) => x.triggersNow.map((c) => ({ code: c, setup: x.name, verdict: x.verdict, wr: x.oos.winRate, lo: x.oos.wilsonLo, exp: x.oos.expectancy }))).sort((a, b) => b.exp - a.exp) : []), [r]);
+  const active = useMemo(() => (r && r.status === "ready" ? r.results.filter((x) => x.triggersNow.length > 0).sort((a, b) => b.oos.expectancy - a.oos.expectancy) : []), [r]);
+  const proven = r && r.status === "ready" ? r.results.filter((x) => x.verdict === "edge terbukti").length : 0;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-warn/50 bg-warn/10 p-4 text-[13px]"><p className="font-semibold text-warn">Tidak ada win rate 100%, dan tidak ada strategi yang "tidak mungkin salah".</p><p className="mt-1 text-fg-dim">Klaim seperti itu hampir selalu hasil uji pada data lama atau penipuan. Yang bisa diukur jujur: win rate sebenarnya (dengan batas bawah statistik), untung-rugi rata-rata, ekspektasi bersih biaya, dan seberapa besar kemungkinan modal tergerus. Alat ini mengukur itu, lalu menolak setup yang tidak lolos uji.</p></div>
+    <div className="flex flex-col gap-4">
+      <div className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-warn/10 p-5">
+        <div className="text-[12px] font-medium text-tick">Win Rate Lab</div>
+        <p className="mt-1 max-w-3xl text-[19px] font-semibold leading-snug">{r?.status === "ready" ? (proven > 0 ? `${proven} dari ${r.results.length} setup terbukti menguntungkan setelah diuji pada data yang belum pernah dilihat.` : `Belum ada setup dari ${r.results.length} yang terbukti menguntungkan. Itu hasil yang normal dan jujur.`) : "Menguji setup teknikal secara jujur."}</p>
+        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fg-dim">Tidak ada win rate 100% dan tidak ada strategi yang tidak mungkin salah; klaim itu biasanya hasil uji pada data lama. Alat ini mengukur yang nyata: seberapa sering menang (dengan batas bawah statistik), untung-rugi rata-rata setelah biaya, dan seberapa dalam modal bisa turun.</p>
+        <div className="mt-3 flex flex-wrap gap-2 text-[11.5px] text-fg-dim"><span className="chip">Uji pada data di luar sampel</span><span className="chip">Sudah termasuk biaya</span><span className="chip">Koreksi banyak uji</span></div>
+      </div>
       {!r && <Notice>Memuat...</Notice>}{r?.status === "error" && <Notice error>{r.error}</Notice>}{r?.status === "building" && <Notice>Menyiapkan riwayat harga {r.progress.have}/{r.progress.need} saham. Halaman memperbarui diri.</Notice>}
       {r?.status === "ready" && (<>
         <div className="grid gap-3 lg:grid-cols-2">{r.results.map((x) => (
-          <div key={x.id} className={`rounded-xl border p-4 ${VC[x.verdict]}`}>
-            <div className="flex items-baseline justify-between gap-2"><span className="text-[15px] font-semibold">{x.name}</span><span className="text-[12px] font-semibold">{x.verdict}</span></div>
-            <div className="text-[11.5px] opacity-80">{x.rule}</div>
-            <div className="mt-2 grid grid-cols-3 gap-2 text-[12px] text-fg"><div><div className="text-fg-dim">Win rate luar-sampel</div><div className="font-mono text-[18px]">{pc(x.oos.winRate, 0)}</div><div className="text-[11px] text-fg-faint">batas bawah {pc(x.oos.wilsonLo, 0)} · impas {pc(x.oos.breakEven, 0)}</div></div><div><div className="text-fg-dim">Ekspektasi/transaksi</div><div className={`font-mono text-[18px] ${tone(x.oos.expectancy)}`}>{pc(x.oos.expectancy, 2)}</div><div className="text-[11px] text-fg-faint">untung {pc(x.oos.avgWin, 1)} · rugi {pc(x.oos.avgLoss, 1)}</div></div><div><div className="text-fg-dim">Transaksi</div><div className="font-mono text-[18px]">{x.oos.n}</div><div className="text-[11px] text-fg-faint">dalam-sampel {x.ins.n} (WR {pc(x.ins.winRate, 0)})</div></div></div>
-            <p className="mt-2 text-[12px] text-fg-dim">{x.reason}</p>
-            <p className="mt-1 text-[11.5px] text-fg-faint">Rentetan rugi terpanjang {x.oos.maxLossStreak} · profit factor {f2(x.oos.profitFactor)}{x.ruin ? ` · risiko 1%/transaksi: peluang turun ≥20% dalam 100 transaksi ${pc(x.ruin.pDD20, 0)}, ≥30% ${pc(x.ruin.pDD30, 0)}` : ""}</p>
-          </div>))}</div>
-        <Panel title="Setup yang sedang aktif hari ini" meta="hanya informasi; lihat vonis tiap setup di atas">
-          {now.length === 0 ? <Notice>Tidak ada saham yang memicu setup hari ini.</Notice> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-[12.5px]"><thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal">Saham</th><th className="font-normal">Setup</th><th className="font-normal">Vonis setup</th><th className="text-right font-normal">WR luar-sampel</th><th className="pr-4 text-right font-normal">Ekspektasi</th></tr></thead>
-            <tbody>{now.slice(0, 60).map((x, i) => <tr key={i} onClick={() => router.push(`/stocks?tab=nilai&kode=${x.code}`)} className="cursor-pointer border-t border-line/60 hover:bg-raised/40"><td className="px-4 py-1.5 font-semibold">{x.code}</td><td>{x.setup}</td><td className="text-fg-dim">{x.verdict}</td><td className="text-right font-mono">{pc(x.wr, 0)}</td><td className={`pr-4 text-right font-mono ${tone(x.exp)}`}>{pc(x.exp, 2)}</td></tr>)}</tbody></table></div>}
-          <p className="border-t border-line/60 px-4 py-2 text-[11.5px] text-fg-faint">Klik untuk membuka penilaian lengkap saham itu. Setup dengan vonis "tidak ada edge" tidak boleh dibaca sebagai sinyal.</p>
-        </Panel>
+          <section key={x.id} className={`flex flex-col gap-3 rounded-2xl border bg-surface p-4 ${VC[x.verdict]}`}>
+            <div className="flex items-start justify-between gap-2"><div><h3 className="text-[15px] font-semibold">{x.name}</h3><p className="text-[11.5px] text-fg-faint">{x.rule}</p></div><span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${VB[x.verdict] ?? "bg-raised"}`}>{VT[x.verdict] ?? x.verdict}</span></div>
+            <div>
+              <div className="mb-1 flex items-baseline justify-between"><span className="text-[12px] text-fg-dim">Seberapa sering menang (data uji)</span><span className="font-mono text-[22px] font-semibold">{pc(x.oos.winRate, 0)}</span></div>
+              <WrBar wr={x.oos.winRate} lo={x.oos.wilsonLo} be={x.oos.breakEven} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-canvas/50 px-3 py-2"><div className={`font-mono text-[17px] font-semibold ${tone(x.oos.expectancy)}`}>{pc(x.oos.expectancy, 2)}</div><div className="text-[11.5px] text-fg-dim">rata-rata per transaksi</div></div>
+              <div className="rounded-xl bg-canvas/50 px-3 py-2"><div className="font-mono text-[17px] font-semibold">{x.oos.n}</div><div className="text-[11.5px] text-fg-dim">transaksi diuji</div></div>
+              <div className="rounded-xl bg-canvas/50 px-3 py-2"><div className="font-mono text-[17px] font-semibold">{f2(x.oos.profitFactor)}</div><div className="text-[11.5px] text-fg-dim">profit factor</div></div>
+            </div>
+            <p className="text-[12.5px] leading-snug text-fg-dim">{x.reason}</p>
+            <details className="text-[11.5px] text-fg-faint"><summary className="cursor-pointer hover:text-fg">Detail teknis</summary><ul className="mt-1 space-y-0.5"><li>Batas bawah win rate {pc(x.oos.wilsonLo, 0)}, titik impas {pc(x.oos.breakEven, 0)}</li><li>Rata-rata untung {pc(x.oos.avgWin, 1)}, rata-rata rugi {pc(x.oos.avgLoss, 1)}</li><li>Rentetan rugi terpanjang {x.oos.maxLossStreak}; data latih {x.ins.n} transaksi (WR {pc(x.ins.winRate, 0)})</li>{x.ruin && <li>Risiko 1% per transaksi: peluang modal turun 20% dalam 100 transaksi {pc(x.ruin.pDD20, 0)}, turun 30% {pc(x.ruin.pDD30, 0)}</li>}</ul></details>
+          </section>))}</div>
+
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><div><h3 className="text-[14px] font-semibold">Setup yang menyala hari ini</h3><p className="text-[11.5px] text-fg-faint">Klik kode untuk membuka penilaian lengkap. Setup yang tidak terbukti hanya informasi, bukan sinyal.</p></div>{active.some((x) => x.verdict !== "edge terbukti") && <button className="btn" onClick={() => setShowAll((v) => !v)}>{showAll ? "Sembunyikan yang tidak terbukti" : "Tampilkan yang tidak terbukti"}</button>}</div>
+          {(() => { const vis = active.filter((x) => showAll || x.verdict === "edge terbukti" || x.verdict === "indikasi lemah"); return vis.length === 0 ? <p className="mt-3 text-[12.5px] text-fg-dim">Tidak ada setup terbukti atau berindikasi yang menyala hari ini. Sistem tidak memaksa ide.</p> : <div className="mt-3 flex flex-col gap-3">{vis.map((x) => <div key={x.id} className="rounded-xl bg-canvas/40 p-3"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-[13px] font-semibold">{x.name}</span><span className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${VB[x.verdict] ?? "bg-raised"}`}>{VT[x.verdict] ?? x.verdict}</span><span className="text-[11.5px] text-fg-faint">{x.triggersNow.length} saham</span></div><div className="flex flex-wrap gap-1.5">{x.triggersNow.slice(0, 40).map((c) => <button key={c} onClick={() => router.push(`/stocks?tab=nilai&kode=${c}`)} className="chip cursor-pointer hover:!border-tick hover:!text-tick">{c}</button>)}{x.triggersNow.length > 40 && <span className="text-[11.5px] text-fg-faint">+{x.triggersNow.length - 40} lagi</span>}</div></div>)}</div>; })()}
+        </section>
         <Calc />
-        <Panel title="Cara pengujian dan batasnya"><ul className="list-disc space-y-1 p-4 pl-8 text-[12.5px] text-fg-dim">{r.honesty.map((h) => <li key={h}>{h}</li>)}<li>"Edge terbukti" butuh: untung di luar-sampel, lolos uji bootstrap dengan koreksi {r.results.length} setup, dan batas bawah win rate di atas titik impas. Hampir semua setup sederhana tidak lolos; itu hasil normal.</li><li>Transaksi dihitung lintas {r.stocks} saham, tanpa tumpang tindih per saham, dengan masuk di penutupan sinyal.</li></ul></Panel></>)}
+        <Panel title="Cara pengujian dan batasnya"><ul className="list-disc space-y-1 p-4 pl-8 text-[12.5px] text-fg-dim">{r.honesty.map((h) => <li key={h}>{h}</li>)}<li>"Terbukti menguntungkan" butuh: untung di data uji, lolos uji bootstrap dengan koreksi {r.results.length} setup, dan batas bawah win rate di atas titik impas. Hampir semua setup sederhana tidak lolos; itu hasil normal.</li><li>Transaksi dihitung lintas {r.stocks} saham, tanpa tumpang tindih per saham, dengan masuk di penutupan sinyal.</li></ul></Panel></>)}
       {r?.status !== "ready" && <Calc />}
     </div>
   );

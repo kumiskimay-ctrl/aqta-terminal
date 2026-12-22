@@ -56,10 +56,10 @@ export function AliranView() {
   const badge = st === "masuk" ? "bg-up/15 text-up" : st === "keluar" ? "bg-down/15 text-down" : "bg-raised text-fg-dim";
   const badgeText = st === "masuk" ? "Dana asing masuk" : st === "keluar" ? "Dana asing keluar" : st === "seimbang" ? "Seimbang" : "Data belum cukup";
   const mx = Math.max(...d.market.map((m) => Math.abs(m.net)), 1);
-  const inDays = d.market.filter((m) => m.net > 0).length;
-  const cnt = (k: FlowEvent["kind"]) => d.events.filter((e) => e.kind === k).length;
-  const smx = Math.max(...d.sectors.map((x) => Math.abs(x.net)), 1);
-  const ev = d.events.filter((e) => !f || e.kind === f);
+  const inDays = (d.market ?? []).filter((m) => m.net > 0).length;
+  const cnt = (k: FlowEvent["kind"]) => (d.events ?? []).filter((e) => e.kind === k).length;
+  const smx = Math.max(...(d.sectors ?? []).map((x) => Math.abs(x.net)), 1);
+  const ev = (d.events ?? []).filter((e) => !f || e.kind === f);
   return (
     <div className="flex flex-col gap-4">
       <div className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-5">
@@ -75,8 +75,8 @@ export function AliranView() {
 
       <div className="grid gap-4 lg:grid-cols-2"><Board rows={d.inflow} title="Dana masuk terbesar" sub="10 hari terakhir, perkiraan" go={go} up /><Board rows={d.outflow} title="Dana keluar terbesar" sub="10 hari terakhir, perkiraan" go={go} up={false} /></div>
 
-      {d.sectors.length > 0 && <section className="rounded-2xl border border-line bg-surface p-4"><h3 className="text-[14px] font-semibold">Sektor tempat dana mengalir</h3><p className="mb-3 text-[11.5px] text-fg-faint">Gabungan saham di papan atas</p>
-        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">{d.sectors.map((x) => <li key={x.sector} className="flex items-center gap-3 text-[12.5px]"><span className="w-36 shrink-0 truncate">{x.sector}</span><div className="relative h-2 flex-1 rounded-full bg-raised"><div className="absolute inset-y-0 left-1/2 w-px bg-line" /><div className={`absolute inset-y-0 rounded-full ${x.net >= 0 ? "left-1/2 bg-up" : "right-1/2 bg-down"}`} style={{ width: `${(Math.abs(x.net) / smx) * 50}%` }} /></div><span className={`w-24 text-right font-mono text-[12px] ${x.net >= 0 ? "text-up" : "text-down"}`}>{rp(x.net)}</span></li>)}</ul></section>}
+      {(d.sectors ?? []).length > 0 && <section className="rounded-2xl border border-line bg-surface p-4"><h3 className="text-[14px] font-semibold">Sektor tempat dana mengalir</h3><p className="mb-3 text-[11.5px] text-fg-faint">Gabungan saham di papan atas</p>
+        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">{(d.sectors ?? []).map((x) => <li key={x.sector} className="flex items-center gap-3 text-[12.5px]"><span className="w-36 shrink-0 truncate">{x.sector}</span><div className="relative h-2 flex-1 rounded-full bg-raised"><div className="absolute inset-y-0 left-1/2 w-px bg-line" /><div className={`absolute inset-y-0 rounded-full ${x.net >= 0 ? "left-1/2 bg-up" : "right-1/2 bg-down"}`} style={{ width: `${(Math.abs(x.net) / smx) * 50}%` }} /></div><span className={`w-24 text-right font-mono text-[12px] ${x.net >= 0 ? "text-up" : "text-down"}`}>{rp(x.net)}</span></li>)}</ul></section>}
 
       <section className="overflow-hidden rounded-2xl border border-line bg-surface">
         <header className="px-4 pt-3"><h3 className="text-[14px] font-semibold">Feed aliran</h3><p className="text-[11.5px] text-fg-faint">Lonjakan terbaru. Klik baris untuk membuka saham.</p></header>

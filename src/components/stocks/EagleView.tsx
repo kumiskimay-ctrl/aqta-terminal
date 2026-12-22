@@ -15,7 +15,7 @@ const SRC: Record<string, string> = { Penilaian: "bg-tick/15 text-tick", Quant: 
 const MS: Record<string, string> = { "edge terbukti": "bg-up/15 text-up", "indikasi kuat": "bg-up/15 text-up", "indikasi lemah": "bg-warn/15 text-warn" };
 
 function Strength({ r, pos }: { r: EyeRow; pos: boolean }) {
-  const on = new Set(r.signals.filter((s) => (pos ? s.dir > 0 : s.dir < 0)).map((s) => s.src));
+  const on = new Set((r.signals ?? []).filter((s) => (pos ? s.dir > 0 : s.dir < 0)).map((s) => s.src));
   const n = pos ? r.pos : r.neg;
   return (
     <div className="flex flex-col items-end gap-1">
@@ -34,7 +34,7 @@ function Card({ r, onOpen }: { r: EyeRow; onOpen: (c: string) => void }) {
         <Strength r={r} pos={pos} />
       </div>
       <div className="flex flex-wrap gap-1.5 text-[11px] text-fg-dim"><span className="chip">{r.sector ?? "Sektor ?"}</span><span className="chip">Rp{big(r.value)}/hari</span></div>
-      <ul className="space-y-1.5">{r.signals.filter((s) => s.dir !== 0).slice(0, 5).map((s) => <li key={s.text} className="flex items-start gap-2 text-[12.5px] leading-snug"><span className={`mt-px shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${SRC[s.src] ?? "bg-raised"}`}>{s.src}</span><span className={s.dir > 0 ? "text-fg-dim" : "text-down/90"}>{s.text}</span></li>)}</ul>
+      <ul className="space-y-1.5">{(r.signals ?? []).filter((s) => s.dir !== 0).slice(0, 5).map((s) => <li key={s.text} className="flex items-start gap-2 text-[12.5px] leading-snug"><span className={`mt-px shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${SRC[s.src] ?? "bg-raised"}`}>{s.src}</span><span className={s.dir > 0 ? "text-fg-dim" : "text-down/90"}>{s.text}</span></li>)}</ul>
       <span className="mt-auto text-[11.5px] text-fg-faint transition group-hover:text-tick">Lihat bandarmologi dan inventory ↓</span>
     </button>
   );
@@ -64,7 +64,7 @@ export function EagleView() {
   useEffect(() => { let alive = true; fetch("/api/stocks/eagle").then(async (r) => { if (r.status === 401) { window.location.href = "/login"; return; } const j = await r.json(); if (alive) setD(j); }).catch(() => alive && setD({ error: "Tidak bisa menghubungi server." } as Resp)); return () => { alive = false; }; }, []);
   if (!d) return <Notice>Eagle Eye sedang memindai semua saham...</Notice>; if (d.error) return <Notice error>{d.error}</Notice>;
   const open = (c: string) => { setPick(c); setTyped(c); document.getElementById("meja")?.scrollIntoView({ behavior: "smooth" }); };
-  const list = (tab === "pos" ? d.positive : d.negative).filter((r) => !q || r.code.includes(q.toUpperCase()) || (r.name ?? "").toUpperCase().includes(q.toUpperCase()));
+  const list = (tab === "pos" ? d.positive ?? [] : d.negative ?? []).filter((r) => !q || r.code.includes(q.toUpperCase()) || (r.name ?? "").toUpperCase().includes(q.toUpperCase()));
   const shown = all || q ? list : list.slice(0, 12);
   const tabs: ["pos" | "neg", string, number, string][] = [["pos", "Layak diperhatikan", d.summary.positive, "text-up"], ["neg", "Waspada", d.summary.negative, "text-down"]];
   return (
@@ -74,7 +74,7 @@ export function EagleView() {
         <p className="mt-1 max-w-3xl text-[19px] font-semibold leading-snug">{d.headline}</p>
         <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fg-dim">Cara kerjanya: {SOURCES.length} alat (penilaian, quant, insider, pola dana, asing, sektor, setup) dicek untuk tiap saham. Saham baru ditandai bila minimal 3 alat yang berbeda sepakat, jadi bukan satu sinyal yang kebetulan.</p>
         {d.partial && <p className="mt-2 text-[12px] text-warn">Riwayat harga masih disiapkan; sinyal pola dana, sektor, dan setup belum ikut dihitung. Muat ulang beberapa menit lagi.</p>}
-        {d.leadingSectors.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-dim">Sektor terkuat: {d.leadingSectors.slice(0, 5).map((x) => <span key={x} className="chip text-up">{x}</span>)}</div>}
+        {(d.leadingSectors ?? []).length > 0 && <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-dim">Sektor terkuat: {(d.leadingSectors ?? []).slice(0, 5).map((x) => <span key={x} className="chip text-up">{x}</span>)}</div>}
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{([["Dipindai", d.summary.scanned, "saham likuid"], ["Layak diperhatikan", d.summary.positive, "tiga sumber atau lebih sejalan"], ["Waspada", d.summary.negative, "sinyal melemah serentak"], ["Campuran", d.summary.mixed, "sinyal saling bertentangan"]] as [string, number, string][]).map(([k, v, sub]) => <div key={k} className="rounded-xl bg-canvas/50 px-3 py-2"><div className="font-mono text-[22px] font-semibold leading-none">{v}</div><div className="mt-1 text-[12px] text-fg">{k}</div><div className="text-[11px] text-fg-faint">{sub}</div></div>)}</div>
       </div>
 
@@ -93,7 +93,7 @@ export function EagleView() {
         <Inventory fixed={pick} />
       </div>
 
-      <Panel title="Seberapa terbukti tiap alat?" meta="makin terbukti, makin besar bobotnya di skor"><ul className="divide-y divide-line/60">{d.edgeMeter.map((m) => <li key={m.tool} className="grid gap-1 px-4 py-2.5 text-[12.5px] sm:grid-cols-[10rem_9rem_1fr] sm:items-center"><span className="font-medium">{m.tool}</span><span className={`w-fit rounded-md px-2 py-0.5 text-[11.5px] font-medium ${MS[m.status] ?? "bg-raised text-fg-dim"}`}>{m.status}</span><span className="text-[11.5px] text-fg-faint">{m.note}</span></li>)}</ul></Panel>
+      <Panel title="Seberapa terbukti tiap alat?" meta="makin terbukti, makin besar bobotnya di skor"><ul className="divide-y divide-line/60">{(d.edgeMeter ?? []).map((m) => <li key={m.tool} className="grid gap-1 px-4 py-2.5 text-[12.5px] sm:grid-cols-[10rem_9rem_1fr] sm:items-center"><span className="font-medium">{m.tool}</span><span className={`w-fit rounded-md px-2 py-0.5 text-[11.5px] font-medium ${MS[m.status] ?? "bg-raised text-fg-dim"}`}>{m.status}</span><span className="text-[11.5px] text-fg-faint">{m.note}</span></li>)}</ul></Panel>
       <Notice>Eagle Eye adalah penyaring: ia memilih saham yang didukung banyak sumber independen, bukan memastikan harga naik. Alat yang belum terbukti diberi bobot kecil tetapi tetap ditampilkan. Bukan nasihat investasi.</Notice>
     </div>
   );

@@ -145,9 +145,9 @@ function Phases() {
     <Gate demo={demo} setDemo={setDemo} d={d}>
       {err && <Notice error>{err}</Notice>}{!d && !err && <Notice>Memuat...</Notice>}
       {d?.status === "ready" && (<><SimBanner label={d.label} />
-        <Tabs tabs={names.map((n) => [n, `${n} (${d.rows.filter((r) => r.phase === n).length})`] as [string, string])} value={f} onChange={setF} />
+        <Tabs tabs={names.map((n) => [n, `${n} (${(d.rows ?? []).filter((r) => r.phase === n).length})`] as [string, string])} value={f} onChange={setF} />
         <Panel title={f}><div className="overflow-x-auto"><table className="w-full min-w-[520px] text-[12.5px]"><thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal">Saham</th><th className="text-right font-normal">Konsentrasi top 3</th><th className="text-right font-normal">Top 5</th><th className="text-right font-normal">Harga</th><th className="pr-4 font-normal">Pembeli / penjual utama</th></tr></thead>
-          <tbody>{d.rows.filter((r) => r.phase === f).map((r) => <tr key={r.stock} className="border-t border-line/60"><td className="px-4 py-1.5 font-semibold">{r.stock}</td><td className={`text-right font-mono ${tone(r.conc3)}`}>{f2(r.conc3)}</td><td className={`text-right font-mono ${tone(r.conc5)}`}>{f2(r.conc5)}</td><td className={`text-right font-mono ${tone(r.ret)}`}>{pc(r.ret, 1)}</td><td className="pr-4 text-fg-dim">{r.top3Buy.join(", ")} / {r.top3Sell.join(", ")}</td></tr>)}</tbody></table></div>
+          <tbody>{(d.rows ?? []).filter((r) => r.phase === f).map((r) => <tr key={r.stock} className="border-t border-line/60"><td className="px-4 py-1.5 font-semibold">{r.stock}</td><td className={`text-right font-mono ${tone(r.conc3)}`}>{f2(r.conc3)}</td><td className={`text-right font-mono ${tone(r.conc5)}`}>{f2(r.conc5)}</td><td className={`text-right font-mono ${tone(r.ret)}`}>{pc(r.ret, 1)}</td><td className="pr-4 text-fg-dim">{r.top3Buy.join(", ")} / {r.top3Sell.join(", ")}</td></tr>)}</tbody></table></div>
           <p className="border-t border-line/60 px-4 py-2 text-[11.5px] text-fg-faint">Konsentrasi = (net beli top buyer − net jual top seller) / jumlahnya, rentang −1 sampai 1. Akumulasi/Markup bila positif; Distribusi/Mark-down bila negatif. Markup dan Mark-down bila harga sudah bergerak lebih dari 5%.</p></Panel></>)}
     </Gate>
   );

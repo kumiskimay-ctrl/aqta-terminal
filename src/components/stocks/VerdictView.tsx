@@ -28,7 +28,7 @@ function Board({ onPick }: { onPick: (c: string) => void }) {
   const sectors = useMemo(() => [...new Set((d?.rows ?? []).map((r) => r.sector).filter(Boolean))].sort() as string[], [d]);
   const list = useMemo(() => (d?.rows ?? []).filter((r) => r.stance === stance && (!sector || r.sector === sector) && (r.value ?? 0) >= minV).sort((a, b) => (stance === "Condong negatif" ? a.score - b.score : b.score - a.score)).slice(0, 50), [d, stance, sector, minV]);
   if (e) return <Notice error>{e}</Notice>; if (!d) return <Notice>Menghitung papan penilaian untuk semua saham...</Notice>;
-  const cnt = (s: string) => d.rows.filter((r) => r.stance === s).length;
+  const cnt = (s: string) => (d.rows ?? []).filter((r) => r.stance === s).length;
   return (
     <Panel title="Papan penilaian semua saham" meta={`${d.rows.length} saham · versi cepat dari data massal`}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line/60 px-4 py-2 text-[12.5px]">

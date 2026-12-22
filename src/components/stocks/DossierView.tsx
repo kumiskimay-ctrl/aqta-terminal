@@ -96,7 +96,7 @@ export function DossierView() {
 }
 
 function Graph({ d }: { d: Dossier }) {
-  const others = d.nodes.filter((n) => n.id !== d.code);
+  const others = (d.nodes ?? []).filter((n) => n.id !== d.code);
   const W = 420, H = 380, cx = W / 2, cy = H / 2, R = 145;
   const pos = new Map(others.map((n, i) => { const a = (i / Math.max(1, others.length)) * Math.PI * 2 - Math.PI / 2; return [n.id, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }]; }));
   return (

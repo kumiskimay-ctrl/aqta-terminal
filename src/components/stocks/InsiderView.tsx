@@ -17,11 +17,11 @@ export function InsiderView() {
   const [d, setD] = useState<Resp | null>(null); const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<View>("feed"); const [who, setWho] = useState<"" | "A" | "L">(""); const [act, setAct] = useState<"" | "BUY" | "SELL">("");
   useEffect(() => { let alive = true; fetch("/api/stocks/insider").then(async (r) => { if (r.status === 401) { window.location.href = "/login"; return; } const j = await r.json(); if (alive) setD(j); }).catch(() => alive && setErr("Tidak bisa menghubungi server.")); return () => { alive = false; }; }, []);
-  const feed = useMemo(() => (d && !d.empty ? d.events.filter((e) => (!who || e.status === who) && (!act || (act === "BUY" ? e.delta > 0 : e.delta < 0))).slice(0, 80) : []), [d, who, act]);
+  const feed = useMemo(() => (d && !d.empty ? (d.events ?? []).filter((e) => (!who || e.status === who) && (!act || (act === "BUY" ? e.delta > 0 : e.delta < 0))).slice(0, 80) : []), [d, who, act]);
   if (err) return <Notice error>{err}</Notice>; if (!d) return <Notice>Memuat...</Notice>;
   if (d.empty) return <Notice>Data kepemilikan KSEI belum masuk. Data ini dikirim otomatis dari idx.co.id tiap sore oleh tugas terjadwal di laptop admin.</Notice>;
   const t = d.totals;
-  const kpi: [string, string, string, string?][] = [["Beli (perkiraan)", rp(t.buy), `${d.events.filter((e) => e.delta > 0).length} aksi`, "text-up"], ["Jual (perkiraan)", rp(t.sell), `${d.events.filter((e) => e.delta < 0).length} aksi`, "text-down"], ["Bersih", rp(t.net), "beli − jual", tone(t.net)], ["Asing bersih", rp(t.foreignNet), "pemegang asing", tone(t.foreignNet)], ["Lokal bersih", rp(t.localNet), "pemegang lokal", tone(t.localNet)]];
+  const kpi: [string, string, string, string?][] = [["Beli (perkiraan)", rp(t.buy), `${(d.events ?? []).filter((e) => e.delta > 0).length} aksi`, "text-up"], ["Jual (perkiraan)", rp(t.sell), `${(d.events ?? []).filter((e) => e.delta < 0).length} aksi`, "text-down"], ["Bersih", rp(t.net), "beli − jual", tone(t.net)], ["Asing bersih", rp(t.foreignNet), "pemegang asing", tone(t.foreignNet)], ["Lokal bersih", rp(t.localNet), "pemegang lokal", tone(t.localNet)]];
   return (
     <div className="flex flex-col gap-3">
       <div className="rounded-xl border border-line bg-surface p-4">

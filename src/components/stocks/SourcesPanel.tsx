@@ -8,9 +8,9 @@ export function SourcesPanel() {
   const { data, error } = useApi<{ sources: SourceInfo[] }>("/api/stocks/sources", 5 * 60_000);
   if (error) return <Panel title="Sumber data"><Notice error>{error}</Notice></Panel>;
   if (!data) return <Panel title="Sumber data"><Notice>Memeriksa sumber...</Notice></Panel>;
-  const ok = data.sources.filter((s) => s.ok).length;
+  const ok = (data.sources ?? []).filter((s) => s.ok).length;
   return (
-    <Panel title="Sumber data dan kesegarannya" meta={`${ok}/${data.sources.length} aktif${data.sources.some((s) => s.stale) ? ` · ${data.sources.filter((s) => s.stale).length} terlambat` : ""}`}>
+    <Panel title="Sumber data dan kesegarannya" meta={`${ok}/${data.sources.length} aktif${data.sources.some((s) => s.stale) ? ` · ${(data.sources ?? []).filter((s) => s.stale).length} terlambat` : ""}`}>
       <ul className="divide-y divide-line/70">
         {data.sources.map((s) => (
           <li key={s.id} className="flex items-start justify-between gap-3 px-4 py-3">

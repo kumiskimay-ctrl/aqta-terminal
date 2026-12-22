@@ -34,13 +34,13 @@ export function SignalView() {
   }, []);
   const list = useMemo(() => {
     if (!r || r.status !== "ready") return [];
-    const f = r.rows.filter((x) => (mode === "acc" ? x.label === "Akumulasi" : mode === "dist" ? x.label === "Distribusi" : mode === "bandar" ? x.bandar : x.retail));
+    const f = (r.rows ?? []).filter((x) => (mode === "acc" ? x.label === "Akumulasi" : mode === "dist" ? x.label === "Distribusi" : mode === "bandar" ? x.bandar : x.retail));
     return f.sort((a, b) => (mode === "dist" ? b.distPts - a.distPts : b.accPts - a.accPts) || b.absorption - a.absorption);
   }, [r, mode]);
   if (!r) return <Panel title="Bandar & ritel"><Notice>Memuat...</Notice></Panel>;
   if (r.status === "error") return <Panel title="Bandar & ritel"><Notice error>{r.error}</Notice></Panel>;
   if (r.status === "building") return <Panel title="Bandar & ritel" meta="menyiapkan data otomatis"><Notice>Mengambil riwayat harga {r.progress.have}/{r.progress.need} saham. Halaman memperbarui diri.</Notice></Panel>;
-  const cnt = (m: Mode) => r.rows.filter((x) => (m === "acc" ? x.label === "Akumulasi" : m === "dist" ? x.label === "Distribusi" : m === "bandar" ? x.bandar : x.retail)).length;
+  const cnt = (m: Mode) => (r.rows ?? []).filter((x) => (m === "acc" ? x.label === "Akumulasi" : m === "dist" ? x.label === "Distribusi" : m === "bandar" ? x.bandar : x.retail)).length;
   const cur = MODES.find((m) => m[0] === mode)!;
   return (
     <div className="flex flex-col gap-3">

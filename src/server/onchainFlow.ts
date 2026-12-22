@@ -3,6 +3,7 @@ import { buildFlow, WINDOWS, type Entity, type EntityKind, type FlowGraph, type 
 import { units } from "./blockscout";
 import { cached, getJson } from "./cache";
 import { GECKO, geckoHeaders, rpc } from "./sources";
+import { tronEntity, tronRaw, tronToBase58, tronToHex } from "./tronFlow";
 
 /**
  * Data transaksi asli untuk On-Chain Flow.
@@ -31,6 +32,8 @@ export interface FlowChain {
   platform: string;
   chainId: number;
   rpc: string;
+  /** "tron" memakai TronGrid/Tronscan, bukan Etherscan v2 */
+  kind?: "evm" | "tron";
 }
 
 /** Semua chain memakai Etherscan API v2 (satu kunci). Paket gratis Etherscan hanya mencakup sebagian chain. */
@@ -41,6 +44,7 @@ export const FLOW_CHAINS: FlowChain[] = [
   { id: "optimism", name: "Optimism", native: "ETH", explorer: "https://optimistic.etherscan.io", gecko: "ethereum", platform: "optimistic-ethereum", chainId: 10, rpc: "https://optimism-rpc.publicnode.com" },
   { id: "polygon", name: "Polygon", native: "POL", explorer: "https://polygonscan.com", gecko: "polygon-ecosystem-token", platform: "polygon-pos", chainId: 137, rpc: "https://polygon-bor-rpc.publicnode.com" },
   { id: "bsc", name: "BNB Chain", native: "BNB", explorer: "https://bscscan.com", gecko: "binancecoin", platform: "binance-smart-chain", chainId: 56, rpc: "https://bsc-rpc.publicnode.com" },
+  { id: "tron", name: "Tron", native: "TRX", explorer: "https://tronscan.org/#", gecko: "tron", platform: "tron", chainId: 0, rpc: "", kind: "tron" },
 ];
 
 /* ---------------------------------------------------------------- label */
@@ -104,7 +108,7 @@ export async function getJsonRetry<T>(url: string, init: RequestInit = {}): Prom
 
 /* ---------------------------------------------------------------- harga */
 
-const GECKO_IDS = "ethereum,polygon-ecosystem-token,binancecoin,bitcoin";
+const GECKO_IDS = "ethereum,polygon-ecosystem-token,binancecoin,bitcoin,tron";
 export async function geckoPrices(): Promise<Record<string, number>> {
   try {
     const { value } = await cached("flow:px", 120_000, () => getJsonRetry<Record<string, { usd?: number }>>(`${GECKO}/simple/price?ids=${GECKO_IDS}&vs_currencies=usd`, { headers: geckoHeaders() }));
@@ -286,6 +290,30 @@ async function esRaw(chain: FlowChain, addr: string, mode: "both" | "out", since
   return { transfers: transfers.filter((x) => Number.isFinite(x.t)), ents, truncated, partial: failed.length > 0 };
 }
 
+/** Tron: transfer dari TronGrid + label Tronscan untuk lawan transaksi terbesar (sisanya dianggap wallet biasa). */
+async function tronRawFor(addr: string, mode: "both" | "out", since: number, maxPages: number, trxPx: number | null): Promise<Raw> {
+  const r = await tronRaw(addr, since, maxPages, trxPx);
+  const transfers = r.transfers.filter((x) => mode === "both" || x.from === addr);
+  const volume = new Map<string, number>();
+  for (const x of transfers) for (const a of [x.from, x.to]) if (a !== addr) volume.set(a, (volume.get(a) ?? 0) + (x.usd ?? 0));
+  const top = [...volume.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([a]) => a);
+  const ents = new Map<string, Entity>();
+  for (const a of top) ents.set(a, await tronEntity(a));
+  return { transfers, ents, truncated: r.truncated, partial: r.partial };
+}
+
+/** Graf Tron dibangun dengan alamat heksa internal; sebelum dikirim ke klien kembalikan ke base58 (T...). */
+function tronDisplay(g: FlowGraph): FlowGraph {
+  const conv = (a: string | null) => (a && /^0x[0-9a-f]{40}$/.test(a) ? tronToBase58(a) : a);
+  return {
+    ...g,
+    params: { ...g.params, address: conv(g.params.address) ?? g.params.address },
+    nodes: g.nodes.map((n) => ({ ...n, address: conv(n.address) })),
+    destinations: g.destinations.map((d) => ({ ...d, address: conv(d.address) })),
+    edges: g.edges.map((e) => ({ ...e, txs: e.txs.map((t) => ({ ...t, from: conv(t.from) ?? t.from, to: conv(t.to) ?? t.to })) })),
+  };
+}
+
 /* ---------------------------------------------------------------- orkestrasi */
 
 const RAW_TTL_ROOT = 15_000;
@@ -308,6 +336,7 @@ async function getRaw(chain: FlowChain, addr: string, mode: "both" | "out", wind
   let fetchError: unknown;
   const { value, stale } = await cached(key, fast ? RAW_TTL_FAST : mode === "both" ? RAW_TTL_ROOT : RAW_TTL_HOP, async () => {
     try {
+      if (chain.kind === "tron") return await tronRawFor(addr, mode, since, maxPages, px[chain.gecko] ?? null);
       return await esRaw(chain, addr, mode, since, maxPages, px);
     } catch (error) {
       fetchError = error;
@@ -334,7 +363,11 @@ export async function isContract(chain: FlowChain, addr: string): Promise<boolea
 export async function flowReport(params: FlowParams, opts: { fast?: boolean; maxExpand?: number } = {}): Promise<FlowGraph> {
   const chain = FLOW_CHAINS.find((c) => c.id === params.chain);
   if (!chain) throw new FlowError("chain tidak didukung", 400);
-  const root = params.address.toLowerCase();
+  const isTron = chain.kind === "tron";
+  const rootIn = isTron ? tronToHex(params.address) : params.address.toLowerCase();
+  if (!rootIn) throw new FlowError("Alamat tidak valid untuk chain ini", 400);
+  const root = rootIn;
+  if (isTron) params = { ...params, address: root };
   const started = Date.now();
   const px = await geckoPrices();
 
@@ -374,7 +407,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean; max
     fetched += batch.length;
     await pool(batch, 4, async (addr) => {
       try {
-        if (await isContract(chain, addr)) {
+        if (!isTron && (await isContract(chain, addr))) {
           const cur = ents.get(addr);
           ents.set(addr, { label: cur?.label ?? null, kind: cur && cur.kind !== "wallet" ? cur.kind : "contract", contract: true });
           out.set(addr, []);
@@ -401,7 +434,7 @@ export async function flowReport(params: FlowParams, opts: { fast?: boolean; max
   graph.coverage.failed = failed;
   if (truncated) graph.coverage.notes.unshift("Wallet sangat aktif: riwayat dipangkas ke transaksi terbaru, sehingga jumlah bisa lebih kecil dari aslinya.");
   if (failed) graph.coverage.notes.unshift(`${failed} cabang gagal dimuat (batas API).`);
-  return graph;
+  return isTron ? tronDisplay(graph) : graph;
 }
 
 /** Membatasi lama proses supaya klien selalu menerima JSON (bukan halaman error mentah dari platform). */

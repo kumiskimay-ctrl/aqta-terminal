@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { refreshSnapshot } from "@/server/flowSnapshot";
+import { isSnapChain, refreshSnapshot } from "@/server/flowSnapshot";
 
 /**
  * Dipanggil penjadwal (GitHub Actions tiap 30 menit). Hanya menerima header `Authorization: Bearer <CRON_SECRET>`.
@@ -31,8 +31,10 @@ export async function GET(req: NextRequest) {
     );
   }
   if (!authorized(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401 });
+  const chain = req.nextUrl.searchParams.get("chain") ?? "ethereum";
+  if (!isSnapChain(chain)) return Response.json({ error: "Chain tidak didukung." }, { status: 400 });
   try {
-    return Response.json(await refreshSnapshot());
+    return Response.json(await refreshSnapshot(chain));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[onchain-flow cron] gagal:", message);

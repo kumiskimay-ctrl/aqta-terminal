@@ -6,6 +6,7 @@ import { Notice, Panel, SkeletonRows, Tabs } from "@/components/ui";
 import { shortAddress } from "@/lib/assets";
 import { amount, dateWib, timeWib, usd } from "@/lib/format";
 import type { Destination, EntityKind, FlowEdge, FlowGraph, FlowNode, FlowTx, RiskLevel } from "@/lib/onchainFlow";
+import { buildBrief, buildTrail, type BriefTone, type TrailNode } from "@/lib/walletBrief";
 import type { SnapWallet, Snapshot } from "@/server/flowSnapshot";
 
 /**
@@ -98,7 +99,11 @@ function CopyBtn({ value }: { value: string }) {
   );
 }
 
+const CHAIN_TABS: [string, string][] = [["ethereum", "Ethereum"], ["bsc", "BNB Chain"], ["tron", "Tron"], ["base", "Base"], ["arbitrum", "Arbitrum"], ["polygon", "Polygon"], ["optimism", "Optimism"]];
+const chainName = (id: string) => CHAIN_TABS.find(([c]) => c === id)?.[1] ?? id;
+
 export default function OnChainFlow() {
+  const [chain, setChain] = useState("ethereum");
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +120,7 @@ export default function OnChainFlow() {
       setError(null);
     }
     try {
-      const res = await fetch("/api/onchain-flow");
+      const res = await fetch(`/api/onchain-flow?chain=${encodeURIComponent(chain)}`);
       if (res.status === 401) {
         window.location.href = "/login";
         return;
@@ -129,9 +134,12 @@ export default function OnChainFlow() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [chain]);
 
   useEffect(() => {
+    setSnap(null);
+    setPickedId(null);
+    setSel(null);
     void load();
     const id = setInterval(() => {
       if (!document.hidden) void load(true);
@@ -332,6 +340,13 @@ export default function OnChainFlow() {
 
   return (
     <div className="flex flex-col gap-3">
+      <div role="tablist" aria-label="Pilih chain" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1">
+        {CHAIN_TABS.map(([id, name]) => (
+          <button key={id} type="button" role="tab" aria-selected={chain === id} onClick={() => setChain(id)} className="shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-raised aria-selected:text-fg aria-selected:shadow-[inset_0_-2px_0_var(--color-tick)]">
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {picked && (
           <button
@@ -355,7 +370,7 @@ export default function OnChainFlow() {
       </div>
 
       {!picked ? (
-        <RadarView snap={snap} loading={loading} error={error} onlyActive={onlyActive} setOnlyActive={setOnlyActive} onRetry={() => void load()} onPick={(w) => setPickedId(w.item.id)} />
+        <RadarView chain={chain} snap={snap} loading={loading} error={error} onlyActive={onlyActive} setOnlyActive={setOnlyActive} onRetry={() => void load()} onPick={(w) => setPickedId(w.item.id)} />
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
           <Panel title="Peta aliran dana" meta={g ? `${picked.item.label ?? shortAddress(picked.item.address)} · ${g.nodes.length} node · ${g.edges.length} jalur` : ""}>
@@ -515,13 +530,13 @@ export default function OnChainFlow() {
 
 /* ---------------------------------------------------------------------- radar wallet besar */
 
-function RadarView({ snap, loading, error, onlyActive, setOnlyActive, onRetry, onPick }: { snap: Snapshot | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; onRetry: () => void; onPick: (w: SnapWallet) => void }) {
+function RadarView({ chain, snap, loading, error, onlyActive, setOnlyActive, onRetry, onPick }: { chain: string; snap: Snapshot | null; loading: boolean; error: string | null; onlyActive: boolean; setOnlyActive: (v: boolean) => void; onRetry: () => void; onPick: (w: SnapWallet) => void }) {
   const items = (snap?.wallets ?? []).filter((w) => !onlyActive || w.active);
   return (
-    <Panel title="Radar wallet besar" meta={snap ? `Ethereum · ${snap.wallets.length} wallet` : ""}>
+    <Panel title="Radar wallet besar" meta={snap ? `${chainName(chain)} · ${snap.wallets.length} wallet` : chainName(chain)}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line/60 px-4 py-3">
-        <p className="max-w-3xl flex-1 text-[12px] text-fg-dim">
-          Wallet berdana sangat besar di Ethereum (pemegang USDT/USDC terbesar dan pengirim transfer besar yang terdeteksi; bursa, kontrak, dan alamat super-ramai disaring) beserta ke mana dananya bergerak dalam 24 jam terakhir. Klik kartu aktif untuk melihat graf multi-hop-nya.
+        <p className="min-w-[min(100%,300px)] max-w-3xl flex-1 text-[12px] text-fg-dim">
+          {`Wallet berdana sangat besar di ${chainName(chain)} (bursa, kontrak, dan alamat super-ramai disaring) beserta ke mana dananya bergerak dalam 24 jam terakhir. Tiap baris menampilkan jejak dana dari hulu (asal) ke hilir (tujuan akhir) dan kesimpulan otomatis di sisi kanan. Klik tombol untuk graf multi-hop lengkap.`}
         </p>
         <Seg label="Tampilkan" options={[["all", "Semua"], ["active", "Aktif 24 jam"]] as [string, string][]} value={onlyActive ? "active" : "all"} onChange={(v) => setOnlyActive(v === "active")} />
       </div>
@@ -539,13 +554,13 @@ function RadarView({ snap, loading, error, onlyActive, setOnlyActive, onRetry, o
         </div>
       ) : items.length === 0 ? (
         <div className="p-6">
-          <p className="font-semibold">{onlyActive ? "Tidak ada wallet besar yang bergerak dalam 24 jam terakhir." : "Snapshot belum memuat wallet."}</p>
+          <p className="font-semibold">{onlyActive ? "Tidak ada wallet besar yang bergerak dalam 24 jam terakhir." : `Belum ada wallet besar yang terdeteksi di ${chainName(chain)}.`}</p>
           {onlyActive && <p className="mt-1 text-fg-dim">Pilih Semua untuk melihat wallet yang sedang diam.</p>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="flex flex-col gap-3 p-3 sm:p-4">
           {items.map((w) => (
-            <RadarCard key={w.item.id} w={w} behind={w.asOf < snap.lastUpdated - 120_000} onPick={() => onPick(w)} />
+            <RadarRow key={w.item.id} w={w} behind={w.asOf < snap.lastUpdated - 120_000} onPick={() => onPick(w)} />
           ))}
         </div>
       )}
@@ -560,38 +575,58 @@ function RadarView({ snap, loading, error, onlyActive, setOnlyActive, onRetry, o
   );
 }
 
-function RadarCard({ w, behind, onPick }: { w: SnapWallet; behind: boolean; onPick: () => void }) {
+const TONE_CLS: Record<BriefTone, string> = { up: "border-up/40 bg-up/5 text-up", down: "border-down/40 bg-down/5 text-down", warn: "border-[#f0b90b]/40 bg-[#f0b90b]/5 text-[#f0b90b]", neutral: "border-line-strong bg-panel/60 text-fg-dim" };
+
+function TrailChip({ n }: { n: TrailNode }) {
+  const kindCls = n.kind === "cex" ? "border-down/50" : n.kind === "dex" ? "border-violet/50" : n.kind === "bridge" ? "border-[#f0b90b]/50" : "border-line-strong";
+  return (
+    <div className={`rounded-lg border bg-panel/70 px-2.5 py-1.5 ${kindCls}`} title={n.address ?? n.name}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-[12px] font-semibold">{n.name}</span>
+        <span className="shrink-0 font-mono text-[11.5px] text-tick">{usd(n.usd)}</span>
+      </div>
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-fg-faint">
+        <span>{KIND_LABEL[n.kind]}</span>
+        <span>· {fmtPct(n.pct)}</span>
+        {n.from && <span className="truncate">· dari {n.from}</span>}
+        {n.terminal && <span className="text-fg-dim">· muara</span>}
+      </div>
+    </div>
+  );
+}
+
+function RadarRow({ w, behind, onPick }: { w: SnapWallet; behind: boolean; onPick: () => void }) {
   const { item: it, analysis: a, active } = w;
+  const brief = useMemo(() => buildBrief({ active, balanceUsd: it.balanceUsd, analysis: a, graph: w.graph }), [active, it.balanceUsd, a, w.graph]);
+  const trail = useMemo(() => buildTrail(w.graph), [w.graph]);
   const net = a.net;
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-raised/40 p-3.5 transition hover:border-line-strong hover:bg-raised/70">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{it.label ?? shortAddress(it.address)}</p>
-          <p className="flex items-center gap-1 font-mono text-[11px] text-fg-faint">
-            {shortAddress(it.address)} <CopyBtn value={it.address} />
-          </p>
+    <div className="grid gap-3 rounded-xl border border-line bg-raised/40 p-3.5 transition hover:border-line-strong lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+      <div className="flex min-w-0 flex-col gap-3">
+      {/* atas: identitas dan angka */}
+      <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,280px)] md:items-start">
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{it.label ?? shortAddress(it.address)}</p>
+            <p className="flex items-center gap-1 font-mono text-[11px] text-fg-faint">
+              {shortAddress(it.address)} <CopyBtn value={it.address} />
+            </p>
+          </div>
+          {active ? <RiskBadge level={a.risk} /> : <span className="chip">Diam 24 jam</span>}
         </div>
-        {active ? <RiskBadge level={a.risk} /> : <span className="chip">Diam 24 jam</span>}
+        <div className="flex flex-wrap gap-1.5">
+          {it.kind !== "wallet" && <span className="chip">{KIND_LABEL[it.kind]}</span>}
+          {it.balanceUsd != null && <span className="chip text-fg">Saldo ≈ {usd(it.balanceUsd)}</span>}
+          {it.holdings.slice(0, 2).map((h) => (
+            <span key={h.symbol} className="chip">{h.symbol} {usd(h.usd)}</span>
+          ))}
+          {behind && <span className="chip text-fg-faint">data {dateWib(w.asOf)}</span>}
+        </div>
+        {it.signal && <p className="rounded-lg border border-violet/30 bg-violet/5 px-2.5 py-1.5 text-[11.5px] text-violet">Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB</p>}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {it.kind !== "wallet" && <span className="chip">{KIND_LABEL[it.kind]}</span>}
-        {it.balanceUsd != null && <span className="chip text-fg">Saldo ≈ {usd(it.balanceUsd)}</span>}
-        {it.holdings.slice(0, 2).map((h) => (
-          <span key={h.symbol} className="chip">
-            {h.symbol} {usd(h.usd)}
-          </span>
-        ))}
-        {behind && <span className="chip text-fg-faint">data {dateWib(w.asOf)}</span>}
-      </div>
-      {it.signal && (
-        <p className="rounded-lg border border-violet/30 bg-violet/5 px-2.5 py-1.5 text-[11.5px] text-violet">
-          Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB
-        </p>
-      )}
-      {active ? (
-        <>
-          <p className="text-[12.5px] leading-snug">{a.conclusion}</p>
+      <div className="flex min-w-0 flex-col gap-2.5">
+        {active && (
           <div className="grid grid-cols-3 gap-1.5 text-center">
             {[
               ["In", usd(a.totalIn), "text-wallet"],
@@ -604,24 +639,67 @@ function RadarCard({ w, behind, onPick }: { w: SnapWallet; behind: boolean; onPi
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {a.topDest && (
-              <span className="chip">
-                → {a.topDest.name} {fmtPct(a.topDest.pct)}
-              </span>
-            )}
-            {a.cexShare > 0 && <span className="chip border border-down/40 text-down">Bursa {fmtPct(a.cexShare)}</span>}
-            {a.dexShare > 0 && <span className="chip border border-violet/40 text-violet">DEX {fmtPct(a.dexShare)}</span>}
-            {a.pattern !== "Tidak ada pola dominan" && a.pattern !== "Belum ada aliran" && <span className="chip">{a.pattern}</span>}
-            {a.truncated && <span className="chip text-fg-faint">riwayat dipangkas</span>}
-          </div>
-          <button type="button" className="btn btn-primary mt-auto h-8 text-[12px]" onClick={onPick}>
-            Lihat aliran multi-hop →
+        )}
+        {active && (
+          <button type="button" className="btn btn-primary h-8 text-[12px]" onClick={onPick}>
+            Graf multi-hop lengkap →
           </button>
-        </>
-      ) : (
-        <p className="text-[12px] text-fg-dim">Tidak ada pergerakan ≥$10K dalam 24 jam terakhir. Dana diam; bisa jadi simpanan jangka panjang.</p>
-      )}
+        )}
+            </div>
+      </div>
+
+      {/* bawah: jejak hulu ke hilir */}
+      <div className="min-w-0">
+        <p className="mb-1.5 text-[11px] font-semibold tracking-wider text-fg-faint uppercase">Jejak dana · hulu → hilir</p>
+        {trail.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-line p-3 text-[12px] text-fg-dim">Tidak ada aliran ≥$10K dalam 24 jam, jadi belum ada jejak untuk ditampilkan.</p>
+        ) : (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {trail.map((st, i) => (
+              <div key={st.level} className="flex shrink-0 items-stretch gap-2">
+                {i > 0 && <span className="self-center text-fg-faint" aria-hidden>→</span>}
+                <div className="flex w-[195px] flex-col gap-1.5">
+                  <p className="text-[10.5px] font-semibold text-fg-dim">
+                    {st.title} <span className="font-mono font-normal text-fg-faint">· {usd(st.totalUsd)}</span>
+                  </p>
+                  {st.nodes.map((n) => (
+                    <TrailChip key={n.id} n={n} />
+                  ))}
+                  {st.more > 0 && <p className="text-[10.5px] text-fg-faint">+{st.more} node lain</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {w.graph && Math.max(0, ...w.graph.nodes.map((n) => n.level)) < 3 && trail.length > 0 && <p className="mt-1.5 text-[10.5px] text-fg-faint">Kedalaman jejak di kartu ini sampai hop {Math.max(0, ...w.graph.nodes.map((n) => n.level)) - 1}; wallet teraktif dilacak 2 hop.</p>}
+      </div>
+
+      </div>
+
+      {/* kanan: kesimpulan otomatis */}
+      <aside className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 ${TONE_CLS[brief.tone]}`} aria-label="Kesimpulan otomatis">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10.5px] font-semibold tracking-wider uppercase">Kesimpulan otomatis</span>
+          <span className="rounded-full border border-current px-2 py-0.5 text-[11px] font-bold">{brief.verdict}</span>
+        </div>
+        <p className="text-[12.5px] leading-snug font-semibold text-fg">{brief.headline}</p>
+        <ul className="list-disc space-y-1 pl-4 text-[11.5px] leading-snug text-fg-dim">
+          {brief.bullets.map((b) => (
+            <li key={b}>{b}</li>
+          ))}
+        </ul>
+        {brief.watch.length > 0 && (
+          <div className="mt-auto border-t border-current/20 pt-2">
+            <p className="mb-0.5 text-[10.5px] font-semibold tracking-wider uppercase">Pantau</p>
+            <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-fg-dim">
+              {brief.watch.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p className="text-[10px] text-fg-faint">Dihitung otomatis dari data transaksi; bukan nasihat investasi.</p>
+      </aside>
     </div>
   );
 }
@@ -802,7 +880,7 @@ function TxPanel({ g, sel, nodeById, txs, totals, clear }: { g: FlowGraph; sel: 
                   </td>
                   <td className="px-2 py-2 whitespace-nowrap text-fg-dim">{t.hop === 0 ? "masuk" : `hop ${t.hop}`}</td>
                   <td className="px-3 py-2">
-                    <a href={`${g.explorer}/tx/${t.hash}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-wallet hover:underline" title={t.hash}>
+                    <a href={`${g.explorer}/${g.explorer.includes("tronscan") ? "transaction" : "tx"}/${t.hash}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-wallet hover:underline" title={t.hash}>
                       {t.hash.slice(0, 8)}… <Icon name="external" size={11} />
                     </a>
                   </td>

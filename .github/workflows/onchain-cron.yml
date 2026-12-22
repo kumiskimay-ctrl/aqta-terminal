@@ -8,21 +8,28 @@ on:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Refresh On-Chain Flow snapshot
+      - name: Refresh On-Chain Flow snapshots (semua chain)
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ vars.APP_URL }}
         run: |
-          code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 90 --retry 2 --retry-delay 10 \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${APP_URL:-https://aquant-labs.vercel.app}/api/cron/onchain-flow") || code=000
-          msg=$(head -c 600 body.txt 2>/dev/null | tr '\n\r' '  ')
-          echo "HTTP ${code}: ${msg}"
-          if [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; then
-            echo "::notice title=Snapshot HTTP ${code}::${msg}"
-          else
-            echo "::error title=Respon HTTP ${code}::${msg}"
-            exit 1
-          fi
+          fail=0
+          for chain in ethereum bsc tron base arbitrum polygon optimism; do
+            code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 90 --retry 2 --retry-delay 10 \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              "${APP_URL:-https://aquant-labs.vercel.app}/api/cron/onchain-flow?chain=${chain}") || code=000
+            msg=$(head -c 600 body.txt 2>/dev/null | tr '\n\r' '  ')
+            echo "[${chain}] HTTP ${code}: ${msg}"
+            if [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; then
+              echo "::notice title=${chain} HTTP ${code}::${msg}"
+            elif [ "$chain" = "ethereum" ]; then
+              echo "::error title=${chain} HTTP ${code}::${msg}"
+              fail=1
+            else
+              # chain lain gagal (mis. paket Etherscan tidak mencakup chain itu) tidak boleh menjatuhkan seluruh job
+              echo "::warning title=${chain} HTTP ${code}::${msg}"
+            fi
+          done
+          exit $fail

@@ -36,7 +36,7 @@ export function parseDaily(body: unknown, code: string, sector: string | null): 
   return out;
 }
 
-async function fetchPx(code: string, sector: string | null): Promise<Px> {
+export async function fetchPx(code: string, sector: string | null): Promise<Px> {
   const res = await fetch(template().replace("{sym}", encodeURIComponent(`${code}.JK`)), { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-LABS/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`Yahoo menjawab ${res.status}`);
   return parseDaily(await res.json(), code, sector);
@@ -50,7 +50,7 @@ export async function universe(): Promise<{ code: string; sector: string | null 
 export interface Progress { have: number; need: number; failed: number; building: boolean }
 export type FactorState = { status: "ready"; result: LabResult; progress: Progress } | { status: "building"; progress: Progress } | { status: "error"; error: string };
 
-async function loadPanelPx(u: { code: string; sector: string | null }[]): Promise<{ px: Px[]; missing: typeof u }> {
+export async function loadPanelPx(u: { code: string; sector: string | null }[]): Promise<{ px: Px[]; missing: typeof u }> {
   const raws = await rMget(u.map((x) => K.px(x.code)));
   const px: Px[] = [];
   const missing: typeof u = [];
@@ -119,3 +119,15 @@ export async function loadRunHistory(): Promise<Record<string, RunPoint[]>> {
   return out;
 }
 export async function experimentCount(): Promise<number> { return (await rSmembers(K.hyps)).length; }
+
+/** Panel harga dari cache; hanya valid setelah loadFactorState() berstatus ready. */
+export async function readyPanel(deadline: number): Promise<{ status: "ready"; px: Px[]; progress: Progress } | { status: "building"; progress: Progress } | { status: "error"; error: string }> {
+  const st = await loadFactorState({ deadline });
+  if (st.status !== "ready") return st;
+  const u = await universe();
+  const { px } = await loadPanelPx(u);
+  return { status: "ready", px, progress: st.progress };
+}
+export const archiveEvents = (dataVersion: string, body: unknown) => rSet(`aqta:exp:events:v1:${dataVersion}`, JSON.stringify(body));
+export const EVENT_CACHE = "aqta:event:result:v1";
+export const EVENT_TTL = PX_TTL;

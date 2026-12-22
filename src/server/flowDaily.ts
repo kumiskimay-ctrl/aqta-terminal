@@ -51,6 +51,7 @@ export async function loadFlowDays(max = TARGET_DAYS): Promise<PackedDay[]> {
 export async function missingDates(now = Date.now()): Promise<{ missing: string[]; stored: number }> {
   const stored = new Set(await listFlowDates());
   const off = new Set(await rSmembers(KEY.off).catch(() => [] as string[]));
+  off.delete(ymdOf(now)); // hari ini yang kosong sebelum terbit bukan libur
   const want = weekdaysBack(now, 45, todayReady(now));
   const missing: string[] = [];
   let need = TARGET_DAYS - Math.min(stored.size, TARGET_DAYS);
@@ -106,9 +107,10 @@ export async function ensureFlow(o: { deadline: number; force?: boolean; now?: n
 export async function saveFlowDayFromBody(date: string, body: unknown): Promise<"day" | "off"> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("tanggal tidak valid");
   const data = (body as { data?: unknown })?.data;
-  if (Array.isArray(data) && data.length === 0) { await rSadd(KEY.off, date); return "off"; }
+  const today = ymdOf(Date.now());
+  if (Array.isArray(data) && data.length === 0) { if (date < today) await rSadd(KEY.off, date); return "off"; }
   const day = summaryJsonToDay(body, compact(date));
-  if (!isTradingDay(day)) { await rSadd(KEY.off, date); return "off"; }
+  if (!isTradingDay(day)) { if (date < today) await rSadd(KEY.off, date); return "off"; }
   await rSetEx(KEY.day(date), JSON.stringify(packDay(day)), TTL);
   await rSadd(KEY.dates, date);
   return "day";

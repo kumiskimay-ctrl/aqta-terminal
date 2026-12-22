@@ -13,6 +13,7 @@ import { NarrativeView } from "@/components/stocks/NarrativeView";
 import { CalcView } from "@/components/stocks/CalcView";
 import { MoversView } from "@/components/stocks/MoversView";
 import { NewsView } from "@/components/stocks/NewsView";
+import { OverviewView } from "@/components/stocks/OverviewView";
 import { OpportunityView } from "@/components/stocks/OpportunityView";
 import { PromiseView } from "@/components/stocks/PromiseView";
 import { SectorView } from "@/components/stocks/SectorView";
@@ -85,26 +86,7 @@ function StocksInner() {
       {tab === "kalkulator" && <CalcView />}
       {tab === "janji" && <PromiseView />}
       {tab === "narasi" && <NarrativeView />}
-      {tab === "ringkasan" && (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Panel title="AQUANT STOCKS" meta="beta">
-            <div className="space-y-2 p-4 text-fg-dim">
-              <p>
-                Ekosistem saham Bursa Efek Indonesia. <b className="text-fg">{done} dari {MODULES.length}</b> modul tersedia penuh, {MODULES.filter((m) => m.status === "Sebagian").length} sebagian,.
-              </p>
-              <p>Analisis memakai aturan dan rumus yang bisa diperiksa, tanpa LLM. Setiap panel menyebut sumber dan keterlambatan datanya.</p>
-            </div>
-          </Panel>
-          <Panel title="Sumber & keterlambatan data">
-            <ul className="space-y-2 p-4 text-fg-dim">
-              <li><b className="text-fg">Sumber:</b> endpoint screener publik TradingView (tidak resmi, tanpa lisensi redistribusi BEI).</li>
-              <li><b className="text-fg">Keterlambatan:</b> harga tertunda sekitar 10 menit. Ini bukan data real-time.</li>
-              <li><b className="text-fg">Pembaruan:</b> cache 2 menit; waktu pembaruan terakhir tertera di tiap panel.</li>
-              <li><b className="text-fg">Catatan:</b> sumber bisa berhenti kapan saja. Sebelum dibuka ke publik luas perlu penyedia data berlisensi.</li>
-            </ul>
-          </Panel>
-        </div>
-      )}
+      {tab === "ringkasan" && <OverviewView />}
       {tab === "modul" && (
         <Panel title="Status modul" meta={`${done}/${MODULES.length} tersedia penuh`}>
           <ul className="divide-y divide-line/70">

@@ -147,7 +147,7 @@ export function AiView() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="AI Stock Intelligence" meta={status ? (status.enabled ? `aktif · ${status.model}` : "belum aktif") : "memeriksa"}>
+      <Panel title="AI Stock Intelligence" meta={status ? (status.enabled ? "aktif" : "belum aktif") : "memeriksa"}>
         <div className="space-y-1 p-4 text-[13px] text-fg-dim">
           <p>AI menafsirkan data yang dihitung sistem; angka tidak dihitung atau dikarang oleh AI. Setiap hasil menampilkan sumber, tanggal data, dan memisahkan fakta, interpretasi, dan prediksi.</p>
           {status && !status.enabled && <p className="text-warn">AI belum aktif. Fakta tetap tersedia di tab lain.</p>}

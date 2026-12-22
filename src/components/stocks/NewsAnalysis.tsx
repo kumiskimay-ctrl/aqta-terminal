@@ -208,11 +208,11 @@ export function NewsDetail({ item, rows, auto, aiOn, waiting }: { item: NewsItem
                 <ul className="list-disc space-y-1 pl-4 text-[12.5px] text-warn">{a.risiko.map((x, i) => <li key={i}>{x}</li>)}</ul>
               </Block>
             )}
-            <p className="text-[11.5px] text-fg-faint">{a.celah_data.join(" ")} Model: {res.meta.model}.</p>
+            <p className="text-[11.5px] text-fg-faint">{a.celah_data.join(" ")}</p>
           </>
         )}
       </div>
-      <p className="text-[11.5px] text-fg-faint">{auto ? (auto.model === "aturan" ? "Pengumuman rutin: dinilai dengan aturan, tidak dikirim ke AI. " : `Dianalisis otomatis oleh ${auto.model}, ${new Date(auto.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} WIB, dari judul dan ringkasan saja (isi artikel tidak dibaca). `) : ""}Bukan saran investasi.</p>
+      <p className="text-[11.5px] text-fg-faint">{auto ? (auto.model === "aturan" ? "Pengumuman rutin: dinilai dengan aturan, tidak dikirim ke AI. " : `Dianalisis otomatis, ${new Date(auto.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} WIB, dari judul dan ringkasan saja (isi artikel tidak dibaca). `) : ""}Bukan saran investasi.</p>
     </div>
   );
 }

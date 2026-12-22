@@ -115,7 +115,7 @@ export function AiResult({ res, busy }: { res: (AiResponse & { facts?: unknown }
           <div className="flex flex-wrap gap-1.5">
             <Meta k="Data per" v={asOf} />
             <Meta k="Dibuat" v={when(m.generatedAt)} />
-            <Meta k="Model" v={`${m.model}${m.cached ? " · tersimpan" : ""}`} />
+            {m.cached && <Meta k="Status" v="tersimpan" />}
           </div>
           <div className="flex flex-wrap items-center gap-1.5"><span>Sumber:</span>{m.sources.map((s) => <SrcChip key={s.id} id={s.id} sources={m.sources} />)}</div>
           {m.dropped > 0 && <p className="text-warn">{m.dropped} butir dibuang otomatis karena memuat angka yang tidak ada di data atau janji keuntungan.</p>}

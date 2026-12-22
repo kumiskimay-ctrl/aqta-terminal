@@ -12,3 +12,6 @@ Pengguna aplikasi tidak perlu mengimpor apa pun; satu kali kirim melayani semua 
   (jam di komputer dalam WIB; bila zona waktu lain, sesuaikan).
 
 Bila skrip melaporkan "idx.co.id menolak", Cloudflare menantang koneksi itu. Skrip sengaja tidak melewati verifikasi bot.
+
+## Windows, tanpa mengetik perintah
+Klik dua kali `jalankan-kolektor.bat`. Pertama kali ia meminta alamat aplikasi dan CRON_SECRET, lalu membuat jadwal harian sendiri.

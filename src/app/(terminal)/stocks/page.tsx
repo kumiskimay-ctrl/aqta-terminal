@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { IdxScreener } from "@/components/markets/IdxScreener";
 import { Panel, Tabs } from "@/components/ui";
+import { MacroView } from "@/components/macro/MacroView";
 import { AiView } from "@/components/stocks/AiView";
 import { DetailView } from "@/components/stocks/DetailView";
 import { FlowView } from "@/components/stocks/FlowView";
@@ -18,7 +19,7 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "arus" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
@@ -30,6 +31,7 @@ const TABS: [Tab, string][] = [
   ["peluang", "Opportunity"],
   ["valuasi", "Valuasi"],
   ["forensik", "Forensik"],
+  ["makro", "Makroekonomi"],
   ["movers", "Top Movers"],
   ["kalkulator", "Kalkulator"],
   ["berita", "Berita"],
@@ -78,6 +80,7 @@ function StocksInner() {
       {tab === "valuasi" && <ValuationView />}
       {tab === "forensik" && <ForensicsView />}
       {tab === "berita" && <NewsView />}
+      {tab === "makro" && <MacroView basePath="/stocks" param="m" fixed={{ tab: "makro" }} />}
       {tab === "movers" && <MoversView />}
       {tab === "kalkulator" && <CalcView />}
       {tab === "janji" && <PromiseView />}

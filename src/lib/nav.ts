@@ -201,6 +201,7 @@ export const STOCKS_NAV: NavCategory[] = [
       L("s-detail", "Detail saham", "/stocks?tab=detail", Microscope, "Quant, fundamental, valuasi, dan forensik otomatis per emiten"),
       L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Kekuatan relatif dan valuasi sektor"),
       L("s-arus", "Arus asing", "/stocks?tab=arus", ArrowLeftRight, "Smart money dari Ringkasan Saham IDX"),
+      L("s-makro", "Makroekonomi", "/stocks?tab=makro", Globe, "Pasar global, indikator 23 negara, kurva yield, kalender ekonomi"),
       L("s-movers", "Top Movers", "/stocks?tab=movers", Flame, "Top gainer, top loser, dan market scanner"),
       L("s-volume", "Aktivitas volume", "/stocks?tab=volume", Activity, "Volume tak biasa (proksi, bukan broker)"),
     ],

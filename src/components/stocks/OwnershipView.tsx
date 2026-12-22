@@ -65,7 +65,8 @@ function HistoryChart({ snaps, code }: { snaps: Snapshot[]; code: string }) {
 }
 
 export function OwnershipView() {
-  const [snaps, setSnaps] = useState<Snapshot[] | null>(null);
+  const [local, setSnaps] = useState<Snapshot[] | null>(null);
+  const [remote, setRemote] = useState<Snapshot[] | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [section, setSection] = useState<Section>("struktur");
   const [code, setCode] = useState("");
@@ -73,6 +74,15 @@ export function OwnershipView() {
   const [q, setQ] = useState("");
   const [minPct, setMinPct] = useState<"10" | "20" | "30">("20");
 
+  useEffect(() => { fetch("/api/stocks/ownership", { cache: "no-store" }).then((r) => r.json()).then((j: { snaps?: Snapshot[] }) => setRemote(j.snaps ?? [])).catch(() => setRemote([])); }, []);
+  // Server dan unggahan digabung per tanggal; unggahan sendiri menimpa tanggal yang sama.
+  const snaps = useMemo(() => {
+    if (local === null || remote === null) return null;
+    const m = new Map<string, Snapshot>();
+    for (const x of remote) m.set(x.date, x);
+    for (const x of local) m.set(x.date, x);
+    return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }, [local, remote]);
   useEffect(() => { loadSnaps().then((s) => setSnaps(s.sort((a, b) => a.date.localeCompare(b.date)))).catch(() => { setSnaps([]); setNotes(["Penyimpanan browser tidak tersedia; data hilang saat halaman ditutup."]); }); }, []);
 
   const upload = async (files: FileList) => {
@@ -93,6 +103,7 @@ export function OwnershipView() {
   };
 
   const cur = snaps?.length ? snaps[snaps.length - 1] : null;
+  const fromServer = remote?.length ?? 0;
   const prev = snaps && snaps.length > 1 ? snaps[snaps.length - 2] : null;
   const structs = useMemo(() => (cur ? allStructures(cur) : []), [cur]);
   const byCode = useMemo(() => new Map(structs.map((s) => [s.code, s])), [structs]);
@@ -136,10 +147,10 @@ export function OwnershipView() {
       <Panel title="Kepemilikan Saham ≥1% (KSEI)" meta={cur ? `${snaps!.length} laporan · terbaru ${cur.date}` : "belum ada data"}>
         <div className="space-y-3 p-4">
           <p className="text-[12.5px] text-fg-dim">Unggah laporan bulanan “Pemegang Efek di atas 1%” dari KSEI/IDX (CSV atau XLSX; kolom SHARE_CODE, INVESTOR_NAME, HOLDINGS_SCRIPLESS, HOLDINGS_SCRIP, PERCENTAGE). Dari sini muncul struktur pemilik, jaringan pemilik, perubahan posisi, treasuri dan porsi warkat. Unggah beberapa bulan untuk melihat perubahan dan riwayat.</p>
-          <p className="text-[11.5px] text-fg-faint">Unduh dari <a href={KSEI_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Keterbukaan Informasi IDX</a> (cari “Pemegang Saham di atas 1%”). Data disimpan hanya di browser ini; tidak dikirim ke server.</p>
+          <p className="text-[11.5px] text-fg-faint">Unduh dari <a href={KSEI_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Keterbukaan Informasi IDX</a> (cari “Pemegang Saham di atas 1%”). Unggahan disimpan hanya di browser ini. {fromServer > 0 ? `Server menyediakan ${fromServer} laporan untuk semua pengguna.` : "Server belum menyediakan laporan; pemilik dapat mengirimnya lewat scripts/collector/kirim-kepemilikan.mjs."}</p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">Unggah laporan<input type="file" multiple accept=".xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} /></label>
-            {!!snaps?.length && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua laporan kepemilikan di browser ini?")) void clearSnaps().then(() => { setSnaps([]); setNotes([]); }); }}>Hapus semua</button>}
+            {!!local?.length && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua laporan unggahan di browser ini? (Data dari server tetap ada.)")) void clearSnaps().then(() => { setSnaps([]); setNotes([]); }); }}>Hapus semua</button>}
           </div>
           {notes.length > 0 && <ul className="max-h-28 overflow-auto text-[11.5px] text-fg-dim">{notes.map((n, i) => <li key={i} className={n.includes("GAGAL") ? "text-down" : ""}>{n}</li>)}</ul>}
         </div>

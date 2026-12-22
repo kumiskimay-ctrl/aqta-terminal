@@ -17,3 +17,8 @@ Bila skrip melaporkan "idx.co.id menolak", Cloudflare menantang koneksi itu. Skr
 
 ## Windows, tanpa mengetik perintah
 Klik dua kali `jalankan-kolektor.bat`. Pertama kali ia meminta alamat aplikasi dan CRON_SECRET, lalu membuat jadwal harian sendiri.
+
+## Laporan kepemilikan ≥1% (KSEI)
+Sebulan sekali unduh "Pemegang Efek di atas 1%" dari Keterbukaan Informasi IDX (simpan sebagai CSV), lalu:
+`INGEST_TOKEN=... node kirim-kepemilikan.mjs kepemilikan_saham_20260227.csv`
+Server menyimpan 12 laporan terakhir; tab Struktur pemilik memuatnya otomatis untuk semua pengguna.

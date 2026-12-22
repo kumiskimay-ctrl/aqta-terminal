@@ -4,6 +4,7 @@ import { cronAuthorized } from "@/server/cronAuth";
 import { saveFlowDayFromBody } from "@/server/flowDaily";
 import { saveBrokerDay } from "@/server/idxBrokerHistory";
 import { sanitizeOwners, saveOwners } from "@/server/idxOwners";
+import { saveOwnership, snapshotFromCsv } from "@/server/ownershipStore";
 import { buildEdges, sanitizeGroups, saveGroups } from "@/server/idxGroups";
 import { parseBrokerCsv, type BrokerRow, type Trade } from "@/lib/stocks/brokerFlow";
 import { saveBrokerStock, saveDone } from "@/server/brokerStock";
@@ -52,6 +53,15 @@ export async function POST(req: NextRequest) {
   if (fsb?.fsNeed) return Response.json({ ok: true, todo: await fsNeed(Number(fsb.fsNeed) > 1 ? Math.min(120, Number(fsb.fsNeed)) : 60) }, { headers: h });
   if (fsb?.fsFile) { const r = await saveFs(fsb.fsFile); return Response.json(r, { status: r.ok ? 200 : 422, headers: h }); }
   if (Array.isArray(fsb?.fsMissing)) { await markMissing(fsb.fsMissing as { code: string; year: number; per: string }[]); return Response.json({ ok: true }, { headers: h }); }
+  const o1 = (body as { ownership?: { csv?: unknown; name?: unknown } } | null)?.ownership;
+  if (o1) {
+    try {
+      if (typeof o1.csv !== "string") throw new Error("ownership.csv harus teks CSV.");
+      const snap = snapshotFromCsv(o1.csv, typeof o1.name === "string" ? o1.name : "");
+      await saveOwnership(snap);
+      return Response.json({ ok: true, ownership: snap.rows.length, date: snap.date }, { headers: h });
+    } catch (e) { return Response.json({ error: e instanceof Error ? e.message : "gagal" }, { status: 422, headers: h }); }
+  }
   const ob = (body as { owners?: unknown } | null)?.owners;
   if (ob) { const os = sanitizeOwners(ob); if (!os) return Response.json({ error: "Data pemilik tidak valid." }, { status: 422, headers: h }); await saveOwners(os); return Response.json({ ok: true, owners: os.rows.length, date: os.date }, { headers: h }); }
   const gb = body as { groups?: unknown; groupsDone?: unknown } | null;

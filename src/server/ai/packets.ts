@@ -1,3 +1,4 @@
+import { loadLab } from "../stockQuantLab";
 import { loadLinked } from "@/server/stockLinks";
 import { loadIdxIngest } from "@/server/idxIngest";
 import { createHash } from "node:crypto";
@@ -128,6 +129,22 @@ export async function buildStock(code: string): Promise<Built> {
     sources.push({ id: "idx-ki", label: "Keterbukaan informasi di idx.co.id" });
     extra.keterbukaan_informasi_terbaru = lk.disclosures.map((x) => x.title);
   }
+  const lab = await loadLab(c).then((x) => x.value).catch(() => null);
+  if (lab) {
+    sources.push({ id: "lab", label: "Lab kuantitatif AQUANT LABS (GARCH, rezim, backtest sederhana) dari harga harian Yahoo Finance (tidak resmi)" });
+    const pp = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : r2(x * 100));
+    extra.lab_kuantitatif = {
+      model_volatilitas: lab.vol.model,
+      rezim_volatilitas: lab.vol.regime,
+      persentil_volatilitas_persen: pp(lab.vol.percentile),
+      ramalan_vol_tahunan_persen: { hari_5: pp(lab.vol.forecast.d5), hari_30: pp(lab.vol.forecast.d30) },
+      realisasi_vol_tahunan_persen: { hari_30: pp(lab.vol.realized.v30), hari_90: pp(lab.vol.realized.v90) },
+      rasio_atr_5_per_50: r2(lab.vol.atrRatio),
+      sifat_harga: lab.vol.trend.label,
+      backtest_sederhana: [{ nama: "Buy & hold", cagr_persen: pp(lab.buyHold.full.cagr), sharpe: r2(lab.buyHold.full.sharpe), drawdown_maks_persen: pp(lab.buyHold.full.maxDrawdown) }, ...lab.strategies.map((x) => ({ nama: x.name, sinyal_sekarang: x.signalNow, cagr_persen: pp(x.full.cagr), sharpe: r2(x.full.sharpe), drawdown_maks_persen: pp(x.full.maxDrawdown), sharpe_sub_periode_akhir: r2(x.oos.sharpe), transaksi: x.full.trades }))],
+      catatan: "Aturan tidak dioptimalkan; hanya 3 strategi diuji; biaya 0,2% per perubahan posisi; hasil historis bukan prediksi.",
+    };
+  } else gaps.push("Lab kuantitatif (volatilitas GARCH dan backtest) tidak tersedia karena riwayat harga gagal dimuat.");
   gaps.push("Broker summary per saham tidak tersedia: tidak bisa menyimpulkan broker mana yang membeli atau menjual saham ini. Kepemilikan di atas 5% hanya mencakup saham tanpa warkat, dan perubahan di rekening KSEI belum tentu berarti jual atau beli.");
   return {
     ok: true,

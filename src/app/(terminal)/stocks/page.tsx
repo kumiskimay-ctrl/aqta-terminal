@@ -6,6 +6,7 @@ import { IdxScreener } from "@/components/markets/IdxScreener";
 import { Panel, Tabs } from "@/components/ui";
 import { MacroView } from "@/components/macro/MacroView";
 import { AiView } from "@/components/stocks/AiView";
+import { ChartView } from "@/components/stocks/ChartView";
 import { DetailView } from "@/components/stocks/DetailView";
 import { SourcesPanel } from "@/components/stocks/SourcesPanel";
 import { OwnersView } from "@/components/stocks/OwnersView";
@@ -23,11 +24,12 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
   ["screener", "Screener IDX"],
+  ["grafik", "Grafik"],
   ["detail", "Detail saham"],
   ["sektor", "Sektor"],
   ["volume", "Aktivitas volume"],
@@ -78,6 +80,7 @@ function StocksInner() {
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="max-w-full self-start" />
       {tab === "screener" && <IdxScreener />}
       {tab === "ai" && <AiView />}
+      {tab === "grafik" && <ChartView />}
       {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
       {tab === "volume" && <VolumeView />}

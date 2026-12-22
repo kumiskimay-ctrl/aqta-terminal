@@ -13,6 +13,27 @@ const IDX_PAGE = "https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ring
 const SIGNALS: Signal[] = ["Akumulasi diam-diam", "Asing borong", "Jual saat harga naik", "Asing keluar", "Transaksi membesar", "Volume meledak", "Crossing besar"];
 const pct = (x: number | null, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
 const times = (x: number | null) => (x == null ? "–" : `${x.toFixed(1)}×`);
+const SIG_CLS: Record<Signal, string> = {
+  "Akumulasi diam-diam": "border-up/40 bg-up/10 text-up",
+  "Asing borong": "border-up/40 bg-up/10 text-up",
+  "Jual saat harga naik": "border-down/40 bg-down/10 text-down",
+  "Asing keluar": "border-down/40 bg-down/10 text-down",
+  "Transaksi membesar": "border-warn/40 bg-warn/10 text-warn",
+  "Volume meledak": "border-warn/40 bg-warn/10 text-warn",
+  "Crossing besar": "border-line-strong bg-raised text-fg-dim",
+};
+/** Angka dengan batang berskala di belakangnya; batang tumbuh dari tengah bila ada nilai negatif. */
+function BarCell({ value, max, text, diverging = true }: { value: number | null; max: number; text: string; diverging?: boolean }) {
+  const w = value == null || max <= 0 ? 0 : Math.min(1, Math.abs(value) / max) * (diverging ? 50 : 100);
+  const neg = (value ?? 0) < 0;
+  return (
+    <span className="relative ml-auto flex h-7 w-36 items-center justify-end overflow-hidden rounded px-2">
+      <span aria-hidden className={`absolute top-1 bottom-1 rounded-sm opacity-25 ${neg ? "bg-down" : "bg-up"}`} style={diverging ? (neg ? { right: "50%", width: `${w}%` } : { left: "50%", width: `${w}%` }) : { right: 0, width: `${w}%` }} />
+      {diverging && <span aria-hidden className="absolute top-1 bottom-1 left-1/2 w-px bg-line-strong" />}
+      <span className={`relative font-mono text-[12.5px] ${toneCls(value)}`}>{text}</span>
+    </span>
+  );
+}
 
 export function FlowView() {
   const router = useRouter();
@@ -86,16 +107,23 @@ export function FlowView() {
   const maxSector = Math.max(1, ...sectors.map(([, v]) => Math.abs(v)));
   const maxDay = Math.max(1, ...market.map((m) => Math.abs(m.net)));
 
+  const nameOf = new Map((idx.data?.rows ?? []).map((r) => [r.code, r.name]));
+  const maxNet = Math.max(1, ...rows.map((r) => Math.abs(r.netValue)));
+  const maxRatio = Math.max(0.01, ...rows.map((r) => Math.abs(r.netRatio ?? 0)));
+  const netDiv = rows.some((r) => r.netValue < 0);
+  const ratioDiv = rows.some((r) => (r.netRatio ?? 0) < 0);
   const columns: Column<FlowStat>[] = [
-    { key: "code", label: "Kode", value: (r) => r.code, sticky: true, render: (r) => <b>{r.code}</b> },
-    { key: "net", label: "Neto asing", align: "right", value: (r) => r.netValue, render: (r) => <span className={toneCls(r.netValue)}>{rp(r.netValue)}</span> },
-    { key: "ratio", label: "% volume", align: "right", value: (r) => r.netRatio, render: (r) => <span className={toneCls(r.netRatio)}>{pct(r.netRatio)}</span> },
-    { key: "change", label: "Harga", align: "right", value: (r) => r.change, render: (r) => <span className={toneCls(r.change)}>{sign(r.change * 100)}</span> },
-    { key: "streak", label: "Beruntun", align: "right", value: (r) => r.streak, render: (r) => (r.streak === 0 ? "–" : <span className={toneCls(r.streak)}>{Math.abs(r.streak)} hr {r.streak > 0 ? "beli" : "jual"}</span>) },
-    { key: "part", label: "Porsi asing", align: "right", hideMobile: true, value: (r) => r.participation, render: (r) => pct(r.participation, 0) },
-    { key: "trade", label: "Ukuran trx", align: "right", hideMobile: true, value: (r) => r.bigTrade, render: (r) => times(r.bigTrade) },
-    { key: "spike", label: "Volume", align: "right", hideMobile: true, value: (r) => r.spike, render: (r) => times(r.spike) },
-    { key: "sig", label: "Sinyal", value: (r) => r.signals.length, render: (r) => <span className="text-[11.5px] text-fg-dim">{r.signals.join(" · ") || "–"}</span> },
+    { key: "code", label: "Kode", value: (r) => r.code, sticky: true, render: (r) => (<span className="block min-w-[5.5rem] pl-1"><b className="block leading-tight">{r.code}</b><span className="block max-w-[9rem] truncate text-[10.5px] text-fg-faint">{nameOf.get(r.code) ?? sectorOf.get(r.code) ?? ""}</span></span>) },
+    { key: "net", label: "Neto asing", align: "right", value: (r) => r.netValue, render: (r) => <BarCell value={r.netValue} max={maxNet} text={rp(r.netValue)} diverging={netDiv} /> },
+    { key: "ratio", label: "% volume", align: "right", value: (r) => r.netRatio, render: (r) => <BarCell value={r.netRatio} max={maxRatio} text={pct(r.netRatio)} diverging={ratioDiv} /> },
+    { key: "change", label: "Harga", align: "right", value: (r) => r.change, render: (r) => <span className={`inline-block min-w-[3.6rem] rounded-md px-1.5 py-0.5 text-center font-mono text-[12px] ${r.change > 0 ? "bg-up/10" : r.change < 0 ? "bg-down/10" : "bg-raised"} ${toneCls(r.change)}`}>{sign(r.change * 100)}</span> },
+    { key: "streak", label: "Beruntun", align: "right", value: (r) => r.streak, render: (r) => (r.streak === 0 ? <span className="text-fg-faint">–</span> : <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] ${r.streak > 0 ? "border-up/40 text-up" : "border-down/40 text-down"}`}>{r.streak > 0 ? "▲" : "▼"} {Math.abs(r.streak)} hr {r.streak > 0 ? "beli" : "jual"}</span>) },
+    { key: "part", label: "Porsi asing", align: "right", hideMobile: true, value: (r) => r.participation, render: (r) => (
+      <span className="inline-flex items-center justify-end gap-2"><span aria-hidden className="h-1.5 w-12 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full bg-tick" style={{ width: `${Math.min(100, (r.participation ?? 0) * 100)}%` }} /></span><span className="w-9 text-right font-mono text-[12.5px]">{pct(r.participation, 0)}</span></span>
+    ) },
+    { key: "trade", label: "Ukuran trx", align: "right", hideMobile: true, value: (r) => r.bigTrade, render: (r) => <span className={`font-mono text-[12.5px] ${r.bigTrade != null && r.bigTrade >= 2 ? "text-warn" : "text-fg-dim"}`}>{times(r.bigTrade)}</span> },
+    { key: "spike", label: "Volume", align: "right", hideMobile: true, value: (r) => r.spike, render: (r) => <span className={`font-mono text-[12.5px] ${r.spike != null && r.spike >= 3 ? "text-warn" : "text-fg-dim"}`}>{times(r.spike)}</span> },
+    { key: "sig", label: "Sinyal", value: (r) => r.signals.length, render: (r) => (r.signals.length === 0 ? <span className="text-fg-faint">–</span> : <span className="flex flex-wrap gap-1">{r.signals.map((x) => <span key={x} className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] ${SIG_CLS[x]}`}>{x}</span>)}</span>) },
   ];
 
   return (

@@ -8,6 +8,7 @@ import { Notice, Panel, Pills, SkeletonRows, useApi } from "@/components/ui";
 import { usd } from "@/lib/format";
 import { analyzeWhales } from "@/lib/whaleAnalysis";
 import type { WhaleEvent } from "@/server/whales";
+import { askPermission, notifyState, showNote } from "@/lib/notify";
 import { ago } from "./time";
 import { WhaleAnalysisPanel } from "./WhaleAnalysis";
 
@@ -31,21 +32,26 @@ export function LiveFeed() {
   const [min, setMin] = useState("1000000");
   const [coin, setCoin] = useState("");
   const [notify, setNotify] = useState(false);
+  const [nMin, setNMin] = useState("5000000");
+  const [msg, setMsg] = useState<string | null>(null);
+  const pending = useRef<WhaleEvent[]>([]);
+  const lastSent = useRef(0);
   const [win, setWin] = useState("1");
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     try {
-      const p = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}") as { min?: string; notify?: boolean };
+      const p = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}") as { min?: string; notify?: boolean; nMin?: string };
       if (p.min) setMin(p.min);
-      if (p.notify && typeof Notification !== "undefined" && Notification.permission === "granted") setNotify(true);
+      if (p.nMin) setNMin(p.nMin);
+      if (p.notify && notifyState() === "granted") setNotify(true);
     } catch {}
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(PREF_KEY, JSON.stringify({ min, notify }));
+      localStorage.setItem(PREF_KEY, JSON.stringify({ min, notify, nMin }));
     } catch {}
-  }, [min, notify]);
+  }, [min, notify, nMin]);
 
   const events = useMemo(
     () =>
@@ -55,25 +61,39 @@ export function LiveFeed() {
     [data, kind, min, coin],
   );
 
-  // Notifikasi untuk event baru sejak muat terakhir.
+  // Notifikasi santai: hanya event besar, digabung jadi satu, maksimal sekali per 3 menit, dan tidak muncul saat halaman ini sedang dilihat.
   useEffect(() => {
     if (!data) return;
-    if (!seen.current) {
-      seen.current = new Set(data.events.map((e) => e.id));
-      return;
-    }
-    const fresh = events.filter((e) => !seen.current!.has(e.id));
+    if (!seen.current) { seen.current = new Set(data.events.map((e) => e.id)); return; }
+    const fresh = data.events.filter((e) => !seen.current!.has(e.id));
     data.events.forEach((e) => seen.current!.add(e.id));
-    if (notify && fresh.length && typeof Notification !== "undefined" && Notification.permission === "granted") {
-      for (const e of fresh.slice(0, 3)) new Notification(e.title, { body: e.detail, tag: e.id });
-    }
-  }, [data, events, notify]);
+    if (!notify) { pending.current = []; return; }
+    pending.current.push(...fresh.filter((e) => e.usd >= Number(nMin)));
+    const viewing = document.visibilityState === "visible" && document.hasFocus();
+    if (viewing) { pending.current = []; return; }
+    if (!pending.current.length || Date.now() - lastSent.current < 180_000) return;
+    const list = [...pending.current].sort((a, b) => b.usd - a.usd); pending.current = []; lastSent.current = Date.now();
+    const top = list[0];
+    const title = list.length === 1 ? top.title : `${list.length} event whale baru`;
+    const body = list.length === 1 ? top.detail : `Terbesar: ${top.title}${list[1] ? `. Lalu: ${list[1].title}` : ""}${list.length > 2 ? ` dan ${list.length - 2} lainnya` : ""}.`;
+    void showNote(title, body, "whale-digest", "/");
+  }, [data, notify, nMin]);
 
   const toggleNotify = async () => {
+    setMsg(null);
     if (notify) return setNotify(false);
-    if (typeof Notification === "undefined") return alertUnsupported();
-    const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    setNotify(p === "granted");
+    const p = await askPermission();
+    if (p === "unsupported") return setMsg("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT LABS ke Layar Utama dulu.");
+    if (p === "denied") return setMsg("Notifikasi diblokir di browser. Buka pengaturan situs (ikon gembok di bilah alamat), izinkan Notifikasi, lalu coba lagi.");
+    if (p !== "granted") return setMsg("Izin notifikasi belum diberikan.");
+    setNotify(true);
+    const ok = await showNote("Notifikasi whale aktif", `Anda hanya akan diberi tahu untuk event ≥ ${usd(Number(nMin))}, digabung dan paling sering sekali per 3 menit.`, "whale-test", "/");
+    if (!ok) setMsg("Izin sudah diberikan, tetapi browser menolak menampilkan notifikasi. Periksa mode Jangan Ganggu atau pengaturan sistem.");
+  };
+  const sendTest = async () => {
+    setMsg(null);
+    const ok = await showNote("Tes notifikasi", "Jika Anda melihat ini, notifikasi berfungsi.", "whale-test", "/");
+    setMsg(ok ? "Tes terkirim. Cek pojok layar atau pusat notifikasi." : "Tes gagal. Pastikan izin notifikasi aktif dan mode Jangan Ganggu mati.");
   };
 
   const analysis = useMemo(() => analyzeWhales(data?.events ?? [], data?.positions ?? [], Number(win)), [data, win]);
@@ -110,11 +130,23 @@ export function LiveFeed() {
               value={min}
               onChange={setMin}
             />
-            <button type="button" onClick={toggleNotify} className={`btn ml-auto inline-flex h-8 items-center gap-1.5 text-[12px] ${notify ? "btn-primary" : ""}`}>
-              {notify ? <Bell className="size-3.5" aria-hidden /> : <BellOff className="size-3.5" aria-hidden />}
-              {notify ? "Notifikasi aktif" : "Aktifkan notifikasi"}
-            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {notify && (
+                <select value={nMin} onChange={(e) => setNMin(e.target.value)} className="input h-8 text-[12px]" aria-label="Ambang notifikasi">
+                  <option value="3000000">Beri tahu ≥ $3M</option>
+                  <option value="5000000">Beri tahu ≥ $5M</option>
+                  <option value="10000000">Beri tahu ≥ $10M</option>
+                  <option value="25000000">Beri tahu ≥ $25M</option>
+                </select>
+              )}
+              {notify && <button type="button" onClick={sendTest} className="btn h-8 text-[12px]">Tes</button>}
+              <button type="button" onClick={toggleNotify} className={`btn inline-flex h-8 items-center gap-1.5 text-[12px] ${notify ? "btn-primary" : ""}`}>
+                {notify ? <Bell className="size-3.5" aria-hidden /> : <BellOff className="size-3.5" aria-hidden />}
+                {notify ? "Notifikasi aktif" : "Aktifkan notifikasi"}
+              </button>
+            </div>
           </div>
+          {(notify || msg) && <p className="text-[11.5px] leading-snug text-fg-faint">{msg ?? `Mode tenang: hanya event ≥ ${usd(Number(nMin))}, digabung jadi satu pemberitahuan, paling sering sekali per 3 menit, tanpa suara, dan tidak muncul saat halaman ini sedang Anda lihat. Berfungsi selama aplikasi terbuka di tab atau latar belakang; belum bisa saat browser ditutup.`}</p>}
         </div>
         {error && !data ? (
           <Notice error>{error}</Notice>
@@ -192,9 +224,4 @@ export function LiveFeed() {
       </div>
     </div>
   );
-}
-
-function alertUnsupported() {
-  // Safari iOS hanya mendukung notifikasi bila web dipasang ke layar utama.
-  window.alert("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT LABS ke Layar Utama dulu.");
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LiveFeed } from "@/components/alerts/LiveFeed";
+import { askPermission, showNote } from "@/lib/notify";
 import { ago } from "@/components/alerts/time";
 import { Notice, Panel, Pills, freshness, useApi } from "@/components/ui";
 import { price, usd } from "@/lib/format";
@@ -211,7 +212,7 @@ function WatchPanel({ onOpen }: { onOpen: (w: Watch) => void }) {
             const idx = d.history.findIndex((h) => h.hash === prev);
             const n = idx < 0 ? d.history.length : idx;
             setFresh((f) => ({ ...f, [key]: { n, summary: top.summary } }));
-            if (notify && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(`Aktivitas baru: ${w.note || short(w.address)}`, { body: top.summary });
+            if (notify && !(document.visibilityState === "visible" && document.hasFocus())) void showNote(`Aktivitas baru: ${w.note || short(w.address)}`, top.summary, `wallet-${key}`, "/");
           }
         } catch {}
       }
@@ -243,10 +244,10 @@ function WatchPanel({ onOpen }: { onOpen: (w: Watch) => void }) {
         })}
         {!watch.length && <p className="text-[12.5px] text-fg-dim">Belum ada wallet. Analisis sebuah alamat lalu klik “Pantau wallet ini”.</p>}
         <label className="flex items-center gap-2 pt-1 text-[12px] text-fg-dim">
-          <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked && typeof Notification !== "undefined" && Notification.permission !== "granted") await Notification.requestPermission(); setNotify(e.target.checked); }} />
+          <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked) { const p = await askPermission(); setNotify(p === "granted"); } else setNotify(false); }} />
           Notifikasi browser untuk aktivitas baru
         </label>
-        <p className="text-[11px] text-fg-faint">Alert berjalan di browser Anda (tersimpan lokal) dan hanya aktif saat tab ini terbuka.</p>
+        <p className="text-[11px] text-fg-faint">Alert berjalan di browser Anda (tersimpan lokal) dan hanya aktif saat aplikasi terbuka, dan notifikasi tidak muncul saat Anda sedang melihat halaman ini.</p>
       </div>
     </Panel>
   );

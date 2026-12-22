@@ -36,6 +36,7 @@ export function ChartView() {
             <div className="p-4"><AiButton body={{ kind: "stock", kode: code }} label={`Analisis AI ${code}`} /></div>
           </Panel>
           <button onClick={() => router.push(`/stocks?tab=detail&kode=${code}`)} className="btn self-start">Buka Detail lengkap {code}</button>
+          <button onClick={() => router.push(`/stocks?tab=broker&v=inventory&kode=${code}`)} className="btn self-start">Inventory asing {code}</button>
         </>
       )}
     </div>

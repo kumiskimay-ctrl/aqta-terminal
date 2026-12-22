@@ -62,6 +62,7 @@ export function LinkedCard({ code }: { code: string }) {
               </>
             ) : <p className="text-[13px] text-fg-dim">Data arus asing belum masuk.</p>}
             <button type="button" className={`${CHIP} mt-2`} onClick={() => router.push("/stocks?tab=arus")}>Buka Arus asing</button>
+            <button type="button" className={`${CHIP} mt-2 ml-1`} onClick={() => router.push(`/stocks?tab=broker&v=inventory&kode=${code}`)}>Inventory asing</button>
           </section>
 
           <section aria-label="Keterbukaan informasi">

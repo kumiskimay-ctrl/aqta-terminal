@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { cronAuthorized } from "@/server/cronAuth";
 import { saveFlowDayFromBody } from "@/server/flowDaily";
+import { saveBrokerDay } from "@/server/idxBrokerHistory";
 import { sanitizeOwners, saveOwners } from "@/server/idxOwners";
 import { buildEdges, sanitizeGroups, saveGroups } from "@/server/idxGroups";
 import { sanitize, saveIdxIngest } from "@/server/idxIngest";
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
   }
   const d = sanitize(body);
   if (!d) return Response.json({ error: "Data tidak berisi baris yang valid." }, { status: 422, headers: h });
+  const histo = await saveBrokerDay(d);
   await saveIdxIngest(d);
-  return Response.json({ ok: true, date: d.date, brokers: d.brokers.length, foreign: d.foreign.length }, { headers: h });
+  return Response.json({ ok: true, history: histo, date: d.date, brokers: d.brokers.length, foreign: d.foreign.length }, { headers: h });
 }

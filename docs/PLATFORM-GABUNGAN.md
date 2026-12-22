@@ -107,3 +107,9 @@ Untuk otomatisasi penuh dibutuhkan penyedia data keterbukaan/laporan keuangan be
 ## Arus Asing & Smart Money (`/stocks?tab=arus`)
 
 Sumber: berkas Ringkasan Saham IDX yang diunduh dan diunggah pengguna (XLSX/CSV); tidak ada scraping. Diproses dan disimpan di browser (IndexedDB), tanpa biaya. Syarat Penggunaan BEI membatasi penyebarluasan data untuk tujuan komersial tanpa izin tertulis. Broker summary per saham tidak ada di berkas ini. Aturan sinyal ada di `src/lib/stocks/flow.ts` dan belum diuji historis.
+
+## Struktur Pemilik ≥1% (`/stocks?tab=kepemilikan`)
+- Menambah tab baru tanpa mengubah "Pemilik saham" (>5%, otomatis dari server) dan "Peta grup". Sumber: laporan bulanan KSEI/IDX "Pemegang Efek di atas 1%" (CSV/XLSX) yang diunggah pengguna; disimpan di IndexedDB browser (`aqta-own1`), tidak dikirim ke server.
+- Logika murni di `src/lib/stocks/ownership.ts` (parser, struktur emiten, investor lintas emiten, grup heuristik, jaringan SVG dua lompatan, perubahan posisi, riwayat). Tes: `tests/stocks-ownership.test.mjs` (termasuk berkas KSEI nyata bila ada).
+- Keterbatasan: hanya pemegang ≥1% per bulan (bukan transaksi harian); treasuri hanya dugaan dari nama pemegang = nama emiten; nama pemilik yang berbeda tidak tergabung otomatis; angka "di luar ≥1%" bukan free float resmi. Data transaksi direksi/komisaris belum punya sumber terstruktur resmi.
+- Pengembangan lanjut: kolektor mengirim laporan ≥1% ke `/api/cron/ingest-idx` agar dibagi ke semua pengguna.

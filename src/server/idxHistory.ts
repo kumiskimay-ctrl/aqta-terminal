@@ -17,9 +17,20 @@ export interface CloseSnap {
   rows: [string, number | null, number | null, number | null, number | null, string | null][];
 }
 
-/** Sidik jari 60 saham teratas: berubah hanya bila harga benar-benar berubah (membedakan hari libur dari hari bursa). */
-export const fingerprint = (rows: IdxRow[]): string =>
-  rows.slice(0, 60).map((r) => `${r.code}:${r.price}:${r.ch}`).join("|");
+/** Format lama: 60 saham pertama saja. Dipertahankan hanya untuk membandingkan dengan snapshot lama. */
+export const fingerprintV1 = (rows: IdxRow[]): string => rows.slice(0, 60).map((r) => `${r.code}:${r.price}:${r.ch}`).join("|");
+
+/** Sidik jari seluruh universe (urut kode, FNV-1a 53-bit): berubah bila harga satu emiten mana pun berubah, jadi libur bursa dan hari bursa terbedakan dengan benar. */
+export function fingerprint(rows: IdxRow[]): string {
+  let h1 = 0x811c9dc5 | 0, h2 = 0x1b873593 | 0;
+  const str = [...rows].sort((a, b) => a.code.localeCompare(b.code)).map((r) => `${r.code}:${r.price}:${r.ch}`).join("|");
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b) ^ (h2 >>> 13);
+  }
+  return `v2:${rows.length}:${(h1 >>> 0).toString(16)}${(h2 >>> 0).toString(16)}`;
+}
 
 export const isWeekdayWib = (ms: number): boolean => {
   const d = new Date(ms + 7 * 3600_000).getUTCDay();
@@ -52,7 +63,8 @@ export async function saveClose(rows: IdxRow[], at: number, o: { ignoreHours?: b
   const date = wibDate(at);
   const fp = fingerprint(rows);
   const prev = await latestClose();
-  if (prev && prev.date !== date && prev.fp === fp) return { status: "skipped", reason: `data sama dengan penutupan ${prev.date}; kemungkinan libur bursa atau data belum diperbarui sumber` };
+  const same = prev && (prev.fp.startsWith("v2:") ? prev.fp === fp : prev.fp === fingerprintV1(rows));
+  if (prev && prev.date !== date && same) return { status: "skipped", reason: `data sama dengan penutupan ${prev.date}; kemungkinan libur bursa atau data belum diperbarui sumber` };
   const snap: CloseSnap = { date, at, fp, rows: rows.map((r) => [r.code, r.price, r.ch, r.value, r.mcap, r.sector]) };
   const json = JSON.stringify(snap);
   if (json.length > 900_000) return { status: "skipped", reason: "snapshot melebihi batas ukuran penyimpanan" };

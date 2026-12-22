@@ -21,3 +21,7 @@ export async function loadBrokerDays(max = 40): Promise<BrokerDay[]> {
   const raws = await rMget(dates.map(KEY.day));
   return raws.filter((r): r is string => !!r).map((r) => JSON.parse(r) as BrokerDay).sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export async function brokerDates(): Promise<string[]> {
+  return (await rSmembers(KEY.dates).catch(() => [] as string[])).sort();
+}

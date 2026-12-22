@@ -19,12 +19,12 @@ export async function GET(req: NextRequest) {
   if (!cronAuthorized(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401 });
   const deadline = Date.now() + 45_000;
   const today = wibDate();
-  const max = Math.max(1, Math.min(200, Number(process.env.NARRATIVE_MAX_TICKERS) || 40));
+  const max = Math.max(1, Math.min(200, Number(process.env.NARRATIVE_MAX_TICKERS) || 100));
   try {
     const news = await stockNews(KNOWN);
     const hits = await accumulateHits(news.items);
     const rows = await loadIdx().then((r) => r.value).catch(() => []);
-    const codes = await universe(hits, max);
+    const codes = await universe(hits, max, rows);
     let processed = 0, skipped = 0, parsed = 0;
     const errors: string[] = [];
     const left: string[] = [];

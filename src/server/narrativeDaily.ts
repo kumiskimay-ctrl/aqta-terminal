@@ -70,11 +70,13 @@ export async function accumulateHits(items: NewsItem[]): Promise<HitMap> {
   return map;
 }
 
-export async function universe(hits: HitMap, max: number): Promise<string[]> {
+export async function universe(hits: HitMap, max: number, rows: IdxRow[] = []): Promise<string[]> {
   const fromEnv = (process.env.NARRATIVE_WATCH ?? "").split(",").map((s) => s.trim().toUpperCase());
   const queued = await rSmembers(KEY.watch).catch(() => [] as string[]);
   const fromNews = Object.keys(hits).map((k) => k.split(":")[0]);
-  return [...new Set([...fromEnv, ...queued, ...fromNews])].filter(validCode).slice(0, max);
+  // Isi otomatis: saham paling likuid selalu ikut, jadi hasil sudah ada tanpa menunggu pengguna membuka dulu.
+  const liquid = [...rows].filter((r) => (r.value ?? 0) > 0).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, 60).map((r) => r.code);
+  return [...new Set([...fromEnv, ...queued, ...fromNews, ...liquid])].filter(validCode).slice(0, max);
 }
 
 function excess3m(rows: IdxRow[], code: string): number | null {

@@ -30,7 +30,7 @@ function Graph({ snap, focus, onPick }: { snap: Snapshot; focus: Focus; onPick: 
             <g key={n.id} tabIndex={0} role="button" aria-label={`${n.label}, ${n.sub}`} className="cursor-pointer outline-none" onClick={() => n.ring > 0 && onPick({ kind: n.kind, key: n.key })} onKeyDown={(ev) => { if (ev.key === "Enter" && n.ring > 0) onPick({ kind: n.kind, key: n.key }); }}>
               <title>{`${n.label} · ${n.sub}`}</title>
               <circle cx={n.x} cy={n.y} r={n.r} fill={fill} fillOpacity={n.ring === 0 ? 0.95 : 0.78} stroke={n.foreign ? "#fff" : "none"} strokeDasharray={n.foreign ? "3 2" : undefined} strokeWidth={1.4} />
-              <text x={n.x} y={n.y + (n.r > 16 ? 4 : n.r + 12)} textAnchor="middle" className="fill-current text-fg" style={{ fontSize: n.ring === 0 ? 13 : 10.5, fontWeight: n.ring < 2 ? 600 : 400, fill: n.r > 16 ? "#fff" : undefined }}>{(n.kind === "issuer" ? n.label : n.label.replace(/^PT\.? /i, "")).slice(0, n.r > 16 ? 12 : 16)}</text>
+              <text x={n.x} y={n.y + n.r + 12} textAnchor="middle" className="fill-current text-fg" style={{ fontSize: n.ring === 0 ? 13 : 10.5, fontWeight: n.ring < 2 ? 600 : 400 }}>{(() => { const t = n.kind === "issuer" ? n.label : n.label.replace(/^PT\.? /i, ""); return t.length > 20 ? `${t.slice(0, 19)}…` : t; })()}</text>
             </g>
           );
         })}

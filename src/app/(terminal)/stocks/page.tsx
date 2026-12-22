@@ -12,6 +12,7 @@ import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
 import { BrokerFlowView } from "@/components/stocks/BrokerFlowView";
 import { AliranView } from "@/components/stocks/AliranView";
+import { StatementsView } from "@/components/stocks/StatementsView";
 import { EagleView } from "@/components/stocks/EagleView";
 import { WinRateView } from "@/components/stocks/WinRateView";
 import { InsiderView } from "@/components/stocks/InsiderView";
@@ -38,11 +39,12 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "eagle" | "aliran" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "eagle" | "aliran" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["eagle", "Eagle Eye"],
   ["aliran", "Aliran Dana"],
+  ["lapkeu", "Laporan Keuangan"],
   ["ai", "AI"],
   ["screener", "Screener IDX"],
   ["grafik", "Grafik"],
@@ -85,6 +87,7 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "C. Smart Money", desc: "Arus asing per saham (riwayat 25 hari) dan total transaksi per broker dari idx.co.id, terisi otomatis tiap sore (tab Arus asing dan Aktivitas volume). Siapa membeli saham tertentu (broker summary per saham) tidak tersedia gratis.", status: "Sebagian" },
   { name: "Kalkulator investasi", desc: "Average saham, rights issue (TERP/HMETD), recovery, dividen bola salju, alokasi dana. Murni hitungan dari angka yang diisi.", status: "Tersedia" },
   { name: "Top Gainer/Loser & Market Scanner", desc: "Gainer/loser dengan filter sektor, nilai transaksi, dan harga; scanner berdasarkan gerak, nilai, volume relatif. Dari data screener, tertunda ±10 menit.", status: "Tersedia" },
+  { name: "Laporan Keuangan", desc: "Laba rugi, neraca, dan arus kas per kuartal: grafik tren, 10 pemeriksaan kualitas dengan penjelasan awam, skor kesehatan laporan, dan sambungan ke valuasi, arus, kepemilikan, dan Quant. Sumber gratis tidak resmi (Yahoo); cakupan emiten bisa terbatas.", status: "Tersedia" },
   { name: "Eagle Eye", desc: "Konfluensi lintas alat untuk semua saham likuid: Penilaian, Quant, Insider, pola dana, asing, sektor, setup. Bobot mengikuti bukti statistik tiap alat; meja analisis memuat bandarmologi dan inventory broker.", status: "Tersedia" },
   { name: "Aliran Dana", desc: "Feed ala on-chain dari ringkasan harian IDX: asing masuk/keluar, penyerapan, transaksi blok, dompet saham, tersambung ke KSEI dan Penilaian. Nilai asing perkiraan; butuh minimal 5 hari data ingest.", status: "Tersedia" },
   { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Tab Broker: transaksi tiap broker per hari (peringkat, porsi, ukuran rata-rata transaksi, lonjakan), broker stalker (pola satu broker dari hari ke hari), dan inventory asing per saham. Tab Broker Flow berisi inventory dan broker pengendali, broker stalker, fase aliran dana, HAKA/HAKI, rotasi sektor, dan musiman; bagian yang butuh broker summary per saham atau tick menunggu feed EOD (penerima data sudah siap, mode simulasi berlabel untuk mencoba). Tab Bandar & ritel mendeteksi pola akumulasi, distribusi, jejak pelaku besar, dan ritel dari harga, volume, ukuran transaksi, dan arus asing (deteksi pola, bukan identitas pelaku). Broker summary PER SAHAM (siapa menumpuk saham apa) butuh data berlisensi dan tidak ditampilkan agar tidak menyesatkan.", status: "Sebagian" },
@@ -113,6 +116,7 @@ function StocksInner() {
       <HowTo tab={tab} />
       {tab === "eagle" && <EagleView />}
       {tab === "aliran" && <AliranView />}
+      {tab === "lapkeu" && <StatementsView />}
       {tab === "nilai" && <VerdictView />}
       {tab === "insider" && <InsiderView />}
       {tab === "winrate" && <WinRateView />}

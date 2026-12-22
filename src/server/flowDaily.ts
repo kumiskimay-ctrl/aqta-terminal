@@ -15,7 +15,7 @@ export const TARGET_DAYS = 25;
 const TTL = 120 * 86_400;
 const REFERER = "https://www.idx.co.id/id/data-pasar/ringkasan-perdagangan/ringkasan-saham/";
 
-export interface FlowStatus { at: number; ok: boolean; error?: string; fetched: number; off: number; stored: number; building: boolean }
+export interface FlowStatus { at: number; ok: boolean; via?: string; error?: string; fetched: number; off: number; stored: number; building: boolean }
 
 type DayResult = { kind: "day"; packed: PackedDay } | { kind: "off" };
 
@@ -67,7 +67,9 @@ export async function ensureFlow(o: { deadline: number; force?: boolean; now?: n
   const now = o.now ?? Date.now();
   const prev = await readStatus();
   // Jeda setelah kegagalan agar IDX tidak dihajar setiap kali halaman dibuka.
-  if (!o.force && prev && !prev.ok && now - prev.at < 10 * 60_000) return prev;
+  const via = process.env.IDX_RELAY_URL ? "relay" : "langsung";
+  // Jika jalur pengambilan berubah (mis. perantara baru dipasang), kegagalan lama tidak relevan dan jeda dilewati.
+  if (!o.force && prev && !prev.ok && prev.via === via && now - prev.at < 3 * 60_000) return prev;
   if (!o.force && (await rGet(KEY.lock).catch(() => null))) return prev ?? { at: now, ok: true, fetched: 0, off: 0, stored: 0, building: true };
   await rSetEx(KEY.lock, "1", 55).catch(() => undefined);
 
@@ -95,7 +97,7 @@ export async function ensureFlow(o: { deadline: number; force?: boolean; now?: n
     }
   }
   const after = await missingDates(now);
-  const status: FlowStatus = { at: now, ok: !firstError || fetched > 0 || off > 0, error: firstError, fetched, off, stored: (await listFlowDates()).length, building: after.missing.length > 0 && !(firstError && fetched === 0 && off === 0) };
+  const status: FlowStatus = { via, at: now, ok: !firstError || fetched > 0 || off > 0, error: firstError, fetched, off, stored: (await listFlowDates()).length, building: after.missing.length > 0 && !(firstError && fetched === 0 && off === 0) };
   await rSetEx(KEY.status, JSON.stringify(status), 7 * 86_400).catch(() => undefined);
   return status;
 }

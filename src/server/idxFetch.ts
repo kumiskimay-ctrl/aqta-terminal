@@ -12,13 +12,13 @@ export async function idxFetch(url: string, accept: string, timeoutMs: number, r
   const direct = () => fetch(url, { headers: { "user-agent": BROWSER_UA, accept, "accept-language": "id-ID,id;q=0.9", referer }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   const viaRelay = () => fetch(`${relay}?u=${encodeURIComponent(url)}`, { headers: { "x-relay-key": process.env.IDX_RELAY_KEY ?? "" }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   diag = "";
-  let res = relay ? await viaRelay().catch((e: Error) => { diag = `perantara error: ${e.message}`; return null; }) : await direct();
+  let res: Response | null = relay ? await viaRelay().catch((e: Error) => { diag = `perantara error: ${e.message}`; return null; }) : await direct();
   if (relay && res && !res.ok) {
     const body = (await res.clone().text().catch(() => "")).replace(/\s+/g, " ").slice(0, 80);
     diag = body.toLowerCase().includes("forbidden") && body.length < 20
       ? `perantara menolak (${res.status} "${body}"): IDX_RELAY_KEY di Vercel kemungkinan tidak sama dengan RELAY_KEY di Worker`
       : `perantara ${res.status}${/just a moment|cloudflare/i.test(body) ? ", IDX memblokir jalur perantara (Cloudflare)" : ` "${body}"`}`;
   }
-  if (relay && (!res || !res.ok)) res = await direct();
+  if (!res || (relay && !res.ok)) res = await direct();
   return res;
 }

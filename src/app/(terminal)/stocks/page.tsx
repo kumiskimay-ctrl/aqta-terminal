@@ -11,6 +11,7 @@ import { FactorView } from "@/components/stocks/FactorView";
 import { EventView } from "@/components/stocks/EventView";
 import { DossierView } from "@/components/stocks/DossierView";
 import { BrokerFlowView } from "@/components/stocks/BrokerFlowView";
+import { VerdictView } from "@/components/stocks/VerdictView";
 import { SignalView } from "@/components/stocks/SignalView";
 import { HowTo } from "@/components/stocks/HowTo";
 import { QuantHub } from "@/components/stocks/QuantHub";
@@ -32,12 +33,13 @@ import { SectorView } from "@/components/stocks/SectorView";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "ai" | "grafik" | "nilai" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["ai", "AI"],
   ["screener", "Screener IDX"],
   ["grafik", "Grafik"],
+  ["nilai", "Penilaian"],
   ["quant", "Quant"],
   ["faktor", "Riset faktor"],
   ["event", "Event & analog"],
@@ -97,6 +99,7 @@ function StocksInner() {
       {tab === "ai" && <AiView />}
       {tab === "grafik" && <ChartView />}
       <HowTo tab={tab} />
+      {tab === "nilai" && <VerdictView />}
       {tab === "quant" && <QuantHub />}
       {tab === "sinyal" && <SignalView />}
       {tab === "bflow" && <BrokerFlowView />}

@@ -70,6 +70,8 @@ export interface RefreshResult {
   /** ringkasan isi snapshot untuk pemantauan di log cron */
   active?: number;
   tookMs?: number;
+  /** catatan penyebab (mis. sumber data gagal) untuk diagnosis di log cron */
+  notes?: string[];
   top?: { wallet: string; risk: string; text: string }[];
   error?: string;
 }
@@ -106,7 +108,7 @@ export async function refreshSnapshot(chain: SnapChain = "ethereum"): Promise<Re
     if (prev && prev.wallets.length) return kept("tidak ada kandidat wallet baru; data lama dipertahankan");
     const empty: Snapshot = { v: 1, chain, lastUpdated: Date.now(), wallets: [], notes: [...list.notes, "Belum ada wallet besar yang terdeteksi di chain ini pada pembaruan terakhir."] };
     await redis(["SET", keyOf(chain), JSON.stringify(empty)]);
-    return { status: "updated", lastUpdated: empty.lastUpdated, wallets: 0, refreshed: 0, active: 0, tookMs: Date.now() - started };
+    return { status: "updated", lastUpdated: empty.lastUpdated, wallets: 0, refreshed: 0, active: 0, tookMs: Date.now() - started, notes: list.notes.slice(0, 4) };
   }
 
   const old = new Map((prev?.wallets ?? []).map((w) => [w.item.address, w]));

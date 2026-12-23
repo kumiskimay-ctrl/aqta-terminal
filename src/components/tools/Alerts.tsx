@@ -21,7 +21,7 @@ export function Alerts() {
   const [alerts, setAlerts] = useLocal<PriceAlert[]>(ALERTS_KEY, []);
   const [f, setF] = useState({ coin: "BTC", dir: "above" as "above" | "below", price: "" });
   const coins = [...new Set(alerts.filter((a) => !a.hit).map((a) => a.coin))].sort().join(",");
-  const { data } = useApi<{ prices: Record<string, number | null>; source: string; at: number }>(coins ? `/api/analyst/prices?coins=${coins}` : null, 15_000);
+  const { data } = useApi<{ prices: Record<string, number | null>; source: string; at: number }>(coins ? `/api/analyst/prices?coins=${coins}` : null, 30_000);
 
   const add = async () => {
     const p = num(f.price);

@@ -26,7 +26,7 @@ function useNews() {
   const waiting = (data?.aiStatus?.pending ?? 0) > 0 && !data?.aiStatus?.error;
   useEffect(() => {
     void load();
-    const id = setInterval(load, waiting ? 20_000 : 5 * 60_000);
+    const id = setInterval(() => { if (!document.hidden) void load(); }, waiting ? 20_000 : 5 * 60_000);
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); };

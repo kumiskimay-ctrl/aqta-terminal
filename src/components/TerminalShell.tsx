@@ -140,7 +140,12 @@ function Shell({ children, email, admin }: { children: ReactNode; email: string 
 
         {!stocks && <GlobalStrip />}
 
-        <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">
+          {children}
+          <p className="px-4 py-3 text-[11px] text-fg-faint lg:hidden">
+            <a href="https://www.coingecko.com" target="_blank" rel="noreferrer">Data kripto oleh CoinGecko</a>
+          </p>
+        </main>
 
         <footer className="hidden h-7 shrink-0 items-center justify-between gap-4 border-t border-line bg-panel/60 px-4 text-[11.5px] text-fg-dim lg:flex">
           <p role="status" aria-live="polite" className="min-w-0 truncate">
@@ -151,6 +156,7 @@ function Shell({ children, email, admin }: { children: ReactNode; email: string 
             )}
           </p>
           <ul className="flex shrink-0 items-center gap-4">
+            <li><a href="https://www.coingecko.com" target="_blank" rel="noreferrer" className="hover:text-fg">Data kripto oleh CoinGecko</a></li>
             <li className="flex items-center gap-1">
               <kbd className="kbd">{mod}</kbd>
               <kbd className="kbd">K</kbd>

@@ -65,7 +65,7 @@ function Movers({ data }: { data: MarketsData | null }) {
 }
 
 function WhaleTape() {
-  const { data, error } = useApi<WhaleData>("/api/whales", 15_000);
+  const { data, error } = useApi<WhaleData>("/api/whales", 30_000);
   const events = (data?.events ?? []).slice(0, 9);
   const tone = (s: string) => (s === "long" || s === "buy" ? "text-up" : s === "short" || s === "sell" ? "text-down" : "text-wallet");
   return (

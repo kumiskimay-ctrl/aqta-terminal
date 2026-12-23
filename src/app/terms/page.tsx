@@ -3,7 +3,10 @@ import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = { title: "Ketentuan layanan · AQUANT LABS" };
 
+export const dynamic = "force-dynamic";
+
 export default function TermsPage() {
+  const paid = process.env.PAYWALL === "1";
   return (
     <LegalPage title="Ketentuan layanan" updated="26 November 2026">
       <p>Dengan masuk ke AQUANT LABS, Anda menyetujui ketentuan berikut.</p>
@@ -19,12 +22,17 @@ export default function TermsPage() {
       </p>
       <h2>Pemakaian yang wajar</h2>
       <ul>
-        <li>Gunakan untuk keperluan pribadi dan non-komersial.</li>
+        <li>{paid ? "Satu akun untuk satu orang; data tidak boleh dijual atau disebarkan ulang." : "Gunakan untuk keperluan pribadi dan non-komersial."}</li>
         <li>Jangan membebani layanan dengan permintaan otomatis berlebihan atau mencoba membobol sistem login.</li>
         <li>Akses bisa dibatasi atau dicabut jika ketentuan ini dilanggar.</li>
       </ul>
-      <h2>Layanan gratis</h2>
-      <p>AQUANT LABS disediakan gratis apa adanya. Fitur dapat berubah, ditambah, atau dihentikan sewaktu-waktu.</p>
+      <h2>{paid ? "Langganan berbayar" : "Layanan gratis"}</h2>
+      <p>
+        {paid
+          ? "Akses berlaku selama masa aktif yang dibayar dan tidak diperpanjang otomatis. Untuk keluhan pembayaran atau pengembalian dana, hubungi pengelola."
+          : "AQUANT LABS disediakan gratis apa adanya."}{" "}
+        Fitur dapat berubah, ditambah, atau dihentikan sewaktu-waktu.
+      </p>
       <h2>Privasi</h2>
       <p>
         Cara kami memakai data login Google dijelaskan di{" "}

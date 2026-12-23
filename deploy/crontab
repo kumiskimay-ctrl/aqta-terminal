@@ -1,0 +1,15 @@
+# Waktu dalam UTC (server harus UTC: sudo timedatectl set-timezone UTC). WIB = UTC+7.
+# Pasang: crontab deploy/crontab   (kode diasumsikan ada di /opt/aqta)
+*/2 * * * * /opt/aqta/deploy/cron.sh push >> $HOME/aqta-cron.log 2>&1
+*/5 * * * * /opt/aqta/deploy/cron.sh markets >> $HOME/aqta-cron.log 2>&1
+*/30 * * * * /opt/aqta/deploy/cron.sh onchain >> $HOME/aqta-cron.log 2>&1
+*/20 * * * * /opt/aqta/deploy/cron.sh health >> $HOME/aqta-cron.log 2>&1
+*/30 1-11 * * 1-5 /opt/aqta/deploy/cron.sh stocks-news >> $HOME/aqta-cron.log 2>&1
+27 11 * * 1-5 /opt/aqta/deploy/cron.sh stocks-close >> $HOME/aqta-cron.log 2>&1
+57 11 * * 1-5 /opt/aqta/deploy/cron.sh stocks-close >> $HOME/aqta-cron.log 2>&1
+27 12 * * 1-5 /opt/aqta/deploy/cron.sh stocks-close >> $HOME/aqta-cron.log 2>&1
+45 12 * * 1-5 /opt/aqta/deploy/cron.sh narrative >> $HOME/aqta-cron.log 2>&1
+30 10 * * 1-5 /opt/aqta/deploy/cron.sh flow >> $HOME/aqta-cron.log 2>&1
+40 1 * * 1-5 /opt/aqta/deploy/cron.sh ai-warm >> $HOME/aqta-cron.log 2>&1
+50 11 * * 1-5 /opt/aqta/deploy/cron.sh ai-warm >> $HOME/aqta-cron.log 2>&1
+20 12 * * 1-5 /opt/aqta/deploy/cron.sh ai-warm >> $HOME/aqta-cron.log 2>&1

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import { timeWib } from "@/lib/format";
 
 /** Ambil JSON dari route /api dan segarkan berkala. `url` null berarti belum ada yang diminta. */
-export function useApi<T>(url: string | null, refreshMs = 60_000) {
+export function useApi<T>(url: string | null, refreshMs = 60_000, background = false) {
+  const bg = useRef(background);
+  bg.current = background;
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,7 +39,8 @@ export function useApi<T>(url: string | null, refreshMs = 60_000) {
       }
     };
     void load();
-    const id = setInterval(load, refreshMs);
+    // Tab tersembunyi tidak meminta data: hemat kuota server.
+    const id = setInterval(() => { if (!document.hidden || bg.current) void load(); }, refreshMs);
     // Saat tab dibuka kembali, langsung ambil data terbaru tanpa menunggu putaran berikutnya.
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", onVisible);

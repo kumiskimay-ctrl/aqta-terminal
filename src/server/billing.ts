@@ -1,0 +1,104 @@
+/**
+ * Langganan berbayar (Midtrans Snap). Mati secara bawaan: nyalakan dengan PAYWALL=1.
+ * Masa aktif disimpan di Redis per hash email sesi, bukan dari input klien.
+ */
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { hashEmail } from "./userStore";
+import { rDel, rGet, rIncrWindow, rSet, rSetEx } from "./redis";
+import { isAdmin } from "./users";
+
+const DAY = 86_400_000;
+const positive = (v: string | undefined, d: number) => (Number(v) > 0 ? Math.floor(Number(v)) : d);
+
+export const paywallOn = () => process.env.PAYWALL === "1";
+export const planPrice = () => positive(process.env.PLAN_PRICE_IDR, 50_000);
+export const planDays = () => positive(process.env.PLAN_DAYS, 30);
+export const paymentReady = () => !!process.env.MIDTRANS_SERVER_KEY;
+
+const paidKey = (email: string) => `aqta:user:${hashEmail(email)}:paid_until:v1`;
+const orderKey = (id: string) => `aqta:order:${id}:v1`;
+
+export async function paidUntil(email: string): Promise<number> {
+  return Number((await rGet(paidKey(email))) ?? 0);
+}
+
+/** Tambah masa aktif mulai dari sisa masa aktif (atau sekarang). */
+export async function grantDays(email: string, days: number): Promise<number> {
+  const until = Math.max(Date.now(), await paidUntil(email)) + days * DAY;
+  await rSet(paidKey(email), String(until));
+  cache.delete(email.toLowerCase());
+  return until;
+}
+
+/** Cache per proses agar tidak memanggil Redis di setiap permintaan. */
+const cache = new Map<string, { until: number; at: number }>();
+export async function hasAccess(email: string): Promise<boolean> {
+  if (isAdmin(email)) return true;
+  const k = email.toLowerCase();
+  const now = Date.now();
+  const hit = cache.get(k);
+  // Aktif: cek ulang tiap 10 menit. Belum aktif: tiap 5 detik supaya pembayaran cepat terasa.
+  if (hit && now - hit.at < (hit.until > now ? 600_000 : 5_000)) return hit.until > now;
+  try {
+    const until = await paidUntil(email);
+    if (cache.size > 5000) cache.clear();
+    cache.set(k, { until, at: now });
+    return until > now;
+  } catch {
+    // Redis sakit: jangan mengunci pelanggan yang sudah membayar.
+    return hit ? hit.until > now : true;
+  }
+}
+
+interface Order { email: string; amount: number; days: number; at: number }
+
+export async function createCheckout(email: string, finishUrl: string): Promise<string> {
+  const id = `aq-${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
+  const order: Order = { email: email.toLowerCase(), amount: planPrice(), days: planDays(), at: Date.now() };
+  await rSetEx(orderKey(id), JSON.stringify(order), 90 * 86_400);
+  const host = process.env.MIDTRANS_PRODUCTION === "1" ? "https://app.midtrans.com" : "https://app.sandbox.midtrans.com";
+  const res = await fetch(`${host}/snap/v1/transactions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      authorization: `Basic ${Buffer.from(`${process.env.MIDTRANS_SERVER_KEY}:`).toString("base64")}`,
+    },
+    body: JSON.stringify({ transaction_details: { order_id: id, gross_amount: order.amount }, customer_details: { email: order.email }, callbacks: { finish: finishUrl } }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = (await res.json().catch(() => null)) as { redirect_url?: string } | null;
+  if (!res.ok || !body?.redirect_url) throw new Error(`Midtrans menjawab ${res.status}`);
+  return body.redirect_url;
+}
+
+/** Proses notifikasi Midtrans. Mengembalikan status HTTP; galat Redis dilempar agar Midtrans mengirim ulang. */
+export async function handleNotification(n: Record<string, unknown>): Promise<number> {
+  const s = (k: string) => (typeof n[k] === "string" ? (n[k] as string) : "");
+  const secret = process.env.MIDTRANS_SERVER_KEY;
+  if (!secret) return 503;
+  const want = Buffer.from(createHash("sha512").update(s("order_id") + s("status_code") + s("gross_amount") + secret).digest("hex"));
+  const given = Buffer.from(s("signature_key"));
+  if (given.length !== want.length || !timingSafeEqual(given, want)) return 403;
+
+  const status = s("transaction_status");
+  const paid = (status === "settlement" || status === "capture") && (!s("fraud_status") || s("fraud_status") === "accept");
+  if (!paid) return 200;
+
+  const raw = await rGet(orderKey(s("order_id")));
+  if (!raw) return 200; // bukan pesanan aplikasi ini (mis. tombol tes di dasbor Midtrans)
+  const order = JSON.parse(raw) as Order;
+  if (Number(s("gross_amount")) !== order.amount) return 400;
+
+  // Satu pesanan hanya menambah masa aktif sekali, walau notifikasi dikirim berulang.
+  const claim = `${orderKey(s("order_id"))}:done`;
+  if ((await rIncrWindow(claim, 90 * 86_400)) !== 1) return 200;
+  try {
+    await grantDays(order.email, order.days);
+  } catch (e) {
+    await rDel(claim).catch(() => {});
+    throw e;
+  }
+  return 200;
+}

@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/server/auth";
 import { isBlocked, limitedLocal } from "@/server/users";
+import { hasAccess, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
 /** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, alur OAuth, dan /api/cron (dijaga CRON_SECRET, bukan sesi). */
-const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/", "/api/cron/"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/", "/api/cron/", "/api/billing/notify"];
+/** Tetap bisa dibuka walau langganan belum aktif. */
+const UNPAID_OK = ["/langganan", "/api/billing/checkout"];
 
 import { CDN_CACHE, isSharedApi } from "@/lib/sharedApi";
 
@@ -19,6 +22,10 @@ export async function proxy(req: NextRequest) {
   }
   if (session && pathname.startsWith("/api/") && limitedLocal(`api:${session.email}`, 900, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak permintaan. Coba lagi sebentar." }, { status: 429 });
+  }
+  if (session && paywallOn() && !UNPAID_OK.includes(pathname) && !(await hasAccess(session.email))) {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Langganan belum aktif. Buka /langganan." }, { status: 402 });
+    return NextResponse.redirect(new URL("/langganan", req.url));
   }
   if (session) {
     // Teruskan email ke server component lewat header yang tidak bisa dipalsukan klien.

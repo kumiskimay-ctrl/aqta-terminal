@@ -7,10 +7,10 @@ import { extractPdfPages, tableFromPages } from "@/lib/stocks/ownershipPdf";
 import { readCsv, readXlsx } from "@/lib/stocks/sheet";
 import { clearSnaps, loadSnaps, saveSnaps } from "./ownStore";
 import { DISCLAIMER, NUM_INPUT } from "./shared";
+import { BarRow, HowTo, OWN_TABS, TabCards, TypeLegend } from "./OwnershipParts";
 
 const KSEI_PAGE = "https://www.idx.co.id/id/perusahaan-tercatat/data-kepemilikan-saham/";
 type Section = "struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri";
-const SECTIONS: [Section, string][] = [["struktur", "Struktur emiten"], ["jaringan", "Jaringan pemilik"], ["pemilik", "Investor lintas emiten"], ["perubahan", "Perubahan posisi"], ["grup", "Grup pemilik"], ["treasuri", "Treasuri & warkat"]];
 const TYPE_CLS: Record<InvType, string> = { ID: "#e0a458", CP: "#5aa9e6", MF: "#8e8e93", IB: "#7bc47f", SC: "#b58ae0", IS: "#e07a8f", PF: "#4fc1b0", OT: "#8e8e93" };
 const n0 = new Intl.NumberFormat("id-ID");
 const p2 = (x: number) => `${x.toFixed(2)}%`;
@@ -165,12 +165,13 @@ export function OwnershipView() {
             <Kpi label="Terdeteksi treasuri" value={treasuryRows.length} sub="nama pemegang = nama emiten" />
             <Kpi label="Ada saham warkat" value={scripRows.length} sub="emiten" />
           </div>
-          <Pills options={SECTIONS} value={section} onChange={setSection} />
+          <TabCards tabs={OWN_TABS} value={section} onChange={setSection} />
 
           {section === "struktur" && (
             <>
-              <Panel title="Satu emiten" meta="ketik kode">
+              <Panel title="Pemilik satu saham" meta="ketik kode">
                 <div className="space-y-3 p-4">
+                  <HowTo>Ketik kode saham. Batang berwarna menunjukkan siapa memegang berapa persen; bagian kosong di ujung kanan adalah pemegang kecil (&lt;1%) yang tidak dilaporkan. Klik nama pemegang untuk melihat saham lain miliknya.</HowTo>
                   <input aria-label="Kode emiten" list="own-codes" value={code} onChange={(e) => pick(e.target.value.toUpperCase().slice(0, 4))} placeholder="Kode saham, mis. ADRO" className={`${NUM_INPUT} max-w-[14rem] uppercase`} />
                   <datalist id="own-codes">{structs.map((s) => <option key={s.code} value={s.code}>{s.issuer}</option>)}</datalist>
                   {code && !sel && <Notice>Kode tidak ada dalam laporan ini.</Notice>}
@@ -186,6 +187,7 @@ export function OwnershipView() {
                       <div className="flex h-5 overflow-hidden rounded bg-raised" aria-label="Komposisi pemilik">
                         {sel.holders.map((h) => <span key={h.inv} title={`${h.inv} ${h.pct}%`} style={{ width: `${h.pct}%`, background: TYPE_CLS[h.type] }} className="border-r border-canvas" />)}
                       </div>
+                      <TypeLegend items={(Object.keys(sel.byType) as InvType[]).map((t) => ({ label: TYPE_LABEL[t], color: TYPE_CLS[t], pct: sel.byType[t] ?? 0 })).sort((a, b) => b.pct - a.pct)} />
                       <div className="overflow-auto">
                         <table className="w-full min-w-[34rem] text-[12.5px]">
                           <thead className="text-left text-fg-faint"><tr><th className="py-1 pr-2 font-normal">Pemegang</th><th className="pr-2 font-normal">Jenis</th><th className="pr-2 text-right font-normal">Tanpa warkat</th><th className="pr-2 text-right font-normal">Warkat</th><th className="text-right font-normal">%</th></tr></thead>
@@ -208,39 +210,42 @@ export function OwnershipView() {
           )}
 
           {section === "jaringan" && (
-            <Panel title="Jaringan pemilik ↔ emiten" meta={focus ? (focus.kind === "issuer" ? focus.key : focus.key.toLowerCase()) : "pilih emiten atau investor"}>
+            <Panel title="Peta hubungan pemilik dan emiten" meta={focus ? (focus.kind === "issuer" ? focus.key : focus.key.toLowerCase()) : "pilih emiten atau investor"}>
               <div className="space-y-3 p-4">
+                <HowTo>Ketik satu kode saham sebagai pusat peta. Garis menghubungkan saham dengan pemegangnya, lalu pemegang itu dengan saham lain yang ia pegang. Klik sebuah nama untuk memindahkan pusat peta. Berguna untuk melihat apakah beberapa saham dikendalikan pihak yang sama.</HowTo>
                 <input aria-label="Kode emiten untuk jaringan" list="own-codes" onChange={(e) => { const v = e.target.value.toUpperCase().slice(0, 4); if (byCode.has(v)) setFocus({ kind: "issuer", key: v }); }} placeholder="Kode saham pusat jaringan" className={`${NUM_INPUT} max-w-[14rem] uppercase`} />
                 {focus ? <Graph snap={cur} focus={focus} onPick={setFocus} /> : <Notice>Ketik kode emiten, atau klik nama pemegang di tab Struktur / Investor lintas emiten.</Notice>}
-                <p className="text-[11.5px] text-fg-faint">Jaringan dua lompatan: pusat → pemegang atau emiten terbesar → tetangganya. Pemegang yang sama dikenali dari nama yang sama persis setelah dinormalkan (PT, Tbk, tanda baca dibuang). Nama berbeda untuk pemilik yang sama tidak otomatis tergabung. Hanya pemegang ≥1% yang tampak.</p>
+                <p className="text-[11.5px] text-fg-faint">Catatan: pemegang dianggap sama bila namanya sama persis (PT, Tbk, tanda baca diabaikan). Nama berbeda untuk pemilik yang sama tidak otomatis tergabung. Hanya pemegang ≥1% yang tampak.</p>
               </div>
             </Panel>
           )}
 
           {section === "pemilik" && (
-            <Panel title="Investor yang memegang banyak emiten" meta={`${invs.filter((i) => i.n >= 2).length} investor`}>
+            <Panel title="Investor yang memegang banyak saham" meta={`${invs.filter((i) => i.n >= 2).length} investor`}>
+              <div className="p-3"><HowTo>Daftar nama yang muncul sebagai pemegang ≥1% di dua emiten atau lebih. Kolom “Emiten” = jumlah saham yang dipegang. Klik baris untuk melihat petanya. Hati-hati: perusahaan efek dan bank kustodian muncul di mana-mana karena menyimpan saham nasabah, bukan karena mereka pemilik akhirnya.</HowTo></div>
               <div className="flex max-h-[34rem] flex-col"><DataTable rows={invs.filter((i) => i.n >= 2)} columns={invCols} rowKey={(r) => r.key} initialSort={{ key: "n", dir: -1 }} onSelect={(r) => showInvestor(r.key)} /></div>
-              <p className="p-3 text-[11.5px] text-fg-faint">Perusahaan efek dan bank kustodian sering muncul di banyak emiten karena menyimpan saham nasabah, bukan karena pemilik akhir yang sama. Klik baris untuk melihat jaringannya.</p>
             </Panel>
           )}
 
           {section === "perubahan" && (
-            <Panel title="Perubahan posisi antar laporan" meta={prev ? `${prev.date} → ${cur.date}` : "butuh 2 laporan"}>
+            <Panel title="Perubahan pemilik antar bulan" meta={prev ? `${prev.date} → ${cur.date}` : "butuh 2 laporan"}>
               {!prev ? <Notice>Unggah laporan bulan sebelumnya untuk membandingkan. Ini perubahan posisi bulanan di batas ≥1%, bukan transaksi harian.</Notice> : (
                 <>
+                  <div className="p-3 pb-0"><HowTo>Membandingkan dua laporan bulanan. “Baru ≥1%” = pemegang baru muncul. “Keluar ≥1%” = hilang dari daftar (dijual habis atau turun di bawah 1%). “Tambah/Kurang” = jumlah lembar naik/turun. Ini perubahan bulanan, bukan transaksi harian.</HowTo></div>
                   <div className="grid grid-cols-2 gap-3 p-3 lg:grid-cols-4">
                     {(["BARU", "KELUAR", "NAIK", "TURUN"] as const).map((k) => <Kpi key={k} label={k === "BARU" ? "Baru ≥1%" : k === "KELUAR" ? "Keluar ≥1%" : k === "NAIK" ? "Tambah" : "Kurang"} value={chg.filter((c) => c.kind === k).length} sub="posisi" />)}
                   </div>
                   <div className="flex max-h-[32rem] flex-col"><DataTable rows={chg} columns={chgCols} rowKey={(r) => `${r.code}|${r.inv}`} initialSort={{ key: "p", dir: -1 }} onSelect={(r) => { pick(r.code); setSection("struktur"); }} /></div>
-                  <p className="p-3 text-[11.5px] text-fg-faint">“Keluar ≥1%” bisa berarti dijual habis atau turun di bawah 1%. “Baru ≥1%” bisa berarti beli atau naik melewati 1%. “Persen berubah” = lembar tetap, persen berubah karena saham beredar bertambah atau berkurang. Pelaporan bulanan; transaksi di antaranya tidak terlihat.</p>
+                  <p className="p-3 text-[11.5px] text-fg-faint">“Persen berubah” = jumlah lembar tetap, tetapi persennya bergeser karena saham beredar bertambah atau berkurang.</p>
                 </>
               )}
             </Panel>
           )}
 
           {section === "grup" && (
-            <Panel title="Grup pemilik (heuristik)" meta={`${groups.length} kelompok`}>
+            <Panel title="Kelompok pemilik (perkiraan)" meta={`${groups.length} kelompok`}>
               <div className="space-y-3 p-4">
+                <HowTo>Mengelompokkan emiten yang kemungkinan satu induk: punya pemilik besar yang sama, atau pemiliknya sendiri adalah emiten lain. Pilih ambang di bawah; makin tinggi ambang, makin yakin hubungannya. Klik kode untuk melihat petanya.</HowTo>
                 <Pills options={[["10", "Pemilik ≥10%"], ["20", "≥20%"], ["30", "≥30%"]]} value={minPct} onChange={setMinPct} />
                 <ul className="space-y-2">
                   {groups.slice(0, 40).map((g) => (
@@ -250,25 +255,34 @@ export function OwnershipView() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-[11.5px] text-fg-faint">Emiten digabung bila memiliki pemilik korporasi atau perorangan yang sama dengan porsi di atas ambang, atau bila pemiliknya sendiri emiten lain. Ini tebakan dari data ≥1%, bukan struktur grup resmi; tab “Grup” lain memakai sumber berbeda.</p>
+                <p className="text-[11.5px] text-fg-faint">Ini dugaan dari data ≥1%, bukan struktur grup resmi.</p>
               </div>
             </Panel>
           )}
 
           {section === "treasuri" && (
-            <div className="grid gap-3 lg:grid-cols-2">
-              <Panel title="Dugaan saham treasuri" meta={`${treasuryRows.length} emiten`}>
-                <ul className="max-h-[28rem] space-y-1 overflow-auto p-4 text-[12.5px]">
-                  {treasuryRows.map((s) => <li key={s.code} className="flex justify-between gap-2"><button type="button" className="font-semibold hover:text-tick" onClick={() => { setSection("struktur"); pick(s.code); }}>{s.code}</button><span className="truncate text-fg-faint">{s.treasury!.inv}</span><span className="font-mono">{p2(s.treasury!.pct)}</span></li>)}
-                </ul>
-                <p className="p-3 pt-0 text-[11.5px] text-fg-faint">Dikenali bila nama pemegang sama dengan nama emiten atau memuat kata treasuri. Treasuri di bawah 1% tidak muncul di laporan ini. Cocokkan dengan keterbukaan buyback di IDX sebelum dipakai.</p>
-              </Panel>
-              <Panel title="Porsi saham warkat" meta={`${scripRows.length} emiten`}>
-                <ul className="max-h-[28rem] space-y-1 overflow-auto p-4 text-[12.5px]">
-                  {scripRows.map((s) => <li key={s.code} className="flex justify-between gap-2"><button type="button" className="font-semibold hover:text-tick" onClick={() => { setSection("struktur"); pick(s.code); }}>{s.code}</button><span className="text-fg-faint">{p2(s.scripOfDisclosed)} dari lembar tercatat ≥1%</span><span className="font-mono">{p2(s.scripPct)}</span></li>)}
-                </ul>
-                <p className="p-3 pt-0 text-[11.5px] text-fg-faint">Warkat = saham masih berbentuk sertifikat fisik, di luar penitipan KSEI (tanpa warkat). Angka kanan = persen kepemilikan emiten yang berbentuk warkat, dihitung dari pemegang ≥1%. Saham warkat sulit diperdagangkan, jadi relevan untuk menilai likuiditas dan pemilik yang “tersembunyi”.</p>
-              </Panel>
+            <div className="space-y-3">
+              <HowTo title="Dua istilah">Treasuri = saham yang dibeli kembali oleh perusahaan sendiri (buyback); di laporan terlihat sebagai pemegang yang namanya sama dengan emitennya. Warkat = saham yang masih berbentuk sertifikat kertas, belum dititipkan di KSEI, sehingga lebih sulit diperdagangkan. Klik sebuah baris untuk membuka pemilik lengkap saham itu.</HowTo>
+              <div className="grid gap-3 lg:grid-cols-2">
+                <Panel title="Saham treasuri (dugaan)" meta={`${treasuryRows.length} emiten`}>
+                  <p className="px-4 pt-3 text-[12px] text-fg-dim">Angka = persen dari seluruh saham perusahaan yang dipegang perusahaan itu sendiri.</p>
+                  {treasuryRows.length === 0 ? <Notice>Tidak ada pemegang bernama sama dengan emitennya di laporan ini.</Notice> : (
+                    <ul className="max-h-[30rem] overflow-auto p-2">
+                      {treasuryRows.map((s) => <BarRow key={s.code} code={s.code} name={s.issuer} pct={s.treasury!.pct} max={Math.max(...treasuryRows.map((r) => r.treasury!.pct))} color="#5aa9e6" valueLabel={p2(s.treasury!.pct)} onOpen={() => { setSection("struktur"); pick(s.code); window.scrollTo({ top: 0, behavior: "smooth" }); }} />)}
+                    </ul>
+                  )}
+                  <p className="p-3 pt-0 text-[11.5px] text-fg-faint">Dugaan dari kesamaan nama, bukan label resmi. Treasuri di bawah 1% tidak muncul. Cocokkan dengan keterbukaan buyback di IDX sebelum dipakai.</p>
+                </Panel>
+                <Panel title="Saham warkat" meta={`${scripRows.length} emiten`}>
+                  <p className="px-4 pt-3 text-[12px] text-fg-dim">Angka = persen seluruh saham perusahaan yang berbentuk warkat. Teks kecil = porsinya dari saham milik pemegang ≥1%.</p>
+                  {scripRows.length === 0 ? <Notice>Tidak ada saham warkat di laporan ini.</Notice> : (
+                    <ul className="max-h-[30rem] overflow-auto p-2">
+                      {scripRows.map((s) => <BarRow key={s.code} code={s.code} name={s.issuer} sub={`${p2(s.scripOfDisclosed)} dari saham pemegang ≥1%`} pct={s.scripPct} max={Math.max(...scripRows.map((r) => r.scripPct))} color="#e0a458" valueLabel={p2(s.scripPct)} onOpen={() => { setSection("struktur"); pick(s.code); window.scrollTo({ top: 0, behavior: "smooth" }); }} />)}
+                    </ul>
+                  )}
+                  <p className="p-3 pt-0 text-[11.5px] text-fg-faint">Dihitung hanya dari pemegang ≥1%. Warkat besar berarti sebagian pemilik sulit dilacak dan likuiditas bisa lebih rendah.</p>
+                </Panel>
+              </div>
             </div>
           )}
         </>

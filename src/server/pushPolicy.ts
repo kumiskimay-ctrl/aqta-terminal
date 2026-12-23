@@ -2,7 +2,9 @@
 export const DAILY_MAX = 5;
 /** Lantai nominal: di bawah ini tidak dianggap besar, apa pun pengaturan pengguna. */
 export const BIG_FLOOR_USD = 10_000_000;
-export const WHALE_GAP = 45 * 60_000;
+export const WHALE_GAP = 60 * 60_000;
+/** Tunggu sebentar setelah kejadian besar pertama terdeteksi agar yang terbesar di jendela itu yang terkirim. */
+export const HOLD = 10 * 60_000;
 export const BUZZ_GAP = 60 * 60_000;
 
 export interface DayCount { d: string; whale: number; buzz: number }

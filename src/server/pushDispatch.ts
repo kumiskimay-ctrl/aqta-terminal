@@ -3,7 +3,7 @@ import { ensureWhaleWatcher, whaleSnapshot } from "@/server/whales";
 import { GET as pricesGET } from "@/app/api/analyst/prices/route";
 import { GET as buzzGET } from "@/app/api/buzz/route";
 import type { BuzzData } from "@/app/api/buzz/route";
-import { BUZZ_GAP, DAILY_MAX, WHALE_GAP, buzzImportant, todayCount, whaleThreshold, type DayCount } from "@/server/pushPolicy";
+import { BUZZ_GAP, DAILY_MAX, HOLD, WHALE_GAP, buzzImportant, todayCount, whaleThreshold, type DayCount } from "@/server/pushPolicy";
 import { removeSub, saveSub, sendPush, type PushSub } from "@/server/push";
 
 const GAP = 15 * 60_000;
@@ -39,12 +39,21 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
     // Kuota harian (WIB): whale + posisi berbagi 5 per hari, berita 5 per hari. Alert harga buatan sendiri tidak dibatasi.
     const day: DayCount = todayCount(s.seen.day, now);
     const quota = (bucket: "whale" | "buzz") => day[bucket] < DAILY_MAX;
-    const push = async (kind: string, title: string, body: string, url: string, gap = GAP, bucket?: "whale" | "buzz") => {
-      if (dead || now - (s.seen.last[kind] ?? 0) < gap) return false;
+    // Whale dan posisi berbagi satu jeda (gapKind "whale") sehingga total maksimal 1 notifikasi per jam.
+    // Kejadian pertama ditahan HOLD menit supaya yang terbesar di jendela itu yang dikirim.
+    const hold = (kind: string) => {
+      const k = `${kind}Hold`;
+      if (!s.seen.last[k]) { s.seen.last[k] = now; dirty = true; return true; }
+      return now - s.seen.last[k] < HOLD;
+    };
+    const push = async (kind: string, title: string, body: string, url: string, gap = GAP, bucket?: "whale" | "buzz", gapKind = kind) => {
+      if (dead || now - (s.seen.last[gapKind] ?? 0) < gap) return false;
       if (bucket && !quota(bucket)) return false;
+      if (bucket && hold(kind)) return false;
       const ok = await sendPush(s, { title, body, url, tag: `aqta-${kind}` });
       if (!ok) { dead = true; return false; }
-      s.seen.last[kind] = now; if (bucket) day[bucket]++; s.seen.day = day; dirty = true; sent++; return true;
+      s.seen.last[`${kind}Hold`] = 0;
+      s.seen.last[gapKind] = now; if (bucket) day[bucket]++; s.seen.day = day; dirty = true; sent++; return true;
     };
 
     // Alert harga: kirim segera (jeda pendek), lalu hapus alert yang sudah tercapai.
@@ -70,7 +79,7 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
       if (ev.length && !quota("whale")) { s.seen.posT = Math.max(...ev.map((e) => e.t)); dirty = true; }
       else if (ev.length) {
         const top = ev.reduce((a, b) => (b.usd > a.usd ? b : a));
-        if (await push("pos", ev.length > 1 ? `${ev.length} perubahan posisi whale besar` : "Perubahan posisi whale besar", `${top.title.slice(0, 90)} (${usd(top.usd)})`, "/alerts?tab=positions", WHALE_GAP, "whale")) s.seen.posT = Math.max(...ev.map((e) => e.t));
+        if (await push("pos", ev.length > 1 ? `${ev.length} perubahan posisi whale besar` : "Perubahan posisi whale besar", `${top.title.slice(0, 90)} (${usd(top.usd)})`, "/alerts?tab=positions", WHALE_GAP, "whale", "whale")) s.seen.posT = Math.max(...ev.map((e) => e.t));
       }
     }
     if (s.prefs.buzz.on) {

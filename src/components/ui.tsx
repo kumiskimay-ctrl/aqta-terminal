@@ -354,16 +354,18 @@ export function Kpi({
   value,
   sub,
   accent,
+  className,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   accent?: string;
+  className?: string;
 }) {
   return (
-    <div className="panel min-w-0 px-5 py-4">
+    <div className={`panel min-w-0 px-4 py-4 ${className ?? ""}`}>
       <p className="text-[12.5px] font-medium leading-snug text-fg-dim">{label}</p>
-      <p className={`mt-1.5 whitespace-nowrap font-mono text-[clamp(20px,1.9vw,26px)] font-semibold leading-none tracking-tight tabular-nums ${accent ?? ""}`}>{value}</p>
+      <p className={`mt-1.5 whitespace-nowrap font-mono text-[clamp(19px,1.6vw,24px)] font-semibold leading-none tracking-tight tabular-nums ${accent ?? ""}`}>{value}</p>
       {sub != null && <div className="mt-2 text-[12px] leading-snug text-fg-dim">{sub}</div>}
     </div>
   );

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Notice, Panel } from "@/components/ui";
 import type { QuantReport, StrategyId } from "@/server/quant/report";
 import { ReportView } from "./ReportView";
+import { RiwayatUji } from "./RiwayatUji";
 
 const NAMES: Record<StrategyId, string> = {
   tsmom: "Ikuti tren satu koin",
@@ -104,6 +105,7 @@ export function LabTab({ allowed, initial, coin, coinB, autorun = false }: { all
       {err && <Notice error>{err}</Notice>}
       {busy && !rep && <Notice>Mengambil histori lengkap dan menjalankan pengujian. Biasanya 10–40 detik…</Notice>}
       {rep && <ReportView r={rep} />}
+      <RiwayatUji refreshKey={rep?.at} />
     </div>
   );
 }

@@ -18,6 +18,12 @@ export function SourcesPanel() {
               <p className="font-medium">{s.name} <span className="font-normal text-fg-faint">· {s.origin}</span></p>
               <p className="text-fg-dim">{s.detail} {s.asOf ? <>Data per <span className="font-mono text-fg">{s.asOf}</span>.</> : null}</p>
               {s.stale && <p className="text-[12px] text-warn">Terlambat: {s.stale}</p>}
+              {s.health && s.health.samples > 0 && (
+                <p className={`text-[12px] ${s.health.state === "sehat" ? "text-fg-faint" : "text-warn"}`}>
+                  Panggilan ke IDX: {s.health.state}, {Math.round((s.health.successRate ?? 0) * 100)}% berhasil dari {s.health.samples} terakhir{s.health.p50Ms != null ? `, median ${s.health.p50Ms} ms` : ""}.
+                  {s.health.lastErr ? ` Galat terakhir: ${s.health.lastErr}.` : ""}
+                </p>
+              )}
               <p className="text-[12px] text-fg-faint">Dipakai: {s.usedBy.join(", ")}</p>
             </div>
             <span className="flex shrink-0 flex-col items-end gap-1">

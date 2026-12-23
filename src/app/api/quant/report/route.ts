@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { failure } from "@/server/cache";
+import { logReport } from "@/server/quant/log";
 import { quantReport, type StrategyId } from "@/server/quant/report";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,9 @@ export async function GET(req: NextRequest) {
   const coinB = (q.get("coinB") ?? "ETH").toUpperCase().replace(/USDT$/, "");
   if (!STRATS.includes(strategy) || !/^[A-Z0-9]{1,15}$/.test(coin) || !/^[A-Z0-9]{1,15}$/.test(coinB)) return Response.json({ error: "Parameter tidak valid" }, { status: 400 });
   try {
-    return Response.json(await quantReport({ strategy, coin, coinB, feeBps: num(q.get("fee"), 5, 0, 50), slipBps: num(q.get("slip"), 2, 0, 50) }));
+    const report = await quantReport({ strategy, coin, coinB, feeBps: num(q.get("fee"), 5, 0, 50), slipBps: num(q.get("slip"), 2, 0, 50) });
+    await logReport(report);
+    return Response.json(report);
   } catch (e) {
     return failure(e);
   }

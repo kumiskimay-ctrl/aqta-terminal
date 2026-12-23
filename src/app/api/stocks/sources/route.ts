@@ -8,11 +8,13 @@ import { loadGroupMeta } from "@/server/idxGroups";
 import { loadIdxIngest } from "@/server/idxIngest";
 import { loadOwners } from "@/server/idxOwners";
 import { rGet } from "@/server/redis";
+import { readHealth } from "@/server/sourceHealth";
+import type { HealthSummary } from "@/lib/sourceHealth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-export type SourceInfo = { id: string; name: string; origin: string; official: boolean; asOf: string | null; detail: string; ok: boolean; usedBy: string[]; stale?: string };
+export type SourceInfo = { health?: HealthSummary; id: string; name: string; origin: string; official: boolean; asOf: string | null; detail: string; ok: boolean; usedBy: string[]; stale?: string };
 const iso = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ") + " WIB";
 
 /** Daftar sumber data, asal, kesegarannya, dan fitur yang memakainya. Tidak ada angka karangan: sumber kosong dilaporkan kosong. */
@@ -44,5 +46,8 @@ export async function GET() {
     screener: (msAge(idx?.at) ?? 0) > 72 ? "Cache screener lebih dari 3 hari." : null,
   };
   for (const s of list) if (chk[s.id]) s.stale = chk[s.id]!;
+  // Pemantauan panggilan nyata ke IDX (keberhasilan dan latensi terkini) melekat pada sumber yang berasal dari idx.co.id.
+  const health = await readHealth(["idx"]).catch(() => null);
+  if (health) for (const s of list) if (s.origin.includes("idx.co.id")) s.health = health.idx;
   return NextResponse.json({ sources: list });
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Notice, Panel } from "@/components/ui";
+import { PredictionCard } from "./PredictionCard";
 import { f2, pc, tone, big } from "@/components/quant/fmt";
 import type { Verdict } from "@/lib/stocks/verdict";
 import type { BoardRow } from "@/server/verdictData";
@@ -109,6 +110,7 @@ export function VerdictView() {
             <p className="mt-2 text-[11.5px] opacity-70">Penilaian sistematis dari data, bukan nasihat investasi dan tidak mempertimbangkan kondisi keuangan Anda.</p>
           </div>
         </div>
+        <PredictionCard code={code} />
         <div className="grid gap-3 lg:grid-cols-3">
           <Reasons title="Yang mendukung" tone="up" icon="↑" items={v.positives} empty="Tidak ada faktor yang menonjol positif." />
           <Reasons title="Risiko dan yang melemahkan" tone="down" icon="!" items={v.risks} empty="Tidak ada faktor yang menonjol negatif." />

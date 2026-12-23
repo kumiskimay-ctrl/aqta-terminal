@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
+import { hasAccess, paywallOn } from "@/server/billing";
 import { loadSubs, vapidReady } from "@/server/push";
 import { dispatchPush } from "@/server/pushDispatch";
 
@@ -18,7 +19,12 @@ function authorized(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401 });
   if (!vapidReady()) return Response.json({ ok: false, reason: "VAPID belum diatur" });
-  const subs = await loadSubs();
+  let subs = await loadSubs();
+  // Saat berbayar, hanya kirim ke perangkat yang pemiliknya masih aktif.
+  if (paywallOn()) {
+    const ok = await Promise.all(subs.map(([, s]) => (s.owner ? hasAccess(s.owner) : false)));
+    subs = subs.filter((_, i) => ok[i]);
+  }
   if (!subs.length) return Response.json({ ok: true, subs: 0 });
 
   const sent = await dispatchPush(subs);

@@ -11,7 +11,8 @@ export async function POST(req: Request) {
   if (!vapidReady()) return Response.json({ error: "Notifikasi latar belakang belum diaktifkan di server." }, { status: 503 });
   const b = (await req.json().catch(() => null)) as { subscription?: unknown; prefs?: unknown; alerts?: unknown } | null;
   if (!b || !validSub(b.subscription)) return Response.json({ error: "Langganan tidak valid." }, { status: 400 });
-  await upsertSub(b.subscription, cleanPrefs(b.prefs), cleanAlerts(b.alerts));
+  const raw = req.headers.get("x-aqta-user");
+  await upsertSub(b.subscription, cleanPrefs(b.prefs), cleanAlerts(b.alerts), raw ? decodeURIComponent(raw) : undefined);
   return Response.json({ ok: true });
 }
 

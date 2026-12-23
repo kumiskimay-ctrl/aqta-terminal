@@ -49,8 +49,10 @@ export async function proxy(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sesi habis. Silakan login lagi." }, { status: 401 });
   }
-  const login = new URL("/login", req.url);
-  return NextResponse.redirect(login);
+  const res = NextResponse.redirect(new URL("/login", req.url));
+  // Ingat bahwa pengunjung mau berlangganan, agar setelah login langsung ke sana.
+  if (pathname === "/langganan") res.cookies.set("aqta_next", "langganan", { httpOnly: true, sameSite: "lax", path: "/api/auth", maxAge: 600 });
+  return res;
 }
 
 export const config = {

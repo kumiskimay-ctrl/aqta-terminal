@@ -34,7 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         </div>
 
-        <p className="mt-6 text-fg-dim">Masuk dengan akun Google yang sudah diizinkan untuk membuka terminal.</p>
+        <p className="mt-6 text-fg-dim">Masuk dengan akun Google untuk membuka terminal.</p>
 
         {message && (
           <p role="alert" className="mt-4 rounded-lg border border-down/30 bg-down/10 px-3 py-2 text-down">

@@ -15,6 +15,8 @@ export interface PushSub {
   alerts: PushAlert[];
   seen: { whaleT: number; posT: number; buzzAt: number; last: Record<string, number>; day?: { d: string; whale: number; buzz: number } };
   created: number;
+  /** Email pemilik, agar notifikasi berhenti saat langganan habis. */
+  owner?: string;
 }
 
 const SET = "aqta:push:subs:v1";
@@ -46,7 +48,7 @@ export function cleanAlerts(a: unknown): PushAlert[] {
   });
 }
 
-export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: PushAlert[]): Promise<void> {
+export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: PushAlert[], owner?: string): Promise<void> {
   const h = hashOf(sub.endpoint);
   const old = await rGet(key(h));
   const prev = old ? (JSON.parse(old) as PushSub) : null;
@@ -55,6 +57,7 @@ export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: P
     sub, prefs, alerts,
     seen: prev?.seen ?? { whaleT: now, posT: now, buzzAt: now, last: {} },
     created: prev?.created ?? now,
+    owner: owner ?? prev?.owner,
   };
   await rSet(key(h), JSON.stringify(rec));
   await rSadd(SET, h);

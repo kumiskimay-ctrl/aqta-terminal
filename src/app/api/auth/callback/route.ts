@@ -55,7 +55,9 @@ export async function GET(req: NextRequest) {
   if (await isBlocked(profile.email)) return fail(req, "blokir");
   await recordLogin(profile).catch((e) => console.error("[auth] gagal mencatat profil:", e));
 
-  const res = NextResponse.redirect(`${appUrl(req)}/`);
+  const toPlans = req.cookies.get("aqta_next")?.value === "langganan";
+  const res = NextResponse.redirect(`${appUrl(req)}${toPlans ? "/langganan" : "/"}`);
+  res.cookies.delete({ name: "aqta_next", path: "/api/auth" });
   // Bawa ekosistem terakhir dari akun ke perangkat ini (gagal tidak menghalangi login).
   const last = await getPrefs(profile.email).then((p) => p.lastEco).catch(() => null);
   if (last) res.cookies.set(ECO_COOKIE, last, { httpOnly: true, secure: isSecure(req), sameSite: "lax", path: "/", maxAge: ECO_MAX_AGE });

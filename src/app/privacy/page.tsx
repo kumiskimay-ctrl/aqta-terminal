@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
+import { Contact } from "@/components/legal/Contact";
 
 export const metadata: Metadata = { title: "Kebijakan privasi · AQUANT CORE" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Kebijakan privasi" updated="26 November 2026">
+    <LegalPage title="Kebijakan privasi" updated="23 Desember 2026">
       <p>
-        AQUANT CORE adalah dasbor data pasar kripto, saham IDX, dan makro yang gratis. Halaman ini menjelaskan data apa yang kami pakai saat Anda masuk dengan
+        AQUANT CORE adalah dasbor data pasar kripto, saham IDX, dan makro. Halaman ini menjelaskan data apa yang kami pakai saat Anda masuk dengan
         akun Google, dan apa yang tidak kami lakukan dengan data itu.
       </p>
       <h2>Data yang kami terima dari Google</h2>
@@ -23,27 +24,37 @@ export default function PrivacyPage() {
       <ul>
         <li>Memastikan Anda boleh masuk ke terminal.</li>
         <li>Menampilkan nama atau inisial Anda di menu akun.</li>
+        <li>Mengelola langganan: mengetahui akun mana yang aktif dan sampai kapan.</li>
       </ul>
       <p>
-        Data login disimpan di cookie terenkripsi di browser Anda dan berakhir otomatis (bawaan 7 hari) atau saat Anda keluar. Kami tidak punya database
-        pengguna, tidak menjual data, tidak membagikannya ke pihak lain, dan tidak memakainya untuk iklan.
+        Data login disimpan di cookie bertanda tangan di browser Anda dan berakhir otomatis (bawaan 7 hari) atau saat Anda keluar.
       </p>
+      <h2>Data yang kami simpan di server</h2>
+      <ul>
+        <li>Email, nama, alamat foto profil, waktu dan jumlah login, serta pilihan tampilan terakhir.</li>
+        <li>Masa aktif langganan dan catatan pesanan (email, jumlah, lama paket).</li>
+        <li>Jika notifikasi diaktifkan: alamat notifikasi perangkat, email pemilik, pilihan notifikasi, dan alert harga aktif.</li>
+      </ul>
+      <p>Kami tidak menjual data Anda dan tidak memakainya untuk iklan. Data kartu atau rekening tidak pernah kami terima atau simpan.</p>
       <h2>Data yang tersimpan di perangkat Anda</h2>
       <p>
         Watchlist, favorit, gambar di chart, tata letak, alamat wallet yang Anda pantau, jurnal trading, alert harga, dan akun paper trading simulasi disimpan di penyimpanan lokal browser Anda sendiri (localStorage),
-        bukan di server kami. Anda bisa menghapusnya kapan saja dengan membersihkan data situs di browser.
+        bukan di server kami (kecuali alert harga bila notifikasi diaktifkan). Anda bisa menghapusnya kapan saja dengan membersihkan data situs di browser.
       </p>
       <h2>Layanan pihak ketiga</h2>
       <p>
-        Data pasar diambil dari API publik (misalnya bursa kripto, CoinGecko, DefiLlama, TradingView). Saat Anda mencari alamat wallet atau koin, permintaan itu
+        Data disimpan di layanan basis data Upstash. Data pasar diambil dari API publik (misalnya bursa kripto, CoinGecko, DefiLlama, TradingView). Saat Anda mencari alamat wallet atau koin, permintaan itu
         diteruskan ke penyedia data tersebut tanpa menyertakan email Anda. Aplikasi ini dihosting di Vercel, yang dapat mencatat log teknis standar seperti alamat
         IP untuk keamanan dan keandalan.
       </p>
-      <h2>Menghapus akses</h2>
+      <h2>Pembayaran</h2>
+      <p>Pembayaran diproses oleh Midtrans. Kami mengirim email Anda dan jumlah tagihan ke Midtrans; data pembayaran Anda diisi langsung di halaman mereka.</p>
+      <h2>Menghapus data</h2>
       <p>
         Anda bisa mencabut akses AQUANT CORE kapan saja di <a className="text-tick underline" href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
-        Karena kami tidak menyimpan data Anda di server, tidak ada data lain yang perlu dihapus.
+        Untuk meminta data di server dihapus, hubungi kami:
       </p>
+      <Contact />
       <h2>Perubahan</h2>
       <p>Jika kebijakan ini berubah, tanggal di atas akan diperbarui.</p>
     </LegalPage>

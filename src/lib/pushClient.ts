@@ -62,3 +62,25 @@ export async function pushSyncAlerts(): Promise<void> {
   try { prefs = { ...DEFAULT_PUSH, ...JSON.parse(localStorage.getItem(PUSH_PREFS_KEY) ?? "{}") }; } catch { /* default */ }
   await pushEnable(prefs);
 }
+
+async function endpointNow(): Promise<string | null> {
+  try { const r = await navigator.serviceWorker.getRegistration("/"); return (await r?.pushManager.getSubscription())?.endpoint ?? null; } catch { return null; }
+}
+/** Minta server mengecek dan mengirim notifikasi untuk perangkat ini sekarang (tanpa menunggu penjadwal). */
+export async function pushTick(): Promise<void> {
+  if (!pushSupported() || !pushIsOn() || Notification.permission !== "granted") return;
+  const endpoint = await endpointNow(); if (!endpoint) return;
+  try { await fetch("/api/push/tick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint }) }); } catch { /* coba lagi nanti */ }
+}
+/** Kirim notifikasi uji ke perangkat ini. Mengembalikan pesan hasil. */
+export async function pushTest(): Promise<{ ok: boolean; msg: string }> {
+  if (!pushSupported()) return { ok: false, msg: "Browser ini belum mendukung notifikasi latar belakang." };
+  if (Notification.permission !== "granted") return { ok: false, msg: "Izin notifikasi belum diberikan. Klik ikon gembok di sebelah alamat situs, ubah Notifikasi menjadi Izinkan, lalu muat ulang." };
+  const endpoint = await endpointNow();
+  if (!endpoint) return { ok: false, msg: "Perangkat ini belum berlangganan. Matikan lalu aktifkan lagi." };
+  try {
+    const r = await fetch("/api/push/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint }) });
+    const j = (await r.json()) as { ok?: boolean; error?: string };
+    return j.ok ? { ok: true, msg: "Notifikasi uji dikirim. Biasanya muncul dalam beberapa detik. Jika tidak muncul, periksa mode Jangan Ganggu / Focus Assist di sistem operasi dan pengaturan notifikasi browser." } : { ok: false, msg: j.error ?? "Gagal mengirim notifikasi uji." };
+  } catch { return { ok: false, msg: "Tidak bisa menghubungi server." }; }
+}

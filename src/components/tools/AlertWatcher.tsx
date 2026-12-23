@@ -3,7 +3,7 @@
 import { Bell, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocal } from "@/lib/useLocal";
-import { pushIsOn, pushSyncAlerts } from "@/lib/pushClient";
+import { pushIsOn, pushSyncAlerts, pushTick } from "@/lib/pushClient";
 import { ALERTS_KEY, type PriceAlert } from "./Alerts";
 
 /** Pemantau alert harga global: berjalan di semua halaman terminal selama ada alert aktif. */
@@ -15,6 +15,8 @@ export function AlertWatcher() {
   const activeKey = alerts.filter((a) => !a.hit).map((a) => `${a.id}`).join(",");
 
   useEffect(() => { void pushSyncAlerts(); }, [activeKey]);
+  // Selama terminal terbuka, minta server mengecek notifikasi tiap 2 menit (penjadwal GitHub bisa tertunda berjam-jam).
+  useEffect(() => { void pushTick(); const id = setInterval(() => void pushTick(), 120_000); return () => clearInterval(id); }, []);
 
   useEffect(() => {
     if (!activeKey) return;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { DEFAULT_PUSH, PUSH_PREFS_KEY, pushDisable, pushEnable, pushIsOn, pushSupported, type PushPrefsUi } from "@/lib/pushClient";
+import { DEFAULT_PUSH, PUSH_PREFS_KEY, pushDisable, pushEnable, pushIsOn, pushSupported, pushTest, type PushPrefsUi } from "@/lib/pushClient";
 
 const LEVELS: [number, string][] = [[3_000_000, "$3 juta"], [5_000_000, "$5 juta"], [10_000_000, "$10 juta"], [25_000_000, "$25 juta"]];
 
@@ -34,6 +34,8 @@ export function PushPanel() {
     else { const e = await pushEnable(prefs); setMsg(e); setOn(!e); }
     setBusy(false);
   };
+  const [test, setTest] = useState<{ ok: boolean; msg: string } | null>(null);
+  const runTest = async () => { setBusy(true); setTest(null); setTest(await pushTest()); setBusy(false); };
   const sw = (label: string, v: boolean, f: (b: boolean) => PushPrefsUi) => (
     <label className="flex cursor-pointer items-center gap-2 text-[13px]">
       <input type="checkbox" checked={v} disabled={busy} onChange={(e) => void apply(f(e.target.checked))} /> {label}
@@ -48,9 +50,11 @@ export function PushPanel() {
           <p className="text-[14px] font-semibold">Notifikasi latar belakang {on && <span className="ml-1 rounded-md bg-up/15 px-1.5 py-0.5 text-[11px] font-medium text-up">aktif di perangkat ini</span>}</p>
           <p className="text-[12.5px] text-fg-dim">Tetap masuk walau terminal ditutup. Berupa ringkasan santai, paling cepat satu per kategori tiap 15 menit; alert harga dikirim segera.</p>
         </div>
+        {on && <button type="button" className="btn" disabled={busy} onClick={runTest}>Kirim notifikasi uji</button>}
         <button type="button" className={`btn ${on ? "" : "btn-primary"}`} disabled={busy || !ok} onClick={toggle}>{on ? "Matikan" : "Aktifkan"}</button>
       </div>
       {!ok && <p className="mt-2 text-[12.5px] text-warn">Browser ini belum mendukung. Di iPhone, buka terminal di Safari, pilih Bagikan, lalu Tambahkan ke Layar Utama, dan aktifkan dari aplikasi itu.</p>}
+      {test && <p className={`mt-2 text-[12.5px] ${test.ok ? "text-up" : "text-warn"}`}>{test.msg}</p>}
       {msg && <p className="mt-2 text-[12.5px] text-warn">{msg}</p>}
       {on && (
         <div className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">

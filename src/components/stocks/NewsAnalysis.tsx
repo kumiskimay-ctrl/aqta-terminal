@@ -106,7 +106,7 @@ export function NewsOverview({ items, rows, onPick, ai, status }: { items: NewsI
       <p className="text-[12px] text-fg-faint">
         {status?.enabled ? `Analisis AI otomatis: ${status.analyzed} dari ${status.total} berita sudah dianalisis${status.pending ? `, ${status.pending} menunggu` : ""}${status.failed ? `, ${status.failed} gagal` : ""}.` : "AI belum aktif: sentimen dihitung dari kata kunci pada judul."} Pilih berita untuk melihat analisis lengkapnya.
       </p>
-      {status?.error && <p className="text-[12px] text-warn">{status.error}</p>}
+      {status?.error && <p className="text-[12px] text-fg-faint">Analisis AI sedang dijeda sebentar dan akan dicoba lagi otomatis.</p>}
     </div>
   );
 }

@@ -115,7 +115,7 @@ export function FlowView() {
               : auto.building || !auto.loaded
                 ? "Menyiapkan data otomatis dari Ringkasan Saham IDX. Halaman ini terisi sendiri, tidak perlu unggah berkas."
                 : "Data otomatis belum tersedia."}
-            {auto.error && <span className="text-warn"> Catatan sumber: {auto.error}.</span>}
+            {auto.error && <span className="text-fg-faint"> Sebagian hari belum terisi dan akan dilengkapi otomatis.</span>}
           </p>
           {notes.length > 0 && <ul className="max-h-28 overflow-auto text-[11.5px] text-fg-dim">{notes.map((n, i) => <li key={i} className={n.includes("GAGAL") ? "text-down" : ""}>{n}</li>)}</ul>}
         </div>

@@ -59,9 +59,9 @@ export function NewsView() {
       {st && (
         <p className={`rounded-lg border px-3 py-2 text-[12.5px] ${st.error ? "border-warn/40 bg-warn/5 text-warn" : "border-line text-fg-dim"}`}>
           {!st.enabled
-            ? "AI belum aktif: sentimen memakai kata kunci judul. Isi AI_API_KEY di Vercel untuk analisis otomatis."
+            ? "Sentimen saat ini dihitung dari kata kunci judul berita."
             : st.error
-              ? `${st.error} Analisis akan dicoba lagi otomatis.`
+              ? "Analisis AI sedang dijeda sebentar dan akan dicoba lagi otomatis."
               : `Analisis AI otomatis: ${st.analyzed} dari ${st.total} sudah selesai${waiting ? `, ${st.pending} sedang diproses (halaman menyegarkan sendiri)` : ""}${st.failed ? `, ${st.failed} gagal setelah dicoba ulang` : ""}.`}
         </p>
       )}
@@ -96,7 +96,7 @@ export function NewsView() {
           )}
           {data && (
             <p className="border-t border-line/70 px-4 py-3 text-[12px] text-fg-faint">
-              {data.sources.map((s) => `${s.name}: ${s.ok ? `${s.count} item` : `gagal (${s.error})`}`).join(" · ")}. Keterbukaan informasi resmi lengkap ada di idx.co.id.
+              {data.sources.map((s) => `${s.name}: ${s.ok ? `${s.count} item` : "tidak tersedia sementara"}`).join(" · ")}. Keterbukaan informasi resmi lengkap ada di idx.co.id.
             </p>
           )}
         </Panel>

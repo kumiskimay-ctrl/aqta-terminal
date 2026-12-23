@@ -176,11 +176,11 @@ export function Treemap({
               const b = host.current!.getBoundingClientRect();
               setHover({ i: k, x: e.clientX - b.left, y: e.clientY - b.top });
             }}
-            className="absolute p-px text-white outline-none transition hover:z-10 focus-visible:z-10"
+            className="absolute p-[2px] text-white outline-none transition hover:z-10 focus-visible:z-10"
             style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
           >
             <span
-              className="flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[5px] px-1 text-center ring-1 ring-inset ring-white/5 transition hover:brightness-125"
+              className="flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl px-1 text-center transition hover:brightness-125"
               style={{ background: item.color ?? heatColor(item.change, range), textShadow: "0 1px 2px rgba(0,0,0,.55)" }}
             >
               {label && (
@@ -201,7 +201,7 @@ export function Treemap({
       })}
       {tip && hover && (
         <div
-          className="pointer-events-none absolute z-20 min-w-36 rounded-lg border border-line-strong bg-panel/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
+          className="pointer-events-none absolute z-20 min-w-36 rounded-xl border border-line-strong bg-panel/95 px-3.5 py-2.5 text-[12.5px] shadow-xl backdrop-blur"
           style={{ left: Math.min(hover.x + 14, Math.max(0, size.w - 190)), top: Math.min(hover.y + 14, Math.max(0, size.h - 90)) }}
         >
           <p className="mb-1 font-semibold text-fg">{tip.label}</p>

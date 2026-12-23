@@ -167,8 +167,9 @@ export function IdxScreener() {
         ) : (
           <div className="p-2">
             <Treemap
-              items={rows.slice(0, 150).map((r) => ({ id: r.code, weight: r.mcap ?? 0, change: r.ch, label: r.code, sub: r.price?.toLocaleString("id-ID") }))}
+              items={rows.slice(0, 100).map((r) => ({ id: r.code, weight: Math.sqrt(r.mcap ?? 0), value: r.mcap ?? 0, change: r.ch, label: r.code, sub: r.price?.toLocaleString("id-ID") }))}
               range={7}
+              groupSmall={0.007}
               format={(n) => pct(n)}
               onSelect={(it) => {
                 const r = rows.find((x) => x.code === it.id);
@@ -176,7 +177,7 @@ export function IdxScreener() {
               }}
               className="h-[65dvh] min-h-[420px] rounded-xl"
             />
-            <p className="mt-2 text-center text-[11px] text-fg-faint">150 saham terbesar dari filter aktif. Klik untuk membuka chart.</p>
+            <p className="mt-2 text-center text-[11px] text-fg-faint">Luas kotak mengikuti nilai pasar (diperhalus agar saham kecil tetap terbaca); saham yang terlalu kecil digabung di "Lainnya". Klik kotak untuk membuka chart.</p>
           </div>
         )}
       </Panel>

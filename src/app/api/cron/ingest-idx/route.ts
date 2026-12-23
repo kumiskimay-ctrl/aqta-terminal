@@ -4,6 +4,8 @@ import { cronAuthorized } from "@/server/cronAuth";
 import { saveFlowDayFromBody } from "@/server/flowDaily";
 import { saveBrokerDay } from "@/server/idxBrokerHistory";
 import { sanitizeOwners, saveOwners } from "@/server/idxOwners";
+import { sanitizeSid } from "@/lib/stocks/sid";
+import { saveSid } from "@/server/idxSid";
 import { saveOwnership, snapshotFromCsv, snapshotFromPdfPages } from "@/server/ownershipStore";
 import { buildEdges, sanitizeGroups, saveGroups } from "@/server/idxGroups";
 import { parseBrokerCsv, type BrokerRow, type Trade } from "@/lib/stocks/brokerFlow";
@@ -63,6 +65,8 @@ export async function POST(req: NextRequest) {
       return Response.json({ ok: true, ownership: snap.rows.length, date: snap.date }, { headers: h });
     } catch (e) { return Response.json({ error: e instanceof Error ? e.message : "gagal" }, { status: 422, headers: h }); }
   }
+  const sb = (body as { sid?: unknown } | null)?.sid;
+  if (sb) { const s = sanitizeSid(sb); if (!s) return Response.json({ error: "Data SID tidak valid." }, { status: 422, headers: h }); return Response.json({ ok: true, sid: await saveSid(s) }, { headers: h }); }
   const ob = (body as { owners?: unknown } | null)?.owners;
   if (ob) { const os = sanitizeOwners(ob); if (!os) return Response.json({ error: "Data pemilik tidak valid." }, { status: 422, headers: h }); await saveOwners(os); return Response.json({ ok: true, owners: os.rows.length, date: os.date }, { headers: h }); }
   const gb = body as { groups?: unknown; groupsDone?: unknown } | null;

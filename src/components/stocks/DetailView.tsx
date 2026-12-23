@@ -8,6 +8,7 @@ import { AiButton } from "./AiResult";
 import { AutoForensicsPanel } from "./AutoForensics";
 import { AutoValuationPanel } from "./AutoValuation";
 import { QuantBody, Tile } from "./QuantPanel";
+import { SidCard } from "./SidCard";
 import { StockChart } from "./StockChart";
 import { StockLabPanel } from "./StockLab";
 import { DISCLAIMER, rp, sign, toneCls } from "./shared";
@@ -52,6 +53,8 @@ export function DetailView() {
           </Panel>
 
           <StockChart code={d.code} title={`Grafik ${d.code}`} />
+
+          <SidCard code={d.code} />
 
           <Panel title="Analisis kuantitatif" meta={q ? `${q.n} hari bursa · ${dt(q.from)} – ${dt(q.to)} · Yahoo Finance (tidak resmi)` : "tidak tersedia"}>
             {!q ? (

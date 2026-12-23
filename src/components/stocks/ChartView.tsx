@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Panel } from "@/components/ui";
 import { AiButton } from "./AiResult";
+import { SidCard } from "./SidCard";
 import { StockChart } from "./StockChart";
 import { StockLabPanel } from "./StockLab";
 import { CodePicker } from "./useDetail";
@@ -31,6 +32,7 @@ export function ChartView() {
         <p className="px-1 text-[12.5px] text-fg-dim">Analisis kuantitatif dan AI per emiten tersedia untuk kode saham. Pilih kode saham di atas.</p>
       ) : (
         <>
+          <SidCard code={code} />
           <StockLabPanel code={code} />
           <Panel title="Analisis AI" meta="membaca hitungan kuantitatif, lab, fundamental, pemilik, grup, dan arus asing">
             <div className="p-4"><AiButton body={{ kind: "stock", kode: code }} label={`Analisis AI ${code}`} /></div>

@@ -15,7 +15,7 @@ test("penyerapan: volume besar harga diam; blok: ukuran transaksi melonjak", () 
   assert.ok(o.events.some((e) => e.kind === "PENYERAPAN")); assert.ok(o.events.some((e) => e.kind === "TRANSAKSI BLOK"));
 });
 test("riwayat kurang = data kurang", () => { assert.equal(flowChain(mk(3, () => base)).conclusion.stance, "data kurang"); });
-test("jendela 100 hari memakai seluruh riwayat dan menghitung hari masuk dari 100", () => {
+test("jendela 100 hari memakai seluruh riwayat", () => {
   const days = Array.from({ length: 100 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10), rows: [{ ...base, fBuy: i % 4 === 0 ? 1e6 : 9e6, fSell: i % 4 === 0 ? 9e6 : 1e6 }] }));
   const o = flowChain(days, 100);
   assert.equal(o.market.length, 100); assert.equal(o.dates.length, 100);

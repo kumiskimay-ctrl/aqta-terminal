@@ -1,5 +1,5 @@
 /**
- * Arus asing otomatis: Ringkasan Saham IDX per hari bursa disimpan di Redis (sampai 100 hari bursa terakhir).
+ * Arus asing otomatis: Ringkasan Saham IDX per hari bursa disimpan di Redis (sampai 60 hari bursa terakhir).
  * Tanpa LLM, biaya token nol. Terisi dengan tiga cara, semuanya idempoten:
  *  1. cron harian /api/cron/flow (jadwal 17.30 WIB)
  *  2. pengisian mandiri saat halaman dibuka dan data kosong atau tertinggal (tanpa menunggu cron)
@@ -11,8 +11,8 @@ import { idxDiag, idxFetch } from "./idxFetch";
 import { rGet, rSadd, rSetEx, rSmembers } from "./redis";
 
 const KEY = { day: (d: string) => `aqta:flow:day:v1:${d}`, dates: "aqta:flow:dates:v1", off: "aqta:flow:off:v1", status: "aqta:flow:status:v1", lock: "aqta:flow:lock:v1" };
-/** Hari bursa yang disimpan (±5 bulan). Pengisian bertahap otomatis: tiap halaman dibuka / cron menambah sampai target. */
-export const TARGET_DAYS = 100;
+/** Hari bursa yang disimpan (±3 bulan). Pengisian bertahap otomatis: tiap halaman dibuka / cron menambah sampai target. */
+export const TARGET_DAYS = 60;
 /** Jendela standar modul lain (sinyal, barang, penilaian); hanya Aliran dana yang memakai seluruh riwayat. */
 export const RECENT_DAYS = 25;
 const TTL = 220 * 86_400;
@@ -55,7 +55,7 @@ export async function missingDates(now = Date.now()): Promise<{ missing: string[
   const stored = new Set(await listFlowDates());
   const off = new Set(await rSmembers(KEY.off).catch(() => [] as string[]));
   off.delete(ymdOf(now)); // hari ini yang kosong sebelum terbit bukan libur
-  const want = weekdaysBack(now, 175, todayReady(now));
+  const want = weekdaysBack(now, 110, todayReady(now));
   const missing: string[] = [];
   let need = TARGET_DAYS - Math.min(stored.size, TARGET_DAYS);
   for (const d of want) {

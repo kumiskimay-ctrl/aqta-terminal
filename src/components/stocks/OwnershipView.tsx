@@ -21,8 +21,24 @@ function Graph({ snap, focus, onPick }: { snap: Snapshot; focus: Focus; onPick: 
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   const maxPct = Math.max(1, ...g.edges.map((e) => e.pct));
   if (!g.nodes.length) return <Notice>Tidak ada data untuk dipetakan.</Notice>;
+  const center = g.nodes[0];
+  const ring1 = g.nodes.filter((n) => n.ring === 1);
+  const ring2 = g.nodes.filter((n) => n.ring === 2);
+  const isIssuer = focus.kind === "issuer";
+  const w1 = isIssuer ? "pemegang" : "emiten";
+  const w2 = isIssuer ? "emiten lain" : "pemegang lain";
+  const pctOf = (x: string, y: string) => g.edges.find((e) => (e.a === x && e.b === y) || (e.a === y && e.b === x))?.pct;
+  const short = (n: { kind: string; label: string }) => (n.kind === "issuer" ? n.label : n.label.replace(/^PT\.? /i, ""));
+  const present = [...new Set(g.nodes.filter((n) => n.kind === "holder").map((n) => n.type ?? "OT"))];
+  const detail = ring1.map((n) => ({ n, pct: pctOf(center.id, n.id) ?? 0, next: ring2.map((m) => ({ m, pct: pctOf(n.id, m.id) })).filter((x) => x.pct != null).sort((x, y) => (y.pct ?? 0) - (x.pct ?? 0)) })).sort((x, y) => y.pct - x.pct);
   return (
-    <div>
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Kpi label={isIssuer ? "Saham di pusat" : "Pemegang di pusat"} value={short(center)} sub={center.sub} />
+        <Kpi label={`Terhubung langsung`} value={ring1.length} sub={`${w1}${g.hidden > 0 ? " (terbesar)" : ""}`} />
+        <Kpi label="Hubungan lanjutan" value={ring2.length} sub={`${w2} di ujung peta`} />
+        <Kpi label="Garis di peta" value={g.edges.length} sub={g.hidden > 0 ? `+${g.hidden} lebih kecil disembunyikan` : "semua ditampilkan"} />
+      </div>
       <svg viewBox={`0 0 ${GRAPH_SIZE} ${GRAPH_SIZE}`} className="mx-auto h-auto w-full max-w-[680px]" role="img" aria-label="Jaringan pemilik dan emiten">
         {g.edges.map((e, i) => { const a = byId.get(e.a)!, b = byId.get(e.b)!; return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className="text-line-strong" strokeOpacity={0.35 + 0.5 * (e.pct / maxPct)} strokeWidth={0.6 + 3.4 * (e.pct / maxPct)} />; })}
         {g.nodes.map((n) => {
@@ -36,7 +52,27 @@ function Graph({ snap, focus, onPick }: { snap: Snapshot; focus: Focus; onPick: 
           );
         })}
       </svg>
-      <p className="mt-1 text-center text-[11.5px] text-fg-faint">Biru = emiten. Warna lain = jenis investor. Garis putus-putus putih = asing. Tebal garis dan ukuran lingkaran = persen kepemilikan. Klik lingkaran untuk pindah pusat.{g.hidden > 0 && ` ${g.hidden} hubungan lebih kecil disembunyikan.`}</p>
+      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11.5px] text-fg-dim">
+        <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "#2f6fed" }} />Emiten (saham)</li>
+        {present.map((t) => <li key={t} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: TYPE_CLS[t] }} />{TYPE_LABEL[t]}</li>)}
+        <li className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-full border border-dashed border-fg" />Asing</li>
+      </ul>
+      <div className="space-y-2">
+        <p className="text-[12.5px] font-semibold">Rincian {ring1.length} {w1} langsung</p>
+        <ul className="space-y-2">
+          {detail.map(({ n, pct, next }) => (
+            <li key={n.id} className="rounded-lg border border-line p-2.5 text-[12.5px]">
+              <button type="button" onClick={() => onPick({ kind: n.kind, key: n.key })} className="flex w-full items-baseline justify-between gap-3 text-left hover:text-tick">
+                <span className="min-w-0 truncate font-semibold">{short(n)}<span className="ml-1.5 font-normal text-fg-faint">{n.sub}{n.foreign ? " · asing" : ""}</span></span>
+                <span className="shrink-0 font-mono">{p2(pct)}</span>
+              </button>
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, (pct / Math.max(1, detail[0].pct)) * 100)}%`, background: n.kind === "issuer" ? "#2f6fed" : TYPE_CLS[n.type ?? "OT"] }} /></span>
+              <p className="mt-1.5 text-[11.5px] text-fg-faint">{next.length ? <>Juga {isIssuer ? "memegang" : "dimiliki oleh"}: {next.slice(0, 6).map((x, i) => <span key={x.m.id}>{i > 0 && " · "}<b className="font-mono font-medium text-fg-dim">{short(x.m)}</b> {p2(x.pct!)}</span>)}{next.length > 6 ? ` +${next.length - 6} lagi` : ""}</> : "Tidak ada hubungan lanjutan yang tampil."}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-1 text-center text-[11.5px] text-fg-faint">Tebal garis dan ukuran lingkaran = persen kepemilikan. Klik lingkaran atau nama di rincian untuk memindahkan pusat peta.</p>
     </div>
   );
 }

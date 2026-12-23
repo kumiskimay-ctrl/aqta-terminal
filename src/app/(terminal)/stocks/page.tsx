@@ -38,10 +38,11 @@ import { OverviewView } from "@/components/stocks/OverviewView";
 import { OpportunityView } from "@/components/stocks/OpportunityView";
 import { PromiseView } from "@/components/stocks/PromiseView";
 import { SectorView } from "@/components/stocks/SectorView";
+import { StockHub } from "@/components/stocks/StockHub";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "ai" | "grafik" | "eagle" | "aliran" | "barang" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "saham" | "ai" | "grafik" | "eagle" | "aliran" | "barang" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["eagle", "Eagle Eye"],
@@ -60,6 +61,7 @@ const TABS: [Tab, string][] = [
   ["dossier", "Dossier"],
   ["detail", "Detail saham"],
   ["sektor", "Sektor"],
+  ["saham", "Analisis saham"],
   ["volume", "Aktivitas volume"],
   ["arus", "Arus asing"],
   ["broker", "Broker"],
@@ -134,6 +136,7 @@ function StocksInner() {
       {tab === "dossier" && <DossierView />}
       {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
+      {tab === "saham" && <StockHub />}
       {tab === "volume" && <VolumeView />}
       {tab === "arus" && <FlowView />}
       {tab === "broker" && <BrokerView />}

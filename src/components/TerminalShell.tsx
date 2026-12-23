@@ -122,7 +122,7 @@ function Shell({ children, email, admin }: { children: ReactNode; email: string 
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/70 px-3 backdrop-blur-xl sm:gap-3 sm:px-4">
-          <Link href="/" className="shrink-0 md:hidden" aria-label="AQUANT LABS">
+          <Link href="/" className="shrink-0 md:hidden" aria-label="AQUANT CORE">
             <LogoMark size={32} />
           </Link>
           <div className="hidden min-w-0 shrink-0 md:block lg:w-auto">

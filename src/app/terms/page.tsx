@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Ketentuan layanan · AQUANT LABS" };
+export const metadata: Metadata = { title: "Ketentuan layanan · AQUANT CORE" };
 
 export default function TermsPage() {
   return (
     <LegalPage title="Ketentuan layanan" updated="26 November 2026">
-      <p>Dengan masuk ke AQUANT LABS, Anda menyetujui ketentuan berikut.</p>
+      <p>Dengan masuk ke AQUANT CORE, Anda menyetujui ketentuan berikut.</p>
       <h2>Bukan saran investasi</h2>
       <p>
-        Semua data, chart, indikator, heatmap, dan sinyal di AQUANT LABS hanya untuk informasi dan edukasi. Ini bukan saran keuangan, investasi, atau perdagangan.
+        Semua data, chart, indikator, heatmap, dan sinyal di AQUANT CORE hanya untuk informasi dan edukasi. Ini bukan saran keuangan, investasi, atau perdagangan.
         Keputusan dan risikonya sepenuhnya milik Anda.
       </p>
       <h2>Akurasi data</h2>
@@ -24,7 +24,7 @@ export default function TermsPage() {
         <li>Akses bisa dibatasi atau dicabut jika ketentuan ini dilanggar.</li>
       </ul>
       <h2>Layanan gratis</h2>
-      <p>AQUANT LABS disediakan gratis apa adanya. Fitur dapat berubah, ditambah, atau dihentikan sewaktu-waktu.</p>
+      <p>AQUANT CORE disediakan gratis apa adanya. Fitur dapat berubah, ditambah, atau dihentikan sewaktu-waktu.</p>
       <h2>Privasi</h2>
       <p>
         Cara kami memakai data login Google dijelaskan di{" "}

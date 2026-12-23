@@ -83,7 +83,7 @@ export function LiveFeed() {
     setMsg(null);
     if (notify) return setNotify(false);
     const p = await askPermission();
-    if (p === "unsupported") return setMsg("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT LABS ke Layar Utama dulu.");
+    if (p === "unsupported") return setMsg("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT CORE ke Layar Utama dulu.");
     if (p === "denied") return setMsg("Notifikasi diblokir di browser. Buka pengaturan situs (ikon gembok di bilah alamat), izinkan Notifikasi, lalu coba lagi.");
     if (p !== "granted") return setMsg("Izin notifikasi belum diberikan.");
     setNotify(true);

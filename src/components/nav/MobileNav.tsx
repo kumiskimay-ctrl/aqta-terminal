@@ -80,7 +80,7 @@ export function MobileNav({ email, admin }: { email: string | null; admin?: bool
           <div className="absolute inset-0 bg-canvas/70 backdrop-blur-sm" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col border-r border-line-strong bg-panel">
             <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
-              <Link href={ECO_META[eco].home} onClick={() => setDrawer(false)} className="flex items-center gap-2.5" aria-label="AQUANT LABS, ke beranda">
+              <Link href={ECO_META[eco].home} onClick={() => setDrawer(false)} className="flex items-center gap-2.5" aria-label="AQUANT CORE, ke beranda">
                 <LogoMark size={32} />
                 <LogoWordmark size={14} />
               </Link>

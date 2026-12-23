@@ -94,7 +94,7 @@ function Pressure({ buys, sells, wide = false }: { buys: number; sells: number; 
   );
 }
 
-/** Tautan swap resmi (Uniswap, Jupiter, PancakeSwap, dll). AQUANT LABS tidak menyimpan kunci atau dana. */
+/** Tautan swap resmi (Uniswap, Jupiter, PancakeSwap, dll). AQUANT CORE tidak menyimpan kunci atau dana. */
 function swapLink(net: string, token: string): [string, string] | null {
   const uni: Record<string, string> = { eth: "mainnet", ethereum: "mainnet", base: "base", arbitrum: "arbitrum", polygon_pos: "polygon", polygon: "polygon", avax: "avalanche", avalanche: "avalanche" };
   if (uni[net]) return ["Uniswap", `https://app.uniswap.org/swap?chain=${uni[net]}&outputCurrency=${token}`];

@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 
 /**
- * Peta navigasi AQUANT LABS. Satu-satunya sumber untuk sidebar, rail, flyout, dan drawer HP.
+ * Peta navigasi AQUANT CORE. Satu-satunya sumber untuk sidebar, rail, flyout, dan drawer HP.
  * Setiap tautan mengarah ke route dan tab yang sudah ada; tidak ada route baru dan tidak ada tautan kosong.
  */
 export interface NavLink {

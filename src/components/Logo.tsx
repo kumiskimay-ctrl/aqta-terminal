@@ -1,19 +1,19 @@
-/** Tanda AQUANT LABS: huruf A hijau dengan gelombang (file: public/logo-mark.png). */
+/** Tanda AQUANT CORE: huruf A hijau dengan gelombang (file: public/logo-mark.png). */
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/logo-mark.png" width={size} height={size} alt="AQUANT LABS" className={`shrink-0 object-contain ${className}`} />
+    <img src="/logo-mark.png" width={size} height={size} alt="AQUANT CORE" className={`shrink-0 object-contain ${className}`} />
   );
 }
 
-/** Tulisan nama: AQUANT berspasi lebar dengan garis tipis dan LABS kecil. */
+/** Tulisan nama: AQUANT berspasi lebar dengan garis tipis dan CORE kecil. */
 export function LogoWordmark({ size = 15 }: { size?: number }) {
   return (
     <span className="leading-none">
       <span className="block font-medium uppercase text-fg" style={{ fontSize: size, letterSpacing: "0.34em" }}>Aquant</span>
       <span className="mt-1.5 flex items-center gap-2 text-tick">
         <span className="h-px w-5 bg-tick/60" />
-        <span className="font-mono text-[8px] font-semibold uppercase tracking-[0.5em]">Labs</span>
+        <span className="font-mono text-[8px] font-semibold uppercase tracking-[0.5em]">Core</span>
       </span>
     </span>
   );

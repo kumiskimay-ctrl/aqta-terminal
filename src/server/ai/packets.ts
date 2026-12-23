@@ -84,14 +84,14 @@ export async function buildStock(code: string): Promise<Built> {
   const facts = await stockFacts(c, d.rows, true);
   if (!facts) return { ok: false, code: "input", message: `Kode ${c} tidak ditemukan di data IDX saat ini.` };
   const sources: Source[] = [d.src];
-  if (facts.riwayat_penutupan_tersimpan.length) sources.push({ id: "riwayat", label: "Snapshot penutupan IDX yang tersimpan di AQUANT LABS" });
+  if (facts.riwayat_penutupan_tersimpan.length) sources.push({ id: "riwayat", label: "Snapshot penutupan IDX yang tersimpan di AQUANT CORE" });
   const det = await loadDetail(c).catch(() => null);
   const q = det?.quant ?? null;
   const fu = det?.fund?.usable ? det.fund.values : null;
   const extra: Record<string, unknown> = {};
   const gaps = [...GAPS_MARKET];
   if (q) {
-    sources.push({ id: "kuant", label: "Hitungan kuantitatif AQUANT LABS dari harga harian Yahoo Finance (tidak resmi)" });
+    sources.push({ id: "kuant", label: "Hitungan kuantitatif AQUANT CORE dari harga harian Yahoo Finance (tidak resmi)" });
     const pc = (x: number | null) => (x == null ? null : r2(x * 100));
     extra.kuantitatif = {
       jumlah_hari_bursa: q.n,
@@ -132,7 +132,7 @@ export async function buildStock(code: string): Promise<Built> {
   }
   const lab = await loadLab(c).then((x) => x.value).catch(() => null);
   if (lab) {
-    sources.push({ id: "lab", label: "Lab kuantitatif AQUANT LABS (GARCH, rezim, backtest sederhana) dari harga harian Yahoo Finance (tidak resmi)" });
+    sources.push({ id: "lab", label: "Lab kuantitatif AQUANT CORE (GARCH, rezim, backtest sederhana) dari harga harian Yahoo Finance (tidak resmi)" });
     const pp = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? null : r2(x * 100));
     extra.lab_kuantitatif = {
       model_volatilitas: lab.vol.model,
@@ -203,7 +203,7 @@ export function buildForensics(input: { t: Record<string, unknown>; p: Record<st
         feature: "forensics",
         version: `for:${hash(JSON.stringify([t, p, mcap]))}`,
         asOf: null,
-        sources: [{ id: "input", label: "Angka laporan keuangan yang dimasukkan pengguna (tidak diverifikasi)" }, { id: "hitung", label: "Perhitungan deterministik AQUANT LABS (Beneish 1999, Altman, Piotroski)" }],
+        sources: [{ id: "input", label: "Angka laporan keuangan yang dimasukkan pengguna (tidak diverifikasi)" }, { id: "hitung", label: "Perhitungan deterministik AQUANT CORE (Beneish 1999, Altman, Piotroski)" }],
         facts: { tahun_terbaru: Object.fromEntries(keys.map((k) => [k, t[k]])), tahun_sebelumnya: Object.fromEntries(keys.map((k) => [k, p[k]])), beneish: { m: r2(r.beneish.m), komponen: Object.fromEntries(Object.entries(r.beneish.parts).map(([k, v]) => [k, r2(v)])), vonis: r.beneish.verdict, peringatan: r.beneish.flags.map((f) => f.text) }, altman: { z_pp: r2(r.altman.zPrime2), zona_pp: r.altman.zone2, z: r2(r.altman.z), zona_z: r.altman.zone }, piotroski: { skor: r.piotroski.score, vonis: r.piotroski.verdict, sinyal: r.piotroski.signals.map((s) => `${s.pass ? "lulus" : "gagal"}: ${s.name}`) }, kualitas_laba: { cfo_per_laba: r2(r.quality.cfoToNi), akrual_per_aset: r2(r.quality.accruals) } },
         gaps: ["Angka diketik pengguna dan tidak diverifikasi terhadap laporan resmi.", "Model tidak cocok untuk bank/lembaga keuangan dan tidak memperhitungkan standar akuntansi atau peristiwa luar biasa."],
       },
@@ -315,7 +315,7 @@ export async function buildCorpAction(i: CorpInput): Promise<Built> {
     return { ok: false, code: "input", message: e instanceof Error ? e.message : "Input tidak valid." };
   }
   const teks = typeof i.teks === "string" ? i.teks.trim().slice(0, 4000) : "";
-  const sources: Source[] = [{ id: "hitung", label: "Perhitungan deterministik AQUANT LABS dari angka input pengguna" }, { id: "pengguna", label: "Angka dan teks yang dimasukkan pengguna (tidak diverifikasi)" }];
+  const sources: Source[] = [{ id: "hitung", label: "Perhitungan deterministik AQUANT CORE dari angka input pengguna" }, { id: "pengguna", label: "Angka dan teks yang dimasukkan pengguna (tidak diverifikasi)" }];
   let konteks: unknown = null;
   const kode = typeof i.kode === "string" ? i.kode.trim().toUpperCase() : "";
   if (kode) {

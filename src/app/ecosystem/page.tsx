@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { LogoMark } from "@/components/Logo";
 import { ECO_COOKIE, ECO_META, isEcosystem, type Ecosystem } from "@/lib/ecosystem";
 
-export const metadata: Metadata = { title: "Pilih ekosistem · AQUANT LABS" };
+export const metadata: Metadata = { title: "Pilih ekosistem · AQUANT CORE" };
 
 const CARDS: { eco: Ecosystem; icon: typeof Bitcoin; points: string[]; status: string }[] = [
   {

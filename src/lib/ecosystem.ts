@@ -1,4 +1,4 @@
-/** Dua ekosistem AQUANT LABS. Satu akun, dua ruang kerja. */
+/** Dua ekosistem AQUANT CORE. Satu akun, dua ruang kerja. */
 export type Ecosystem = "crypto" | "stocks";
 
 export const ECO_COOKIE = "aqta_eco";

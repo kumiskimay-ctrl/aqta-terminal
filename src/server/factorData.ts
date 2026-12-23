@@ -37,7 +37,7 @@ export function parseDaily(body: unknown, code: string, sector: string | null): 
 }
 
 export async function fetchPx(code: string, sector: string | null): Promise<Px> {
-  const res = await fetch(template().replace("{sym}", encodeURIComponent(`${code}.JK`)), { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-LABS/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  const res = await fetch(template().replace("{sym}", encodeURIComponent(`${code}.JK`)), { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-CORE/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`Yahoo menjawab ${res.status}`);
   return parseDaily(await res.json(), code, sector);
 }

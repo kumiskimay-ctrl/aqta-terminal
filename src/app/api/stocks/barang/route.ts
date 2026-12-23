@@ -3,7 +3,7 @@ import { cached } from "@/server/cache";
 import { readyPanel } from "@/server/factorData";
 import { loadFlowDays } from "@/server/flowDaily";
 import { unpackDay } from "@/lib/stocks/flowAuto";
-import { scanBarang, holdings, gabung } from "@/lib/stocks/barang";
+import { scanBarang, holdings, gabung, moversOf } from "@/lib/stocks/barang";
 import { loadOwners } from "@/server/idxOwners";
 import type { FlowRow } from "@/lib/stocks/flowSignals";
 
@@ -19,9 +19,11 @@ export async function GET() {
     const m = new Map<string, FlowRow[]>();
     for (const d of days) for (const x of d.rows) { const a = m.get(x.code) ?? []; a.push({ date: d.date, close: x.close, volume: x.volume, value: x.value, freq: x.freq, fBuy: x.fBuy, fSell: x.fSell }); m.set(x.code, a); }
     const own = await loadOwners().catch(() => null);
-    const hold = holdings((own?.rows ?? []).map((x) => ({ c: x.c, i: x.i, s: x.s, sh: x.sh, pct: x.pct })));
+    const ownIn = (own?.rows ?? []).map((x) => ({ c: x.c, i: x.i, s: x.s, sh: x.sh, pct: x.pct, psh: x.psh, ppct: x.ppct }));
+    const hold = holdings(ownIn);
+    const mv = moversOf(ownIn);
     const av = new Map(r.px.map((p) => [p.code, p.vol.slice(-20).reduce((s, x) => s + x, 0) / 20]));
-    const rows = gabung(scanBarang(r.px, m), hold, av).sort((a, b) => Math.abs(b.val20) - Math.abs(a.val20));
+    const rows = gabung(scanBarang(r.px, m), hold, av, mv).sort((a, b) => Math.abs(b.val20) - Math.abs(a.val20));
     return { rows, flowDays: days.length, ownerDate: own?.date ?? null, withOwners: rows.filter((x) => x.hold).length, asOf: Date.now() };
   });
   return NextResponse.json({ status: "ready", ...out.value });

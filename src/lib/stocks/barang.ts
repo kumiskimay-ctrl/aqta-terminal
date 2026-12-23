@@ -45,15 +45,15 @@ export function hitungBarang(p: Px, flow: FlowRow[], minValue = 2e9): BarangRow 
   const label: BarangLabel = pct20 > 0.15 ? "Menumpuk" : pct20 < -0.15 ? "Melepas" : "Seimbang";
   const agree = Math.sign(net20) === Math.sign(net60) && net20 !== 0;
   const strength = Math.min(1, Math.abs(pct20) / 0.5) * (agree ? 1 : 0.6);
-  const note = label === "Seimbang" ? "Volume hari naik dan turun relatif seimbang." : `${label === "Menumpuk" ? "Volume hari naik" : "Volume hari turun"} mendominasi ${Math.abs(pct20 * 100).toFixed(0)}% dari total volume 20 hari${agree ? ", arah sama dengan 60 hari" : ", tetapi tidak searah dengan 60 hari"}.`;
+  const note = label === "Seimbang" ? "Volume saat harga naik dan saat harga turun hampir sama, jadi belum ada sisi yang unggul." : `Dalam 20 hari terakhir, volume saat harga ${label === "Menumpuk" ? "naik" : "turun"} lebih besar ${Math.abs(pct20 * 100).toFixed(0)}% dari total volume${agree ? "; arahnya sama dengan 60 hari terakhir" : ", tetapi berbeda dengan arah 60 hari terakhir"}.`;
   const ret20 = p.c[i] / p.c[i - 20] - 1;
   const foreignAgree = foreignLot20 == null || label === "Seimbang" ? null : Math.sign(foreignLot20) === Math.sign(net20);
   const confirms = (agree ? 1 : 0) + (foreignAgree ? 1 : 0);
   const power: BarangRow["power"] = label === "Seimbang" ? "Lemah" : Math.abs(pct20) >= 0.3 && confirms >= 1 ? "Kuat" : Math.abs(pct20) >= 0.2 || confirms >= 1 ? "Sedang" : "Lemah";
   const up = ret20 > 0.02, dn = ret20 < -0.02;
-  const indikasi = label === "Seimbang" ? "Belum ada pihak yang dominan; tunggu arah yang lebih jelas."
-    : label === "Menumpuk" ? (up ? "Harga naik sambil ditumpuk: minat beli sehat, tren didukung volume." : dn ? "Harga turun tetapi barang diserap: kemungkinan ada yang menampung di bawah. Tunggu harga berhenti turun." : "Harga datar tetapi barang diserap: pola penyerapan diam-diam.")
-    : (up ? "Harga naik sambil barang dilepas: waspada distribusi, ada yang menjual ke harga tinggi." : dn ? "Harga turun dan barang dilepas: tekanan jual masih berjalan." : "Harga datar tetapi barang dilepas: ada yang keluar pelan-pelan.");
+  const indikasi = label === "Seimbang" ? "Pembeli dan penjual masih berimbang. Belum ada arah yang jelas, tunggu dulu."
+    : label === "Menumpuk" ? (up ? "Harga naik dan lebih banyak yang membeli. Kenaikan didukung pembeli, kondisi sehat." : dn ? "Harga turun, tapi pembeli justru banyak menampung. Bisa jadi ada yang mencicil beli di harga bawah; tunggu harga berhenti turun." : "Harga tidak banyak bergerak, tapi pembeli terus menyerap saham. Pembelian pelan-pelan.")
+    : (up ? "Harga naik, tapi lebih banyak yang menjual. Hati-hati, bisa jadi ada yang jual ke harga tinggi." : dn ? "Harga turun dan penjual masih dominan. Tekanan jual belum selesai." : "Harga tidak banyak bergerak, tapi penjual terus keluar pelan-pelan.");
   return { code: p.code, sector: p.sector, price, label, net20, net60, pct20, val20: net20 * LOT * price, foreignLot20, otherLot20, series, strength, ret20, agree60: agree, foreignAgree, power, indikasi, note };
 }
 
@@ -61,7 +61,23 @@ export function scanBarang(px: Px[], flowBy: Map<string, FlowRow[]>): BarangRow[
   return px.map((p) => hitungBarang(p, flowBy.get(p.code) ?? [])).filter((x): x is BarangRow => !!x);
 }
 
-export interface OwnerIn { c: string; i: string; s: "L" | "A" | ""; sh: number; pct: number | null }
+export interface OwnerIn { c: string; i: string; s: "L" | "A" | ""; sh: number; pct: number | null; psh?: number | null; ppct?: number | null }
+/** Perubahan pemegang >5% antara dua laporan KSEI: siapa menambah, mengurangi, masuk, atau keluar. */
+export interface Mover { i: string; s: string; kind: "BARU" | "NAIK" | "TURUN" | "KELUAR"; pct: number | null; dPct: number; dSh: number }
+export function moversOf(rows: OwnerIn[]): Map<string, Mover[]> {
+  const out = new Map<string, Mover[]>();
+  for (const r of rows) {
+    const cur = r.pct != null && r.pct > 0 ? r.pct : 0, prev = r.ppct != null && r.ppct > 0 ? r.ppct : 0;
+    const sh = r.sh > 0 ? r.sh : 0, psh = r.psh != null && r.psh > 0 ? r.psh : 0;
+    if (!cur && !prev) continue;
+    const dPct = cur - prev, dSh = sh - psh;
+    const kind: Mover["kind"] | null = !prev && cur ? "BARU" : prev && !cur ? "KELUAR" : Math.abs(dPct) < 0.005 && dSh === 0 ? null : dSh > 0 || (dSh === 0 && dPct > 0) ? "NAIK" : "TURUN";
+    if (!kind) continue;
+    const a = out.get(r.c) ?? []; a.push({ i: r.i, s: r.s, kind, pct: cur || null, dPct, dSh }); out.set(r.c, a);
+  }
+  for (const a of out.values()) a.sort((x, y) => Math.abs(y.dPct) - Math.abs(x.dPct));
+  return out;
+}
 export interface Holding { code: string; holders: { i: string; s: string; pct: number; sh: number }[]; lockedPct: number; foreignPct: number; floatPct: number; shares: number | null }
 /** Peta pembagian saham dari laporan pemegang >5% (KSEI). Sisa = batas atas saham beredar publik (pemegang 1-5% belum terhitung). */
 export function holdings(rows: OwnerIn[]): Map<string, Holding> {
@@ -77,8 +93,8 @@ export function holdings(rows: OwnerIn[]): Map<string, Holding> {
   return out;
 }
 
-export interface BarangFull extends BarangRow { hold: Holding | null; floatShares: number | null; absorbedPctFloat: number | null; daysToAbsorb: number | null; verdict: string; tone: "up" | "down" | "warn" | "dim" }
-export function gabung(rows: BarangRow[], hold: Map<string, Holding>, avgVolShares: Map<string, number>): BarangFull[] {
+export interface BarangFull extends BarangRow { movers: Mover[]; hold: Holding | null; floatShares: number | null; absorbedPctFloat: number | null; daysToAbsorb: number | null; verdict: string; tone: "up" | "down" | "warn" | "dim" }
+export function gabung(rows: BarangRow[], hold: Map<string, Holding>, avgVolShares: Map<string, number>, mv: Map<string, Mover[]> = new Map()): BarangFull[] {
   return rows.map((r) => {
     const h = hold.get(r.code) ?? null;
     const floatShares = h && h.shares ? (h.shares * h.floatPct) / 100 : null;
@@ -88,11 +104,11 @@ export function gabung(rows: BarangRow[], hold: Map<string, Holding>, avgVolShar
     let verdict = "Belum cukup data pembagian saham.", tone: BarangFull["tone"] = "dim";
     if (h && h.shares) {
       const tight = h.floatPct < 30, acc = r.label === "Menumpuk", rel = r.label === "Melepas";
-      if (acc && tight) { verdict = `Barang menipis: pemegang besar menahan ${h.lockedPct.toFixed(0)}% dan volume 20 hari condong ke pembelian.`; tone = "up"; }
-      else if (acc) { verdict = `Ada penumpukan; sisa barang beredar masih sekitar ${h.floatPct.toFixed(0)}% (batas atas).`; tone = "up"; }
-      else if (rel) { verdict = `Barang sedang dilepas ke pasar; pemegang besar memegang ${h.lockedPct.toFixed(0)}%.`; tone = "down"; }
-      else { verdict = `Seimbang; ${h.lockedPct.toFixed(0)}% dipegang pemegang besar, ${h.floatPct.toFixed(0)}% beredar (batas atas).`; tone = "warn"; }
+      if (acc && tight) { verdict = `Pembeli unggul, dan pemegang besar menggenggam ${h.lockedPct.toFixed(0)}% saham, jadi yang tersisa untuk dibeli di pasar sedikit.`; tone = "up"; }
+      else if (acc) { verdict = `Pembeli unggul. Saham yang beredar di publik masih sekitar ${h.floatPct.toFixed(0)}% (paling banyak).`; tone = "up"; }
+      else if (rel) { verdict = `Penjual unggul. Pemegang besar masih memegang ${h.lockedPct.toFixed(0)}%.`; tone = "down"; }
+      else { verdict = `Seimbang. ${h.lockedPct.toFixed(0)}% dipegang pemegang besar, ${h.floatPct.toFixed(0)}% beredar di publik (paling banyak).`; tone = "warn"; }
     }
-    return { ...r, hold: h, floatShares, absorbedPctFloat, daysToAbsorb, verdict, tone };
+    return { ...r, movers: mv.get(r.code) ?? [], hold: h, floatShares, absorbedPctFloat, daysToAbsorb, verdict, tone };
   });
 }

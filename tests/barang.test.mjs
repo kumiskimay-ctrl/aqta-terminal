@@ -21,3 +21,15 @@ test("indikasi dan kekuatan terisi, asing berlawanan terdeteksi", () => {
   const r = hitungBarang(px(true), f);
   assert.ok(["Kuat", "Sedang", "Lemah"].includes(r.power)); assert.ok(r.indikasi.length > 10); assert.equal(r.foreignAgree, false);
 });
+
+import { moversOf } from "../src/lib/stocks/barang.ts";
+test("moversOf: baru, naik, turun, keluar terdeteksi dan diurut menurut besar perubahan", () => {
+  const m = moversOf([
+    { c: "AAAA", i: "Baru", s: "L", sh: 100, pct: 6, psh: null, ppct: null },
+    { c: "AAAA", i: "Naik", s: "A", sh: 200, pct: 12, psh: 100, ppct: 6 },
+    { c: "AAAA", i: "Turun", s: "L", sh: 50, pct: 5.5, psh: 100, ppct: 9 },
+    { c: "AAAA", i: "Keluar", s: "L", sh: 0, pct: null, psh: 80, ppct: 7 },
+    { c: "AAAA", i: "Sama", s: "L", sh: 10, pct: 8, psh: 10, ppct: 8 },
+  ]).get("AAAA");
+  assert.deepEqual(m.map((x) => [x.i, x.kind]), [["Naik", "NAIK"], ["Keluar", "KELUAR"], ["Baru", "BARU"], ["Turun", "TURUN"]]);
+});

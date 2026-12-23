@@ -1,0 +1,27 @@
+name: idx-harian
+
+# Gratis, tanpa AI. Langkah A/B/C dari scripts/collector/idx-harian.mjs memakai Chromium di runner GitHub.
+# Catatan: IP datacenter bisa ditolak Cloudflare di idx.co.id. Bila begitu skrip berhenti (kode 3) dan tidak melewati verifikasi;
+# jalankan dari komputer sendiri sebagai cadangan (lihat scripts/collector/README.md).
+# Jadwal UTC: 18.40 WIB = 11.40 UTC, Senin-Jumat.
+on:
+  schedule:
+    - cron: "40 11 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pasang Playwright
+        run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - name: Jalankan A, B, C
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: node scripts/collector/idx-harian.mjs

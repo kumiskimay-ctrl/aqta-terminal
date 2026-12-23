@@ -34,6 +34,21 @@ export function Overview({ coin }: { coin: string }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {(() => {
+        const f = totals.funding;
+        const pts: { t: string; c: string }[] = [];
+        if (f != null) pts.push(f > 0.0003 ? { t: "Funding tinggi: pembeli long ramai, rawan koreksi.", c: "text-down" } : f < -0.0001 ? { t: "Funding negatif: short ramai, rawan lonjakan balik.", c: "text-up" } : { t: "Funding normal: posisi relatif seimbang.", c: "text-fg-dim" });
+        if (longPct != null) pts.push(longPct > 65 ? { t: `${longPct.toFixed(0)}% akun long: terlalu searah.`, c: "text-down" } : longPct < 40 ? { t: `${(100 - longPct).toFixed(0)}% akun short: terlalu searah.`, c: "text-up" } : { t: "Long dan short cukup berimbang.", c: "text-fg-dim" });
+        if (data.coinbasePremium != null) pts.push(data.coinbasePremium >= 0 ? { t: "Pembeli AS lebih agresif.", c: "text-up" } : { t: "Tekanan jual dari AS.", c: "text-down" });
+        return pts.length ? (
+          <div className="rounded-2xl bg-gradient-to-br from-tick/10 to-transparent px-5 py-4">
+            <p className="text-[13px] font-semibold">Kesimpulan cepat {coin}</p>
+            <ul className="mt-2 grid gap-1.5 md:grid-cols-3">
+              {pts.map((x) => (<li key={x.t} className={`text-[13px] leading-relaxed ${x.c}`}>• {x.t}</li>))}
+            </ul>
+          </div>
+        ) : null;
+      })()}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi label={`Harga ${coin} perp`} value={`$${price(data.venues[0]?.price ?? null)}`} sub={<Delta value={data.venues[0]?.ch24h} />} accent="text-tick" />
         <Kpi label="Open interest (gabungan)" value={usd(totals.oi)} sub={`${data.venues.length} bursa`} />
@@ -55,7 +70,7 @@ export function Overview({ coin }: { coin: string }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px]">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wide text-fg-dim">
+              <tr className="text-[12px] text-fg-dim">
                 <th className="px-4 py-2 text-left font-medium">Bursa</th>
                 <th className="px-4 py-2 text-right font-medium">Harga</th>
                 <th className="px-4 py-2 text-right font-medium">Funding 8j</th>
@@ -66,8 +81,8 @@ export function Overview({ coin }: { coin: string }) {
             </thead>
             <tbody>
               {data.venues.map((v) => (
-                <tr key={v.venue} className="border-t border-line/50">
-                  <td className="px-4 py-2.5 font-medium">{v.venue}</td>
+                <tr key={v.venue} className="border-t border-line/30 hover:bg-raised/30">
+                  <td className="px-4 py-3 text-[14px] font-semibold">{v.venue}</td>
                   <td className="px-4 py-2.5 text-right font-mono">${price(v.price)}</td>
                   <td className={`px-4 py-2.5 text-right font-mono ${fcls(v.funding)}`}>{fpct(v.funding)}</td>
                   <td className="px-4 py-2.5 text-right font-mono">{usd(v.oiUsd)}</td>

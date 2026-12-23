@@ -10,27 +10,35 @@ type Period = "ch1h" | "ch24h" | "ch7d" | "ch30d";
 
 function List({ title, rows, period, tone }: { title: string; rows: MarketRow[]; period: Period; tone: "up" | "down" }) {
   const open = useCoinNav();
+  const max = Math.max(1, ...rows.map((r) => Math.abs((r[period] as number) ?? 0)));
+  const bar = tone === "up" ? "bg-up/70" : "bg-down/70";
   return (
     <Panel title={title} meta={`${rows.length} koin`} className="min-w-0">
-      <ul className="divide-y divide-line/50">
-        {rows.map((r, i) => (
-          <li key={r.id}>
-            <button type="button" onClick={() => open(r)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-raised/60">
-              <span className="w-5 text-right font-mono text-[11px] text-fg-faint">{i + 1}</span>
-              <CoinIcon src={r.image} symbol={r.symbol} size={24} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{r.name}</span>
-                <span className="block font-mono text-[11px] uppercase text-fg-dim">
-                  {r.symbol} · vol {usd(r.volume)}
+      <ul className="flex flex-col gap-1 p-2">
+        {rows.map((r, i) => {
+          const v = (r[period] as number | null) ?? 0;
+          return (
+            <li key={r.id}>
+              <button type="button" onClick={() => open(r)} className="group grid w-full grid-cols-[1.6rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-raised/60">
+                <span className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold ${i < 3 ? (tone === "up" ? "bg-up/15 text-up" : "bg-down/15 text-down") : "bg-raised text-fg-faint"}`}>{i + 1}</span>
+                <CoinIcon src={r.image} symbol={r.symbol} size={30} />
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-semibold">{r.name}</span>
+                  <span className="mt-1 block h-1 overflow-hidden rounded-full bg-raised">
+                    <span className={`block h-full rounded-full ${bar}`} style={{ width: `${Math.max(4, (Math.abs(v) / max) * 100)}%` }} />
+                  </span>
+                  <span className="mt-1 block text-[11.5px] text-fg-dim">
+                    {r.symbol.toUpperCase()} · volume {usd(r.volume)}
+                  </span>
                 </span>
-              </span>
-              <span className="text-right">
-                <span className="block font-mono">${price(r.price)}</span>
-                <Delta value={r[period] as number | null} className={`text-[12px] ${tone === "up" ? "" : ""}`} />
-              </span>
-            </button>
-          </li>
-        ))}
+                <span className="text-right">
+                  <Delta value={r[period] as number | null} className="text-[13px]" />
+                  <span className="mt-1 block font-mono text-[12px] text-fg-dim">${price(r.price)}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </Panel>
   );

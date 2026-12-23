@@ -20,9 +20,9 @@ export function Trending() {
               key={c.id}
               type="button"
               onClick={() => open(c)}
-              className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-raised/40 p-3 text-left transition hover:border-line-strong hover:bg-raised"
+              className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-gradient-to-br from-raised/70 to-raised/20 p-4 text-left transition hover:from-raised hover:to-raised/40"
             >
-              <span className="font-mono text-[11px] text-fg-faint">#{i + 1}</span>
+              <span className="grid size-6 place-items-center rounded-full bg-tick/15 text-[11px] font-semibold text-tick">{i + 1}</span>
               <CoinIcon src={c.thumb} symbol={c.symbol} size={32} />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{c.name}</span>
@@ -46,9 +46,9 @@ export function Trending() {
         </div>
       </Panel>
       <Panel title="Sektor trending" meta="CoinGecko">
-        <ul className="divide-y divide-line/50">
+        <ul className="flex flex-col gap-1 p-2">
           {data.categories.map((k) => (
-            <li key={k.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li key={k.id} className="flex items-center justify-between gap-3 rounded-xl px-3 py-3 hover:bg-raised/50">
               <span className="min-w-0">
                 <span className="block truncate font-medium">{k.name}</span>
                 <span className="block text-[11px] text-fg-dim">{k.coins ?? "–"} koin</span>

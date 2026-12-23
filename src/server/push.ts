@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { rDel, rGet, rSadd, rSet, rSmembers, rMget } from "./redis";
 
 /** Notifikasi latar belakang (Web Push). Satu langganan per perangkat; preferensi dan alert harga disimpan di server. */
@@ -23,7 +23,7 @@ export const hashOf = (endpoint: string) => createHash("sha256").update(endpoint
 
 export const vapidReady = () => !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 function init() {
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://aquant-labs.vercel.app", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+  setVapidDetails(process.env.VAPID_SUBJECT || "https://aquant-labs.vercel.app", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
 }
 
 const num = (v: unknown, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
@@ -74,6 +74,6 @@ export async function loadSubs(): Promise<[string, PushSub][]> {
 /** Kirim satu notifikasi. Mengembalikan false bila langganan sudah mati (harus dihapus). */
 export async function sendPush(s: PushSub, payload: { title: string; body: string; url: string; tag: string }): Promise<boolean> {
   init();
-  try { await webpush.sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "normal" }); return true; }
+  try { await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "normal" }); return true; }
   catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) return false; return true; }
 }

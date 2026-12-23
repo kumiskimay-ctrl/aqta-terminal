@@ -13,7 +13,7 @@ export interface PushSub {
   sub: { endpoint: string; keys: { p256dh: string; auth: string } };
   prefs: PushPrefs;
   alerts: PushAlert[];
-  seen: { whaleT: number; posT: number; buzzAt: number; last: Record<string, number> };
+  seen: { whaleT: number; posT: number; buzzAt: number; last: Record<string, number>; day?: { d: string; whale: number; buzz: number } };
   created: number;
 }
 

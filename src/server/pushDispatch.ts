@@ -3,6 +3,7 @@ import { ensureWhaleWatcher, whaleSnapshot } from "@/server/whales";
 import { GET as pricesGET } from "@/app/api/analyst/prices/route";
 import { GET as buzzGET } from "@/app/api/buzz/route";
 import type { BuzzData } from "@/app/api/buzz/route";
+import { BUZZ_GAP, DAILY_MAX, WHALE_GAP, buzzImportant, todayCount, whaleThreshold, type DayCount } from "@/server/pushPolicy";
 import { removeSub, saveSub, sendPush, type PushSub } from "@/server/push";
 
 const GAP = 15 * 60_000;
@@ -27,15 +28,23 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
     } catch { /* lewati */ }
   }
 
+  // Ambang "janggal": hanya transaksi/posisi yang masuk 5% terbesar di antara kejadian terbaru (dan di atas lantai nominal).
+  const tradeUsd = events.filter((e) => e.kind !== "position").map((e) => e.usd);
+  const posUsd = events.filter((e) => e.kind === "position").map((e) => e.usd);
+
   let sent = 0;
   const work = async ([h, s]: [string, PushSub]) => {
     let dead = false;
     let dirty = false;
-    const push = async (kind: string, title: string, body: string, url: string, gap = GAP) => {
+    // Kuota harian (WIB): whale + posisi berbagi 5 per hari, berita 5 per hari. Alert harga buatan sendiri tidak dibatasi.
+    const day: DayCount = todayCount(s.seen.day, now);
+    const quota = (bucket: "whale" | "buzz") => day[bucket] < DAILY_MAX;
+    const push = async (kind: string, title: string, body: string, url: string, gap = GAP, bucket?: "whale" | "buzz") => {
       if (dead || now - (s.seen.last[kind] ?? 0) < gap) return false;
+      if (bucket && !quota(bucket)) return false;
       const ok = await sendPush(s, { title, body, url, tag: `aqta-${kind}` });
       if (!ok) { dead = true; return false; }
-      s.seen.last[kind] = now; dirty = true; sent++; return true;
+      s.seen.last[kind] = now; if (bucket) day[bucket]++; s.seen.day = day; dirty = true; sent++; return true;
     };
 
     // Alert harga: kirim segera (jeda pendek), lalu hapus alert yang sudah tercapai.
@@ -47,24 +56,29 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
     }
 
     if (s.prefs.whale.on) {
-      const ev = events.filter((e) => e.t > s.seen.whaleT && e.kind !== "position" && e.usd >= s.prefs.whale.minUsd);
-      if (ev.length) {
+      const min = whaleThreshold(tradeUsd, s.prefs.whale.minUsd);
+      const ev = events.filter((e) => e.t > s.seen.whaleT && e.kind !== "position" && e.usd >= min);
+      if (ev.length && !quota("whale")) { s.seen.whaleT = Math.max(...ev.map((e) => e.t)); dirty = true; }
+      else if (ev.length) {
         const top = ev.reduce((a, b) => (b.usd > a.usd ? b : a));
-        if (await push("whale", `${ev.length} transaksi whale baru`, `Terbesar: ${top.coin} ${usd(top.usd)} (${top.title.slice(0, 60)})`, "/alerts?tab=feed")) s.seen.whaleT = Math.max(...ev.map((e) => e.t));
+        if (await push("whale", ev.length > 1 ? `${ev.length} transaksi whale besar` : "Transaksi whale besar", `${top.coin} ${usd(top.usd)}: ${top.title.slice(0, 70)}`, "/alerts?tab=feed", WHALE_GAP, "whale")) s.seen.whaleT = Math.max(...ev.map((e) => e.t));
       }
     }
     if (s.prefs.positions.on) {
-      const ev = events.filter((e) => e.t > s.seen.posT && e.kind === "position" && e.usd >= s.prefs.positions.minUsd);
-      if (ev.length) {
+      const min = whaleThreshold(posUsd, s.prefs.positions.minUsd);
+      const ev = events.filter((e) => e.t > s.seen.posT && e.kind === "position" && e.usd >= min);
+      if (ev.length && !quota("whale")) { s.seen.posT = Math.max(...ev.map((e) => e.t)); dirty = true; }
+      else if (ev.length) {
         const top = ev.reduce((a, b) => (b.usd > a.usd ? b : a));
-        if (await push("pos", `${ev.length} perubahan posisi whale`, `${top.title.slice(0, 90)} (${usd(top.usd)})`, "/alerts?tab=positions")) s.seen.posT = Math.max(...ev.map((e) => e.t));
+        if (await push("pos", ev.length > 1 ? `${ev.length} perubahan posisi whale besar` : "Perubahan posisi whale besar", `${top.title.slice(0, 90)} (${usd(top.usd)})`, "/alerts?tab=positions", WHALE_GAP, "whale")) s.seen.posT = Math.max(...ev.map((e) => e.t));
       }
     }
     if (s.prefs.buzz.on) {
-      const fresh = buzz.filter((b) => b.at > s.seen.buzzAt && (b.people.length > 0 || b.tags.includes("Listing") || b.tags.includes("Hack")));
-      if (fresh.length) {
+      const fresh = buzz.filter((b) => b.at > s.seen.buzzAt && buzzImportant(b));
+      if (fresh.length && !quota("buzz")) { s.seen.buzzAt = Math.max(...fresh.map((b) => b.at)); dirty = true; }
+      else if (fresh.length) {
         const f = fresh[0];
-        if (await push("buzz", `${fresh.length} kabar influencer baru`, f.title.slice(0, 120), "/alerts?tab=buzz")) s.seen.buzzAt = Math.max(...fresh.map((b) => b.at));
+        if (await push("buzz", fresh.length > 1 ? `${fresh.length} kabar penting` : "Kabar penting", f.title.slice(0, 120), "/alerts?tab=buzz", BUZZ_GAP, "buzz")) s.seen.buzzAt = Math.max(...fresh.map((b) => b.at));
       }
     }
     // Tulis ke Redis hanya bila ada yang berubah (mengirim, alert tercapai) supaya 1000+ pelanggan tidak membanjiri kuota gratis.

@@ -61,7 +61,7 @@ export function PushPanel() {
         <div className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
           {sw("Transaksi whale", prefs.whale.on, (b) => ({ ...prefs, whale: { ...prefs.whale, on: b } }))}
           {sw("Perubahan posisi whale", prefs.positions.on, (b) => ({ ...prefs, positions: { ...prefs.positions, on: b } }))}
-          {sw("Buzz influencer", prefs.buzz.on, (b) => ({ ...prefs, buzz: { on: b } }))}
+          {sw("Berita penting", prefs.buzz.on, (b) => ({ ...prefs, buzz: { on: b } }))}
           <label className="flex items-center gap-2 text-[13px]">Nilai minimal
             <select className="input h-8" value={prefs.whale.minUsd} disabled={busy} onChange={(e) => { const n = Number(e.target.value); void apply({ ...prefs, whale: { ...prefs.whale, minUsd: n }, positions: { ...prefs.positions, minUsd: n } }); }}>
               {LEVELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -69,6 +69,7 @@ export function PushPanel() {
           </label>
         </div>
       )}
+      <p className="mt-2 text-[11.5px] text-fg-faint">Anti-spam: whale dan posisi hanya dikirim bila nilainya minimal $10 juta dan termasuk 5% terbesar belakangan ini (janggal), maksimal 5 notifikasi per hari. Berita maksimal 5 per hari dan hanya yang penting (peretasan, listing, atau dibahas banyak tokoh). Hari dihitung menurut WIB.</p>
       <p className="mt-2 text-[11.5px] text-fg-faint">Alert harga dari menu Tools ikut terkirim otomatis begitu notifikasi ini aktif.</p>
     </div>
   );

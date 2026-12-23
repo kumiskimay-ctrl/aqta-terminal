@@ -20,7 +20,7 @@ const MONTHS: Record<string, string> = {
   january: "01", february: "02", march: "03", may: "05", june: "06", july: "07", august: "08", october: "10", december: "12",
 };
 
-/** "808.353" → 808353, "-31.420" → -31420. Titik = pemisah ribuan (format Indonesia). */
+/** "808.353" atau "808,353" → 808353. Jumlah SID selalu bilangan bulat, jadi titik dan koma keduanya pemisah ribuan (emiten memakai format berbeda). */
 const intId = (s: string): number | null => {
   const n = Number(s.replace(/[.,]/g, ""));
   return Number.isFinite(n) ? n : null;
@@ -31,7 +31,7 @@ const pctId = (s: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-const SID_ID = /Jumlah\s+Pemegang\s+Saham\s+Nasabah\s+Pemilik\s+SID\s+Bulan\s+Sebelumnya\s+Bulan\s+Sekarang\s+Perubahan\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)/i;
+const SID_ID = /Jumlah\s+Pemegang\s+Saham\s+Nasabah\s+Pemilik\s+SID\s+Bulan\s+Sebelumnya\s+Bulan\s+Sekarang\s+Perubahan\s+(-?[\d.,]+)\s+(-?[\d.,]+)\s+(-?[\d.,]+)/i;
 const SID_EN = /Number\s+of\s+Shareholders\s+with\s+SID\s+Previous\s+Month\s+Current\s+Month\s+Change\s+(-?[\d.,]+)\s+(-?[\d.,]+)\s+(-?[\d.,]+)/i;
 const FF_ID = /Persentase\s+Saham\s+Free\s+Float\s+(\d[\d.,]*)\s*%\s+(\d[\d.,]*)\s*%/i;
 const PERIOD_ID = /akhir\s+bulan\s+([A-Za-z]+)\s+(\d{4})/i;

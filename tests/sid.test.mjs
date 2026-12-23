@@ -27,3 +27,8 @@ test("sanitizeSid menyaring baris rusak dan bulan salah", () => {
   const s = sanitizeSid({ period: "2026-11", rows: [{ c: "BBCA", prev: 2, cur: 3, ff: 42.4 }, { c: "bbca", cur: 3 }, { c: "GOTO", cur: -1 }, { c: "TLKM", cur: 5, prev: "x", ff: 500 }] });
   assert.deepEqual(s.rows, [{ c: "BBCA", prev: 2, cur: 3, ff: 42.4 }, { c: "TLKM", prev: null, cur: 5, ff: null }]);
 });
+
+test("format koma sebagai pemisah ribuan (HILL)", () => {
+  const r = parseLbre("akhir bulan November 2026 Persentase Saham Free Float 30,68% 30,68% Jumlah Pemegang Saham Nasabah Pemilik SID Bulan Sebelumnya Bulan Sekarang Perubahan 18,648 18,639 -0,009");
+  assert.equal(r.cur, 18639); assert.equal(r.prev, 18648); assert.equal(r.ffPct, 30.68);
+});

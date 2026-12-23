@@ -26,7 +26,7 @@ import { moversOf } from "../src/lib/stocks/barang.ts";
 test("moversOf: baru, naik, turun, keluar terdeteksi dan diurut menurut besar perubahan", () => {
   const m = moversOf([
     { c: "AAAA", i: "Baru", s: "L", sh: 100, pct: 6, psh: null, ppct: null },
-    { c: "AAAA", i: "Naik", s: "A", sh: 200, pct: 12, psh: 100, ppct: 6 },
+    { c: "AAAA", i: "Naik", s: "A", sh: 200, pct: 12, psh: 100, ppct: 4 },
     { c: "AAAA", i: "Turun", s: "L", sh: 50, pct: 5.5, psh: 100, ppct: 9 },
     { c: "AAAA", i: "Keluar", s: "L", sh: 0, pct: null, psh: 80, ppct: 7 },
     { c: "AAAA", i: "Sama", s: "L", sh: 10, pct: 8, psh: 10, ppct: 8 },

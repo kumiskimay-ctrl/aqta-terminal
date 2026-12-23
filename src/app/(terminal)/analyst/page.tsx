@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { AnalystTab } from "@/components/analyst/AnalystTab";
 import { BriefTab } from "@/components/analyst/BriefTab";
 import { ScannerTab } from "@/components/analyst/ScannerTab";
-import { Tabs } from "@/components/ui";
+import { PageIntro, Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
 
 type Tab = "analyst" | "scanner" | "brief";
@@ -14,6 +14,12 @@ const TABS: [Tab, string][] = [
   ["scanner", "Scanner semua pair"],
   ["brief", "Ringkasan AI"],
 ];
+
+const INTRO: Record<string, [string, string, string]> = {
+  analyst: ["AI Analyst", "Analisis AI satu koin yang menafsirkan data harga, derivatif, dan on-chain menjadi ringkasan yang mudah dibaca.", "Baca kesimpulan dulu, lalu cek angka pendukung. AI hanya menafsirkan data yang tersedia."],
+  scanner: ["Scanner semua pair", "Memindai banyak pair sekaligus untuk menemukan kondisi yang menarik.", "Gunakan sebagai penyaring awal, lalu buka koin yang menarik untuk analisis lebih dalam."],
+  brief: ["Ringkasan AI", "Ringkasan kondisi pasar kripto hari ini dalam beberapa kalimat.", "Cocok untuk gambaran cepat sebelum melihat detail."],
+};
 
 function Inner() {
   const { asset, run } = useTerminal();
@@ -30,6 +36,7 @@ function Inner() {
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/analyst?tab=${t}&coin=${coin}`, { scroll: false })} className="self-start max-w-full" />
+      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
       {tab === "analyst" && <AnalystTab initialCoin={coin} />}
       {tab === "scanner" && <ScannerTab onPick={pick} />}
       {tab === "brief" && <BriefTab onPick={pick} />}

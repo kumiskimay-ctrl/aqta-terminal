@@ -9,7 +9,7 @@ import { Options } from "@/components/derivs/Options";
 import { Overview } from "@/components/derivs/Overview";
 import { Grid3x3 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Tabs } from "@/components/ui";
+import { PageIntro, Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
 
 type Tab = "overview" | "heatmap" | "funding" | "liq" | "options";
@@ -20,6 +20,14 @@ const TABS: [Tab, ReactNode][] = [
   ["liq", "Likuidasi"],
   ["options", "Opsi (Deribit)"],
 ];
+
+const INTRO: Record<string, [string, string, string]> = {
+  overview: ["Ringkasan derivatif koin", "Posisi pelaku futures dan opsi untuk satu koin: funding, open interest, dan likuidasi.", "Funding sangat positif berarti pembeli long ramai dan rawan koreksi; negatif sebaliknya."],
+  heatmap: ["Heatmap likuidasi", "Area harga tempat banyak posisi akan terlikuidasi, sering jadi magnet harga.", "Warna terang menandakan likuidasi menumpuk di level harga itu."],
+  funding: ["Funding dan OI lintas bursa", "Perbandingan funding dan open interest antar bursa.", "Perbedaan besar antar bursa bisa menandakan kepadatan posisi di satu sisi."],
+  liq: ["Likuidasi", "Likuidasi paksa long dan short terbaru.", "Lonjakan likuidasi satu sisi sering menandai pembersihan posisi berlebih."],
+  options: ["Opsi (Deribit)", "Pasar opsi: ekspektasi volatilitas dan posisi put/call.", "Put lebih ramai dari call menandakan lindung nilai atau kekhawatiran."],
+};
 
 function Inner() {
   const { asset, run } = useTerminal();
@@ -33,6 +41,7 @@ function Inner() {
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/derivs?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
+      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
         {tab === "overview" && (
           <form
             className="flex items-center gap-2 md:ml-auto"

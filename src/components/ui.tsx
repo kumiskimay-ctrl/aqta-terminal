@@ -176,12 +176,12 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
-                  className={`border-b border-line p-0 text-[11px] font-medium uppercase tracking-wide ${c.align === "right" ? "text-right" : "text-left"} ${c.hideMobile ? "hidden sm:table-cell" : ""} ${c.sticky ? "sticky left-0 z-[2] bg-panel" : ""}`}
+                  className={`border-b border-line p-0 text-[12px] font-medium ${c.align === "right" ? "text-right" : "text-left"} ${c.hideMobile ? "hidden sm:table-cell" : ""} ${c.sticky ? "sticky left-0 z-[2] bg-panel" : ""}`}
                 >
                   <button
                     type="button"
                     onClick={() => setSort({ key: c.key, dir: active ? (sort.dir === 1 ? -1 : 1) : -1 })}
-                    className={`w-full whitespace-nowrap px-3 py-2 hover:text-fg ${c.align === "right" ? "text-right" : "text-left"} ${active ? "text-tick" : "text-fg-dim"}`}
+                    className={`w-full whitespace-nowrap px-3.5 py-2.5 hover:text-fg ${c.align === "right" ? "text-right" : "text-left"} ${active ? "text-tick" : "text-fg-dim"}`}
                   >
                     {c.label}
                     {active ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
@@ -198,12 +198,12 @@ export function DataTable<T>({
               tabIndex={onSelect ? 0 : undefined}
               onClick={onSelect ? () => onSelect(row) : undefined}
               onKeyDown={onSelect ? (e) => e.key === "Enter" && onSelect(row) : undefined}
-              className={`h-10 border-b border-line/50 transition-colors ${onSelect ? "cursor-pointer hover:bg-raised/70 focus-visible:bg-raised" : ""}`}
+              className={`h-12 border-b border-line/40 transition-colors hover:bg-raised/40 ${onSelect ? "cursor-pointer focus-visible:bg-raised" : ""}`}
             >
               {columns.map((c) => (
                 <td
                   key={c.key}
-                  className={`max-w-64 truncate whitespace-nowrap px-3 ${c.align === "right" ? "text-right font-mono text-[12px]" : ""} ${c.hideMobile ? "hidden sm:table-cell" : ""} ${c.sticky ? "sticky left-0 z-[1] bg-panel shadow-[1px_0_0_var(--color-line)] sm:shadow-none" : ""} ${c.className ?? ""}`}
+                  className={`max-w-64 truncate whitespace-nowrap px-3.5 text-[13px] ${c.align === "right" ? "text-right font-medium tabular-nums" : ""} ${c.hideMobile ? "hidden sm:table-cell" : ""} ${c.sticky ? "sticky left-0 z-[1] bg-panel shadow-[1px_0_0_var(--color-line)] sm:shadow-none" : ""} ${c.className ?? ""}`}
                 >
                   {c.render ? c.render(row) : c.value(row)}
                 </td>
@@ -228,14 +228,14 @@ export function Pills<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+    <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto rounded-xl bg-raised/70 p-0.5">
       {options.map(([id, label]) => (
         <button
           key={id}
           type="button"
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className="shrink-0 rounded-full px-3 py-1 text-[12px] whitespace-nowrap text-fg-dim transition hover:bg-raised hover:text-fg aria-pressed:bg-tick aria-pressed:font-semibold aria-pressed:text-canvas"
+          className="shrink-0 rounded-[10px] px-3 py-1.5 text-[12.5px] whitespace-nowrap text-fg-dim transition hover:text-fg aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-tick aria-pressed:shadow"
         >
           {label}
         </button>
@@ -257,7 +257,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" className={`no-scrollbar flex gap-1 overflow-x-auto rounded-xl border border-line bg-panel/80 p-1 ${className}`}>
+    <div role="tablist" className={`no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-line bg-panel/80 p-1 ${className}`}>
       {tabs.map(([id, label]) => (
         <button
           key={id}
@@ -265,7 +265,7 @@ export function Tabs<T extends string>({
           type="button"
           aria-selected={value === id}
           onClick={() => onChange(id)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-raised aria-selected:text-fg aria-selected:shadow-[inset_0_-2px_0_var(--color-tick)]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-tick/15 aria-selected:text-tick"
         >
           {label}
         </button>
@@ -306,8 +306,8 @@ export function Delta({ value, digits = 2, className = "" }: { value: number | n
   if (value == null || !Number.isFinite(value)) return <span className={`text-fg-faint ${className}`}>–</span>;
   const up = value >= 0;
   return (
-    <span className={`font-mono ${up ? "text-up" : "text-down"} ${className}`}>
-      {up ? "▲" : "▼"} {Math.abs(value).toFixed(digits)}%
+    <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums ${up ? "bg-up/10 text-up" : "bg-down/10 text-down"} ${className}`}>
+      <span className="text-[8px]">{up ? "▲" : "▼"}</span>{Math.abs(value).toFixed(digits)}%
     </span>
   );
 }
@@ -366,5 +366,17 @@ export function Kpi({
       <p className={`mt-1 truncate font-mono text-[22px] font-semibold tracking-tight ${accent ?? ""}`}>{value}</p>
       {sub != null && <div className="mt-0.5 truncate text-[11.5px] text-fg-dim">{sub}</div>}
     </div>
+  );
+}
+
+
+/** Kepala halaman seragam: judul, satu kalimat tujuan, dan lipatan cara membaca. */
+export function PageIntro({ title, what, read }: { title: string; what: string; read?: string }) {
+  return (
+    <header className="rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 px-5 py-4">
+      <h1 className="text-[17px] font-semibold">{title}</h1>
+      <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-fg-dim">{what}</p>
+      {read && <details className="mt-2"><summary className="cursor-pointer text-[12px] text-tick hover:underline">Cara membaca</summary><p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-fg-dim">{read}</p></details>}
+    </header>
   );
 }

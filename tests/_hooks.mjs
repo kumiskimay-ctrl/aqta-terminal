@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export async function resolve(spec, ctx, next) {
+  if (spec === "next/headers") return next("next/headers.js", ctx);
   let p = null;
   if (spec.startsWith("@/")) p = path.join(root, "src", spec.slice(2));
   else if ((spec.startsWith("./") || spec.startsWith("../")) && ctx.parentURL?.startsWith("file:")) p = path.resolve(path.dirname(fileURLToPath(ctx.parentURL)), spec);

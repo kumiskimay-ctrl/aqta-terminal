@@ -1,0 +1,26 @@
+name: ai-warm
+
+# Pemanasan analisis AI populer (WIB = UTC+7): sebelum bursa buka dan setelah penutupan, Senin-Jumat.
+# Aman diulang: hasil yang sudah ada tidak memanggil AI lagi. Hanya memakai separuh jatah harian AI.
+on:
+  schedule:
+    - cron: "40 1 * * 1-5"
+    - cron: "50 11 * * 1-5"
+    - cron: "20 12 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Siapkan analisis AI yang sering dibuka
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 120 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL:-https://aquant-labs.vercel.app}/api/cron/ai-warm") || code=000
+          echo "HTTP ${code}: $(head -c 600 body.txt | tr '\n\r' '  ')"
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ]

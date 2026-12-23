@@ -20,7 +20,7 @@ export const aiConfig = () => {
     key: gateway ? "" : provider === "anthropic" ? (process.env.ANTHROPIC_API_KEY ?? "") : (process.env.AI_API_KEY ?? ""),
     base: (gateway ? process.env.AI_GATEWAY_BASE_URL || "https://ai-gateway.vercel.sh/v1" : provider === "anthropic" ? process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com" : process.env.AI_BASE_URL || "").replace(/\/+$/, ""),
     model: process.env.AI_MODEL || (gateway ? "anthropic/claude-haiku-5.5" : provider === "anthropic" ? "claude-haiku-5-5" : ""),
-    userDaily: Math.floor(num(process.env.AI_USER_DAILY_LIMIT, 20)),
+    userDaily: Math.floor(num(process.env.AI_USER_DAILY_LIMIT, free || gateway ? 8 : 20)),
     /** batas panggilan LLM baru per hari untuk seluruh aplikasi; melindungi kuota tingkat gratis. 0 = tanpa batas */
     globalDaily: Math.floor(num(process.env.AI_DAILY_CALL_LIMIT, free || gateway ? 200 : 0)),
     dailyBudgetUsd: num(process.env.AI_DAILY_BUDGET_USD, free ? 1e9 : 2),

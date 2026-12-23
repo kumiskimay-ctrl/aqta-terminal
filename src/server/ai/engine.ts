@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import type { AiMeta, AiResponse, Analysis, Packet } from "@/lib/ai/types";
-import { rGet, rIncrBy, rIncrWindow, rSetEx } from "../redis";
+import { rDel, rGet, rIncrBy, rIncrWindow, rSetEx } from "../redis";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 import { hashEmail } from "../userStore";
 import { aiConfig, aiEnabled, wibDate } from "./config";
 import { callLlm } from "./llm";
@@ -37,7 +39,12 @@ export interface RunOptions {
   packet: Packet;
   task: string;
   ttlSec: number;
+  /** Pemanasan terjadwal: tidak menghabiskan jatah harian pengguna, dan hanya memakai sebagian jatah harian aplikasi. */
+  prewarm?: boolean;
 }
+
+/** Salinan terakhir tanpa memandang perubahan angka kecil (harga bergerak), dipakai bila kuota/anggaran habis atau AI sedang gagal. */
+const lastKey = (o: RunOptions) => `aqta:ai:last:v1:${createHash("sha256").update(`${o.feature}|${o.task}|${o.packet.version}`).digest("hex")}`;
 
 export async function runAnalysis(o: RunOptions): Promise<AiResponse> {
   const key = cacheKey(o.feature, o.task, o.packet);
@@ -52,19 +59,51 @@ export async function runAnalysis(o: RunOptions): Promise<AiResponse> {
 
   const existing = inflight.get(key);
   if (existing) return existing;
-  const p = generate(o, key).finally(() => inflight.delete(key));
+  const p = guarded(o, key).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
 
+/**
+ * Satu panggilan LLM per pertanyaan di seluruh server (kunci Redis); yang lain menunggu hasilnya di cache.
+ * Bila AI gagal atau kuota habis, tampilkan hasil terakhir untuk pertanyaan yang sama (bertanda cached) alih-alih galat.
+ */
+async function guarded(o: RunOptions, key: string): Promise<AiResponse> {
+  let res: AiResponse | null = null;
+  const first = (await rIncrWindow(`${key}:lock`, 60).catch(() => 1)) === 1;
+  if (!first) {
+    for (let i = 0; i < 20 && !res; i++) {
+      await sleep(2000);
+      const hit = await rGet(key).catch(() => null);
+      if (!hit && (await rGet(`${key}:lock`).catch(() => "1")) == null) break; // pemegang kunci sudah selesai/gagal
+      if (hit) { try { const v = JSON.parse(hit) as { analysis: Analysis; meta: AiMeta }; res = { ok: true, analysis: v.analysis, meta: { ...v.meta, cached: true } }; } catch {} }
+    }
+  }
+  if (!res) {
+    res = await generate(o, key);
+    if (!res.ok) await rDel(`${key}:lock`).catch(() => undefined);
+  }
+  if (res.ok) return res;
+  if (res.code === "budget" || res.code === "limit" || res.code === "llm") {
+    const last = await rGet(lastKey(o)).catch(() => null);
+    if (last) { try { const v = JSON.parse(last) as { analysis: Analysis; meta: AiMeta }; return { ok: true, analysis: v.analysis, meta: { ...v.meta, cached: true } }; } catch {} }
+  }
+  return res;
+}
+
 /** Periksa anggaran dan kuota lalu catat satu pemakaian pengguna. null = boleh memanggil LLM. */
-export async function reserveAiCall(userEmail: string): Promise<{ code: "budget" | "limit" | "llm"; message: string } | null> {
+export async function reserveAiCall(userEmail: string, prewarm = false): Promise<{ code: "budget" | "limit" | "llm"; message: string } | null> {
   const c = aiConfig();
   const day = wibDate();
   try {
     const spent = Number((await rGet(`aqta:ai:cost:${day}`)) ?? 0);
     if (usd(spent) >= c.dailyBudgetUsd) return { code: "budget", message: "Anggaran AI harian sudah habis. Coba lagi besok (WIB)." };
     if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= c.globalDaily) return { code: "budget", message: "Kuota panggilan AI harian aplikasi sudah habis. Coba lagi besok (WIB)." };
+    if (prewarm) {
+      // pemanasan hanya boleh memakai separuh jatah harian aplikasi; separuhnya lagi untuk pengguna
+      if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= Math.floor(c.globalDaily / 2)) return { code: "budget", message: "Jatah pemanasan harian habis." };
+      return null;
+    }
     const used = await rIncrWindow(`aqta:ai:user:${hashEmail(userEmail)}:${day}`, 86_400);
     if (used > c.userDaily) return { code: "limit", message: `Batas ${c.userDaily} analisis AI baru per hari sudah tercapai. Hasil yang sudah ada tetap bisa dibuka dari cache.` };
   } catch {
@@ -83,7 +122,7 @@ export async function recordAiCall(feature: AiFeature) {
 
 async function generate(o: RunOptions, key: string): Promise<AiResponse> {
   const c = aiConfig();
-  const blocked = await reserveAiCall(o.user);
+  const blocked = await reserveAiCall(o.user, o.prewarm);
   if (blocked) return { ok: false, ...blocked };
 
   let user = `TUGAS: ${o.task}\n\nPAKET DATA:\n${JSON.stringify({ sumber: o.packet.sources, fakta: o.packet.facts, celah_data: o.packet.gaps })}`;
@@ -108,6 +147,7 @@ async function generate(o: RunOptions, key: string): Promise<AiResponse> {
   const v = verifyAnalysis(analysis, o.packet);
   const meta: AiMeta = { generatedAt: Date.now(), dataAsOf: o.packet.asOf, sources: o.packet.sources, model, cached: false, version: o.packet.version, dropped: v.dropped };
   await rSetEx(key, JSON.stringify({ analysis: v.analysis, meta }), o.ttlSec).catch(() => undefined);
+  await rSetEx(lastKey(o), JSON.stringify({ analysis: v.analysis, meta }), Math.max(o.ttlSec, 2 * 86_400)).catch(() => undefined);
   return { ok: true, analysis: v.analysis, meta };
 }
 

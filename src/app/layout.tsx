@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const ui = Geist({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
-const data = Geist_Mono({ subsets: ["latin"], variable: "--font-data", display: "swap" });
+const ui = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
+const data = JetBrains_Mono({ subsets: ["latin"], variable: "--font-data", display: "swap" });
 
 export const metadata: Metadata = {
   title: "AQUANT CORE",

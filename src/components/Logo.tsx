@@ -10,10 +10,10 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
 export function LogoWordmark({ size = 15 }: { size?: number }) {
   return (
     <span className="leading-none">
-      <span className="block font-medium uppercase text-fg" style={{ fontSize: size, letterSpacing: "0.34em" }}>Aquant</span>
+      <span className="block font-bold uppercase text-fg" style={{ fontSize: size, letterSpacing: "0.42em" }}>Aquant</span>
       <span className="mt-1.5 flex items-center gap-2 text-tick">
-        <span className="h-px w-5 bg-tick/60" />
-        <span className="font-mono text-[8px] font-semibold uppercase tracking-[0.5em]">Core</span>
+        <span className="h-px w-6 bg-tick/70" />
+        <span className="text-[9px] font-bold uppercase tracking-[0.32em]">Core</span>
       </span>
     </span>
   );

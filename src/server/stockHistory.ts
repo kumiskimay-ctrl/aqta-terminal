@@ -8,7 +8,7 @@ const TEMPLATE = () => process.env.YAHOO_CHART_URL || "https://query1.finance.ya
 export async function loadBars(sym: string) {
   return cached(`bars:${sym}`, 6 * 3600_000, async (): Promise<Bars> => {
     const res = await fetch(TEMPLATE().replace("{sym}", encodeURIComponent(sym)), {
-      headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-LABS/1.0)", accept: "application/json" },
+      headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-CORE/1.0)", accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(12_000),
     });

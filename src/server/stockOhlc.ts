@@ -32,7 +32,7 @@ export function loadOhlc(code: string, tf: Tf) {
   const s = SPEC[tf];
   return cached(`ohlc:${code}:${tf}`, s.ttl, async () => {
     const url = TEMPLATE().replace("{sym}", encodeURIComponent(code === "IHSG" ? "^JKSE" : `${code}.JK`)).replace("{range}", s.range).replace("{interval}", s.interval);
-    const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-LABS/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-CORE/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
     if (!res.ok) throw new Error(`sumber grafik menjawab ${res.status}`);
     return parseOhlc(await res.json());
   });

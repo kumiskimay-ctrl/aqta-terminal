@@ -1,5 +1,5 @@
 # Ganti bila domain Anda berbeda. DNS A record harus sudah mengarah ke server. Caddy otomatis memasang HTTPS gratis (Let's Encrypt).
-aquantlabs.id {
+aquantcore.id {
 	encode zstd gzip
 	reverse_proxy aqta:3000
 }

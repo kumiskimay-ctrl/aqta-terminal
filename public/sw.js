@@ -15,6 +15,6 @@ self.addEventListener("notificationclick", (event) => {
 /* Notifikasi latar belakang (Web Push): tampil walau terminal tidak dibuka. */
 self.addEventListener("push", (event) => {
   let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: "AQUANT LABS", body: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(d.title || "AQUANT LABS", { body: d.body || "", tag: d.tag || "aqta", silent: true, icon: "/logo-mark.png", badge: "/logo-mark.png", data: { url: d.url || "/" } }));
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: "AQUANT CORE", body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(d.title || "AQUANT CORE", { body: d.body || "", tag: d.tag || "aqta", silent: true, icon: "/logo-mark.png", badge: "/logo-mark.png", data: { url: d.url || "/" } }));
 });

@@ -1,6 +1,6 @@
 /**
  * Uji beban menu asli. Jalankan dari laptop, SEBELUM PAYWALL dinyalakan dan saat ALLOWED_EMAILS=*.
- *   AUTH_SECRET=... node scripts/uji-beban.mjs https://aquantlabs.id
+ *   AUTH_SECRET=... node scripts/uji-beban.mjs https://aquantcore.id
  * Bertahap 10 -> 42 -> 84 permintaan per detik (42 = perkiraan 500 pengguna). Berhenti bila gagal > 5%.
  * Hanya untuk server milik sendiri.
  */

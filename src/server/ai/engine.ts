@@ -11,7 +11,7 @@ import { parseAnalysis, verifyAnalysis } from "./verify";
 export const AI_FEATURES = ["stock", "news", "disclosure", "forensics", "volume", "sector", "opportunity", "brief", "corpaction", "chat", "promise", "crypto"] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
-const SYSTEM = `Anda analis pasar modal Indonesia untuk AQUANT LABS. Anda menerima PAKET DATA (JSON) yang sudah dihitung oleh sistem.
+const SYSTEM = `Anda analis pasar modal Indonesia untuk AQUANT CORE. Anda menerima PAKET DATA (JSON) yang sudah dihitung oleh sistem.
 ATURAN KETAT:
 1. Gunakan hanya fakta dan angka yang ada di paket data. Jangan menghitung angka baru, jangan membulatkan secara kreatif, jangan mengarang data, kejadian, atau sumber.
 2. Pisahkan tiga hal: "fakta" (kutipan dari paket, wajib menyebut id sumber di "src"), "interpretasi" (penalaran dari fakta, wajib ada "alasan"), dan "prediksi" (spekulatif; beri "keyakinan" rendah/sedang/tinggi dan "syarat" yang bisa membatalkannya).
@@ -23,7 +23,7 @@ Keluarkan HANYA satu objek JSON tanpa teks lain, dengan bentuk:
 {"judul":string,"ringkasan":string,"fakta":[{"t":string,"src":[id sumber]}],"interpretasi":[{"t":string,"alasan":string}],"prediksi":[{"t":string,"keyakinan":"rendah"|"sedang"|"tinggi","syarat":string}],"risiko":[string],"celah_data":[string]}`;
 
 /** Fitur kripto memakai peran analis kripto; aturan ketat (hanya paket data, tanpa janji) tetap sama. */
-const systemFor = (f: AiFeature) => (f === "crypto" ? SYSTEM.replace("Anda analis pasar modal Indonesia untuk AQUANT LABS.", "Anda analis kripto dan derivatif untuk AQUANT LABS.") : SYSTEM);
+const systemFor = (f: AiFeature) => (f === "crypto" ? SYSTEM.replace("Anda analis pasar modal Indonesia untuk AQUANT CORE.", "Anda analis kripto dan derivatif untuk AQUANT CORE.") : SYSTEM);
 
 const inflight = new Map<string, Promise<AiResponse>>();
 const usd = (micro: number) => micro / 1e6;

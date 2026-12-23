@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { paidUntil, planDays, planPrice, paymentReady } from "@/server/billing";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Langganan · AQUANT LABS" };
+export const metadata: Metadata = { title: "Langganan · AQUANT CORE" };
 
 const ERRORS: Record<string, string> = {
   belum: "Pembayaran belum diaktifkan. Hubungi admin.",
@@ -19,7 +19,7 @@ export default async function LanggananPage({ searchParams }: { searchParams: Pr
   const error = ERRORS[(await searchParams).error ?? ""];
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6 text-[14px] text-fg-dim">
-      <h1 className="text-xl font-semibold text-fg">Langganan AQUANT LABS</h1>
+      <h1 className="text-xl font-semibold text-fg">Langganan AQUANT CORE</h1>
       <p>{email}</p>
       {active ? (
         <p className="text-up">Aktif sampai {new Date(until).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "long" })}.</p>

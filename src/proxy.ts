@@ -5,7 +5,7 @@ import { hasAccess, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
 /** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, alur OAuth, dan /api/cron (dijaga CRON_SECRET, bukan sesi). */
-const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/", "/api/cron/", "/api/billing/notify"];
+const PUBLIC = ["/login", "/harga", "/privacy", "/terms", "/api/auth/", "/api/cron/", "/api/billing/notify"];
 /** Tetap bisa dibuka walau langganan belum aktif. */
 const UNPAID_OK = ["/langganan", "/api/billing/checkout"];
 

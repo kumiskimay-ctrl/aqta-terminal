@@ -18,6 +18,6 @@ jobs:
         run: |
           code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 30 --retry 2 --retry-delay 5 \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${APP_URL:-https://aquant-labs.vercel.app}/api/cron/health") || code=000
+            "${APP_URL:-https://aquant-core.vercel.app}/api/cron/health") || code=000
           echo "HTTP ${code}: $(head -c 500 body.txt | tr '\n\r' '  ')"
           [ "$code" -eq 200 ]

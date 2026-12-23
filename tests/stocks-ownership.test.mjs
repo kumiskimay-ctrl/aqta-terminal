@@ -94,3 +94,14 @@ test("PDF KSEI asli bila tersedia: jumlah baris dan nilai kunci", { skip: !fs.ex
   assert.deepEqual([aadi.sl, aadi.tot, aadi.pct], [3200142830, 3200142830, 41.1]);
   assert.ok(s.rows.some((r) => r.c === "ABBA" && r.type === "OT" && r.sc === 282886300));
 });
+
+import { niceName } from "../src/lib/stocks/names.ts";
+test("nama huruf besar diubah ke huruf judul, singkatan dan badan usaha dijaga", () => {
+  assert.equal(niceName("PT GUNA MAKMUR RAYA"), "PT Guna Makmur Raya");
+  assert.equal(niceName("PUKUL RATA KANAN"), "Pukul Rata Kanan");
+  assert.equal(niceName("PT. HAKIMSON GROWTH CAPITAL"), "PT. Hakimson Growth Capital");
+  assert.equal(niceName("ALAMTRI RESOURCES INDONESIA TBK PT"), "Alamtri Resources Indonesia Tbk PT");
+  assert.equal(niceName("IR. T. PERMADI RACHMAT"), "Ir. T. Permadi Rachmat");
+  assert.equal(niceName("DJS KETENAGAKERJAAN PROGRAM JAMINAN HARI TUA"), "DJS Ketenagakerjaan Program Jaminan Hari Tua");
+  assert.equal(niceName("Astra International Tbk"), "Astra International Tbk");
+});

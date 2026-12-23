@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { IDX_STOCKS } from "@/data/idx";
 import { Notice, Panel, useApi } from "@/components/ui";
 import type { Edges, Group, Link } from "@/server/idxGroups";
@@ -15,7 +15,10 @@ export type { Edges };
 /** Conglomerate Mapping: anak usaha emiten dari data resmi IDX, dan hubungan induk-anak antar emiten IDX. */
 export function GroupView() {
   const router = useRouter();
-  const [code, setCode] = useState("ASII");
+  const fromUrl = (useSearchParams().get("kode") ?? "").toUpperCase();
+  const [code, setCode] = useState(NAME.has(fromUrl) ? fromUrl : "ASII");
+  // dibuka dari kartu "Grup usaha" di Detail saham: langsung tampilkan emiten itu, tanpa mencari lagi
+  useEffect(() => { if (NAME.has(fromUrl)) { setCode(fromUrl); setText(""); } }, [fromUrl]);
   const [text, setText] = useState("");
   const { data, error } = useApi<Res>(`/api/stocks/group?code=${code}`, 6 * 3600_000);
   const options = useMemo(() => IDX_STOCKS.map(([c, n]) => `${c} · ${n}`), []);
@@ -24,7 +27,7 @@ export function GroupView() {
 
   const linkRow = (l: Link) => (
     <button key={l.code} type="button" className={CHIP} onClick={() => jump(l.code)}>
-      <span className="font-semibold text-fg">{l.code}</span> <span className="text-fg-dim">{NAME.get(l.code)}</span>{l.pct != null && <span className="ml-1 font-mono text-tick">{l.pct}%</span>}
+      <span className="font-semibold text-fg">{l.code}</span> <span className="text-fg-dim">{NAME.get(l.code)}</span>{l.pct != null && <span className="ml-1 font-semibold tabular-nums text-tick">{l.pct}%</span>}
     </button>
   );
 

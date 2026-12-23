@@ -270,3 +270,14 @@
 .range-thumb::-moz-range-track {
   background: transparent;
 }
+
+
+/* Angka dan data memakai font utama dengan lebar angka seragam (tabular), bukan monospace tebal. Ukuran tidak diubah.
+   Kode, hash, dan kbd tetap monospace. */
+.font-mono {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
+  letter-spacing: -0.005em;
+}
+code, pre, samp, .font-code { font-family: var(--font-mono); font-variant-numeric: normal; letter-spacing: 0; }

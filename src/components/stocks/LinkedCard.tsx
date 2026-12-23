@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Notice, Panel, useApi } from "@/components/ui";
+import { niceName } from "@/lib/stocks/names";
 import type { Linked } from "@/server/stockLinks";
 
 const compact = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
@@ -28,10 +29,19 @@ export function LinkedCard({ code }: { code: string }) {
             {owners ? (
               <>
                 <p className="mb-2 text-[12px] text-fg-dim">Total {owners.totalPct.toFixed(1)}% dipegang investor besar, {owners.foreignPct.toFixed(1)}% di antaranya asing.</p>
-                <ul className="space-y-1 text-[13px]">
-                  {owners.holders.slice(0, 6).map((h) => (
-                    <li key={h.i} className="flex justify-between gap-3"><span className="truncate">{h.i} <span className="text-fg-faint">{h.s === "A" ? "asing" : "lokal"}</span></span><span className="shrink-0 font-mono">{h.pct?.toFixed(2)}%{h.delta ? <span className={`ml-2 ${tone(h.delta)}`}>{sgn(h.delta)}</span> : null}</span></li>
-                  ))}
+                <ul className="space-y-2.5 text-[13px]">
+                  {owners.holders.slice(0, 6).map((h) => {
+                    const top = Math.max(...owners.holders.slice(0, 6).map((x) => x.pct ?? 0), 1);
+                    return (
+                      <li key={h.i}>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate font-medium text-fg" title={h.i}>{niceName(h.i)} <span className={`ml-1 font-normal ${h.s === "A" ? "text-warn" : "text-fg-faint"}`}>{h.s === "A" ? "asing" : "lokal"}</span></span>
+                          <span className="shrink-0 font-semibold tabular-nums">{h.pct?.toFixed(2)}%{h.delta ? <span className={`ml-2 font-normal ${tone(h.delta)}`}>{sgn(h.delta)}</span> : null}</span>
+                        </div>
+                        <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-raised"><div className={`h-full rounded-full ${h.s === "A" ? "bg-warn" : "bg-tick"}`} style={{ width: `${Math.max(2, ((h.pct ?? 0) / top) * 100)}%` }} /></div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             ) : <p className="text-[13px] text-fg-dim">Tidak ada investor tunggal di atas 5% pada berkas terbaru, atau datanya belum masuk.</p>}
@@ -45,10 +55,10 @@ export function LinkedCard({ code }: { code: string }) {
                 <p className="mb-2 text-[12px] text-fg-dim">{group.anak} anak usaha, {group.majority} dimiliki lebih dari 50%.</p>
                 {group.parents.length > 0 && <p className="mb-1 text-[13px]">Induk emiten: {group.parents.map((l) => <button key={l.code} type="button" className={`${CHIP} mr-1`} onClick={() => go(l.code)}>{l.code}{l.pct != null ? ` ${l.pct}%` : ""}</button>)}</p>}
                 {group.listedChildren.length > 0 && <p className="mb-1 text-[13px]">Anak yang juga emiten: {group.listedChildren.map((l) => <button key={l.code} type="button" className={`${CHIP} mr-1`} onClick={() => go(l.code)}>{l.code}{l.pct != null ? ` ${l.pct}%` : ""}</button>)}</p>}
-                <ul className="space-y-1 text-[13px] text-fg-dim">{group.top.slice(0, 3).map((a) => <li key={a.n} className="truncate">{a.n} <span className="font-mono text-fg">{a.p ?? "–"}%</span> · {a.b}</li>)}</ul>
+                <ul className="space-y-1 text-[13px] text-fg-dim">{group.top.slice(0, 3).map((a) => <li key={a.n} className="truncate">{a.n} <span className="font-semibold tabular-nums text-fg">{a.p ?? "–"}%</span> · {a.b}</li>)}</ul>
               </>
             ) : <p className="text-[13px] text-fg-dim">Data grup belum masuk.</p>}
-            <button type="button" className={`${CHIP} mt-2`} onClick={() => router.push("/stocks?tab=grup")}>Buka Peta grup</button>
+            <button type="button" className={`${CHIP} mt-2`} onClick={() => router.push(`/stocks?tab=grup&kode=${code}`)}>Buka Peta grup</button>
           </section>
 
           <section aria-label="Arus asing">

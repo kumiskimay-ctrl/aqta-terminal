@@ -1,0 +1,64 @@
+/** Langganan Web Push di perangkat ini: notifikasi tetap datang walau terminal ditutup. */
+export const PUSH_PREFS_KEY = "aqta:push:prefs:v1";
+export const PUSH_ON_KEY = "aqta:push:on:v1";
+export interface PushPrefsUi {
+  whale: { on: boolean; minUsd: number };
+  positions: { on: boolean; minUsd: number };
+  buzz: { on: boolean };
+}
+export const DEFAULT_PUSH: PushPrefsUi = { whale: { on: true, minUsd: 5_000_000 }, positions: { on: true, minUsd: 5_000_000 }, buzz: { on: true } };
+
+export function pushSupported(): boolean {
+  return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+export const pushIsOn = () => { try { return localStorage.getItem(PUSH_ON_KEY) === "1"; } catch { return false; } };
+
+const b64 = (s: string) => {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+async function reg() {
+  return (await navigator.serviceWorker.getRegistration("/")) ?? (await navigator.serviceWorker.register("/sw.js"));
+}
+function activeAlerts() {
+  try { return JSON.parse(localStorage.getItem("aqta:price-alerts:v1") ?? "[]"); } catch { return []; }
+}
+
+/** Aktifkan atau perbarui. Mengembalikan pesan galat bila gagal. */
+export async function pushEnable(prefs: PushPrefsUi): Promise<string | null> {
+  if (!pushSupported()) return "Browser ini belum mendukung notifikasi latar belakang. Di iPhone, tambahkan terminal ke Layar Utama dulu.";
+  if (Notification.permission === "default") await Notification.requestPermission();
+  if (Notification.permission !== "granted") return "Izin notifikasi ditolak. Aktifkan lewat pengaturan situs di browser.";
+  try {
+    const r = await reg();
+    await navigator.serviceWorker.ready;
+    let sub = await r.pushManager.getSubscription();
+    if (!sub) {
+      const k = await fetch("/api/push/key");
+      if (!k.ok) return "Server belum siap untuk notifikasi latar belakang.";
+      const { key } = (await k.json()) as { key: string };
+      sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    }
+    const res = await fetch("/api/push/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), prefs, alerts: activeAlerts() }) });
+    if (!res.ok) return "Gagal menyimpan langganan. Coba lagi.";
+    localStorage.setItem(PUSH_ON_KEY, "1");
+    localStorage.setItem(PUSH_PREFS_KEY, JSON.stringify(prefs));
+    return null;
+  } catch { return "Gagal mengaktifkan notifikasi latar belakang."; }
+}
+export async function pushDisable(): Promise<void> {
+  try {
+    const r = await navigator.serviceWorker.getRegistration("/");
+    const sub = await r?.pushManager.getSubscription();
+    if (sub) { await fetch("/api/push/sync", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
+  } catch { /* abaikan */ }
+  try { localStorage.removeItem(PUSH_ON_KEY); } catch { /* abaikan */ }
+}
+/** Dipanggil saat alert harga berubah supaya server ikut memantau. */
+export async function pushSyncAlerts(): Promise<void> {
+  if (!pushSupported() || !pushIsOn()) return;
+  let prefs = DEFAULT_PUSH;
+  try { prefs = { ...DEFAULT_PUSH, ...JSON.parse(localStorage.getItem(PUSH_PREFS_KEY) ?? "{}") }; } catch { /* default */ }
+  await pushEnable(prefs);
+}

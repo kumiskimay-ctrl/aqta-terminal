@@ -3,6 +3,7 @@
 import { Bell, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocal } from "@/lib/useLocal";
+import { pushIsOn, pushSyncAlerts } from "@/lib/pushClient";
 import { ALERTS_KEY, type PriceAlert } from "./Alerts";
 
 /** Pemantau alert harga global: berjalan di semua halaman terminal selama ada alert aktif. */
@@ -12,6 +13,8 @@ export function AlertWatcher() {
   const ref = useRef(alerts);
   ref.current = alerts;
   const activeKey = alerts.filter((a) => !a.hit).map((a) => `${a.id}`).join(",");
+
+  useEffect(() => { void pushSyncAlerts(); }, [activeKey]);
 
   useEffect(() => {
     if (!activeKey) return;
@@ -35,7 +38,7 @@ export function AlertWatcher() {
         for (const a of fired) {
           const text = `${a.coin} ${a.dir === "above" ? "naik ke ≥" : "turun ke ≤"} ${a.price} (harga ${a.hitPrice})`;
           setToasts((t) => [...t, { id: a.id, text }]);
-          if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Alert harga AQUANT LABS", { body: text, tag: `alert-${a.id}` });
+          if (!pushIsOn() && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Alert harga AQUANT LABS", { body: text, tag: `alert-${a.id}` });
         }
       } catch {
         /* coba lagi pada putaran berikutnya */

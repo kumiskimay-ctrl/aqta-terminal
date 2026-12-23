@@ -7,6 +7,7 @@ import { Buzz } from "@/components/alerts/Buzz";
 import { LiveFeed } from "@/components/alerts/LiveFeed";
 import { MemeRadar } from "@/components/alerts/MemeRadar";
 import { WhalePositions } from "@/components/alerts/WhalePositions";
+import { PushPanel } from "@/components/alerts/PushPanel";
 import { PageIntro, Tabs } from "@/components/ui";
 
 type Tab = "feed" | "positions" | "memes" | "buzz";
@@ -39,6 +40,7 @@ function Inner() {
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/alerts?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
       {INTRO[tab] && <PageIntro title={(TABS.find(([id]) => id === tab)?.[1] as string | undefined) ?? "Alert"} what={INTRO[tab][0]} read={INTRO[tab][1]} />}
+      <PushPanel />
       {tab === "feed" && <LiveFeed />}
       {tab === "positions" && <WhalePositions />}
       {tab === "memes" && <MemeRadar />}

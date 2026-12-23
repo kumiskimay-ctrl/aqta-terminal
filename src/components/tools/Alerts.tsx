@@ -58,7 +58,7 @@ export function Alerts() {
           </div>
         </div>
         <p className="border-t border-line/70 px-4 py-2.5 text-[11px] leading-relaxed text-fg-dim">
-          Alert dicek tiap 20 detik selama terminal terbuka di browser ini (tab mana pun). Notifikasi muncul sebagai popup browser dan banner di terminal. Jika tab/browser ditutup, alert tidak dipantau.
+          Alert dicek tiap 20 detik selama terminal terbuka di browser ini (tab mana pun). Notifikasi muncul sebagai popup browser dan banner di terminal. Aktifkan "Notifikasi latar belakang" di menu Alert whale supaya alert tetap dikirim walau browser ditutup.
         </p>
       </Panel>
       <Panel title="Daftar alert">

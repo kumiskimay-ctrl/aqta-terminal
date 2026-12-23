@@ -6,15 +6,12 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
   );
 }
 
-/** Tulisan nama: AQUANT berspasi lebar dengan garis tipis dan CORE kecil. */
+/** Tulisan nama: AQUANT tebal dan CORE di lencana hijau, satu baris. */
 export function LogoWordmark({ size = 15 }: { size?: number }) {
   return (
-    <span className="leading-none">
-      <span className="block font-bold uppercase text-fg" style={{ fontSize: size, letterSpacing: "0.42em" }}>Aquant</span>
-      <span className="mt-1.5 flex items-center gap-2 text-tick">
-        <span className="h-px w-6 bg-tick/70" />
-        <span className="text-[9px] font-bold uppercase tracking-[0.32em]">Core</span>
-      </span>
+    <span className="flex items-center gap-2 leading-none" style={{ fontFamily: "var(--font-brand), var(--font-sans)" }}>
+      <span className="font-bold uppercase text-fg" style={{ fontSize: size + 3, letterSpacing: "0.06em" }}>Aquant</span>
+      <span className="rounded bg-tick px-1.5 py-1 font-bold uppercase text-canvas" style={{ fontSize: Math.max(9, Math.round(size * 0.6)), letterSpacing: "0.2em" }}>Core</span>
     </span>
   );
 }

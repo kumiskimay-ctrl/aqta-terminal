@@ -133,18 +133,30 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
         <section>
           <h4 className="font-semibold">Rencana per skenario</h4>
           <p className="mb-2 text-xs text-fg-faint">Skenario turun bersifat kumulatif. Nilai portofolio = BTC pada harga skenario + sisa cash.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-right font-mono">
-              <thead className="text-xs text-fg-faint"><tr><th className="text-left">Skenario</th><th>Harga BTC</th><th className="px-3 text-left">Yang Anda lakukan</th><th>Total BTC</th><th>Rata-rata</th><th>Sisa cash</th><th>Nilai</th><th>vs modal</th></tr></thead>
-              <tbody>
-                {scenarios.map((x) => (
-                  <tr key={x.name} className="border-t border-line/70">
-                    <td className="py-2 text-left font-sans">{x.name}</td><td>${fmt(x.at)}</td><td className="px-3 text-left font-sans text-fg-dim">{x.action}</td><td>{x.q.toFixed(6)}</td><td>{x.avg ? `$${fmt(x.avg)}` : "–"}</td><td>{usd(x.left)}</td><td>{usd(x.value)}</td>
-                    <td className={x.value >= n("capital") ? "text-up" : "text-down"}>{n("capital") ? pc(x.value / n("capital") - 1) : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-col gap-2">
+            {scenarios.map((x) => {
+              const cap = n("capital"); const ret = cap ? x.value / cap - 1 : null; const up = ret != null && ret >= 0;
+              const kind = x.name.startsWith("Turun") ? "down" : x.name.startsWith("Naik") ? "up" : "flat";
+              const dot = kind === "down" ? "bg-down" : kind === "up" ? "bg-up" : "bg-tick";
+              return (
+                <div key={x.name} className="grid gap-3 rounded-xl bg-raised/60 p-3 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,2fr)_auto] md:items-center">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`h-8 w-1 shrink-0 rounded-full ${dot}`} />
+                    <div className="min-w-0"><div className="text-[13.5px] font-semibold leading-tight">{x.name}</div><div className="font-mono text-[12px] text-fg-faint">BTC ${fmt(x.at)}</div></div>
+                  </div>
+                  <p className="text-[12.5px] leading-snug text-fg-dim">{x.action}</p>
+                  <dl className="grid grid-cols-3 gap-2 font-mono text-[12px]">
+                    <div><dt className="font-sans text-[10.5px] uppercase tracking-wide text-fg-faint">Total BTC</dt><dd className="text-[13px] font-semibold">{x.q.toFixed(6)}</dd></div>
+                    <div><dt className="font-sans text-[10.5px] uppercase tracking-wide text-fg-faint">Rata-rata</dt><dd className="text-[13px] font-semibold">{x.avg ? `$${fmt(x.avg)}` : "–"}</dd></div>
+                    <div><dt className="font-sans text-[10.5px] uppercase tracking-wide text-fg-faint">Sisa cash</dt><dd className="text-[13px] font-semibold">{usd(x.left)}</dd></div>
+                  </dl>
+                  <div className="flex items-center justify-between gap-3 md:min-w-[150px] md:flex-col md:items-end md:gap-1">
+                    <div className="text-right"><div className="font-sans text-[10.5px] uppercase tracking-wide text-fg-faint">Nilai</div><div className="font-mono text-[15px] font-semibold">{usd(x.value)}</div></div>
+                    <span className={`rounded-full px-2.5 py-0.5 font-mono text-[12px] font-semibold ${ret == null ? "bg-canvas/50 text-fg-faint" : up ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>{ret == null ? "–" : `${up ? "+" : ""}${pc(ret)}`} <span className="font-sans text-[10.5px] font-normal opacity-70">vs modal</span></span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
         <section className="grid gap-2 md:grid-cols-3">

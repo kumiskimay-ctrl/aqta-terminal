@@ -24,3 +24,10 @@ test("sumber gagal dan memori kosong: pakai salinan terakhir yang berhasil dari 
 test("tanpa salinan sama sekali, galat tetap dilempar", async () => {
   await assert.rejects(cached("uji-tidak-ada", 1000, async () => { throw new Error("gagal"); }), /gagal/);
 });
+
+import { put, peek } from "../src/server/cache.ts";
+test("put menyimpan ke memori dan Redis, peek membacanya kembali", async () => {
+  const at = await put("uji-put", { a: 1 });
+  const r = await peek("uji-put");
+  assert.deepEqual(r.value, { a: 1 }); assert.equal(r.at, at);
+});

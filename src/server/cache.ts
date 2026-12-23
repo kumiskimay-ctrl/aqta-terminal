@@ -68,6 +68,16 @@ export async function cached<T>(key: string, ttlMs: number, load: () => Promise<
   }
 }
 
+/** Simpan nilai langsung (memori + Redis), dipakai penyegar terjadwal. */
+export async function put<T>(key: string, value: T): Promise<number> {
+  const at = Date.now();
+  store.set(key, { at, value });
+  lgWritten.delete(key);
+  const body = JSON.stringify({ at, value });
+  if (body.length <= LG_MAX) await rSetEx(LG(key), body, LG_TTL);
+  return at;
+}
+
 /** Baca nilai tersimpan tanpa memuat ulang: memori dulu, lalu salinan terakhir di Redis. */
 export async function peek<T>(key: string): Promise<{ value: T; at: number } | null> {
   const hit = store.get(key);

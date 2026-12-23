@@ -54,6 +54,7 @@ export function PushPanel() {
         <button type="button" className={`btn ${on ? "" : "btn-primary"}`} disabled={busy || !ok} onClick={toggle}>{on ? "Matikan" : "Aktifkan"}</button>
       </div>
       {!ok && <p className="mt-2 text-[12.5px] text-warn">Browser ini belum mendukung. Di iPhone, buka terminal di Safari, pilih Bagikan, lalu Tambahkan ke Layar Utama, dan aktifkan dari aplikasi itu.</p>}
+      {on && <p className="mt-2 text-[11.5px] text-fg-faint">Jika notifikasi tidak muncul sebagai popup: matikan Do Not Disturb / Focus Assist di Windows (Fokus di macOS) dan pastikan notifikasi browser diizinkan. Notifikasi yang tertahan tetap ada di Notification Center.</p>}
       {test && <p className={`mt-2 text-[12.5px] ${test.ok ? "text-up" : "text-warn"}`}>{test.msg}</p>}
       {msg && <p className="mt-2 text-[12.5px] text-warn">{msg}</p>}
       {on && (

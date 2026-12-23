@@ -1,6 +1,8 @@
 /** Langganan Web Push di perangkat ini: notifikasi tetap datang walau terminal ditutup. */
 export const PUSH_PREFS_KEY = "aqta:push:prefs:v1";
 export const PUSH_ON_KEY = "aqta:push:on:v1";
+export const PUSH_OPTOUT_KEY = "aqta:push:optout:v1";
+export const PUSH_DISMISS_KEY = "aqta:push:dismiss:v1";
 export interface PushPrefsUi {
   whale: { on: boolean; minUsd: number };
   positions: { on: boolean; minUsd: number };
@@ -43,6 +45,7 @@ export async function pushEnable(prefs: PushPrefsUi): Promise<string | null> {
     const res = await fetch("/api/push/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON(), prefs, alerts: activeAlerts() }) });
     if (!res.ok) return "Gagal menyimpan langganan. Coba lagi.";
     localStorage.setItem(PUSH_ON_KEY, "1");
+    localStorage.removeItem(PUSH_OPTOUT_KEY);
     localStorage.setItem(PUSH_PREFS_KEY, JSON.stringify(prefs));
     return null;
   } catch { return "Gagal mengaktifkan notifikasi latar belakang."; }
@@ -53,7 +56,7 @@ export async function pushDisable(): Promise<void> {
     const sub = await r?.pushManager.getSubscription();
     if (sub) { await fetch("/api/push/sync", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
   } catch { /* abaikan */ }
-  try { localStorage.removeItem(PUSH_ON_KEY); } catch { /* abaikan */ }
+  try { localStorage.removeItem(PUSH_ON_KEY); localStorage.setItem(PUSH_OPTOUT_KEY, "1"); } catch { /* abaikan */ }
 }
 /** Dipanggil saat alert harga berubah supaya server ikut memantau. */
 export async function pushSyncAlerts(): Promise<void> {
@@ -83,4 +86,21 @@ export async function pushTest(): Promise<{ ok: boolean; msg: string }> {
     const j = (await r.json()) as { ok?: boolean; error?: string };
     return j.ok ? { ok: true, msg: "Layanan push browser MENERIMA notifikasi uji. Bila belum tampil dalam 10 detik, penyebabnya di perangkat: Windows Pengaturan > Sistem > Notifikasi (aktifkan browser Anda dan matikan Focus Assist), lalu cek chrome://settings/content/notifications." } : { ok: false, msg: j.error ?? "Gagal mengirim notifikasi uji." };
   } catch { return { ok: false, msg: "Tidak bisa menghubungi server." }; }
+}
+
+/**
+ * Pelanggan tidak perlu mengatur apa pun: bila izin sudah diberikan (dan pengguna tidak pernah mematikan),
+ * langganan dibuat atau dipulihkan otomatis tiap terminal dibuka (mis. langganan kedaluwarsa, ganti browser, data dibersihkan).
+ */
+export async function pushAutoHeal(): Promise<void> {
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  try {
+    if (localStorage.getItem(PUSH_OPTOUT_KEY) === "1") return;
+    const r = await navigator.serviceWorker.getRegistration("/");
+    const sub = r ? await r.pushManager.getSubscription() : null;
+    if (pushIsOn() && sub) return;
+    let prefs = DEFAULT_PUSH;
+    try { prefs = { ...DEFAULT_PUSH, ...JSON.parse(localStorage.getItem(PUSH_PREFS_KEY) ?? "{}") }; } catch { /* default */ }
+    await pushEnable(prefs);
+  } catch { /* coba lagi pada kunjungan berikutnya */ }
 }

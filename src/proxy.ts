@@ -6,6 +6,8 @@ import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksP
 /** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, alur OAuth, dan /api/cron (dijaga CRON_SECRET, bukan sesi). */
 const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/", "/api/cron/"];
 
+import { CDN_CACHE, isSharedApi } from "@/lib/sharedApi";
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
@@ -31,6 +33,7 @@ export async function proxy(req: NextRequest) {
       if (eco === "stocks") return NextResponse.redirect(new URL(ECO_META.stocks.home, req.url));
     }
     const res = NextResponse.next({ request: { headers } });
+    if (isSharedApi(req.method, pathname)) res.headers.set("Cache-Control", CDN_CACHE);
     const visited: Ecosystem | null = !isPage ? null : isStocksPath(pathname) ? "stocks" : isCryptoPath(pathname) ? "crypto" : null;
     if (visited && visited !== eco) res.cookies.set(ECO_COOKIE, visited, { httpOnly: true, secure: req.nextUrl.protocol === "https:", sameSite: "lax", path: "/", maxAge: ECO_MAX_AGE });
     return res;

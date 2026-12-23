@@ -50,6 +50,10 @@ export async function rSadd(key: string, member: string): Promise<void> {
   if (redisKind() === "upstash") await remote(["SADD", key, member]);
   else memSets.set(key, (memSets.get(key) ?? new Set()).add(member));
 }
+export async function rSrem(key: string, member: string): Promise<void> {
+  if (redisKind() === "upstash") await remote(["SREM", key, member]);
+  else memSets.get(key)?.delete(member);
+}
 export async function rSmembers(key: string): Promise<string[]> {
   if (redisKind() === "upstash") return (await remote<string[]>(["SMEMBERS", key])) ?? [];
   return [...(memSets.get(key) ?? [])];

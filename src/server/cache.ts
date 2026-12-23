@@ -118,5 +118,5 @@ export function settled<T>(result: PromiseSettledResult<T>): T | null {
 
 export function failure(error: unknown): Response {
   const message = error instanceof Error ? error.message : "sumber data gagal dihubungi";
-  return Response.json({ error: message }, { status: 502 });
+  return Response.json({ error: message }, { status: 502, headers: { "cache-control": "no-store" } });
 }

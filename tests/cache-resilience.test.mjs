@@ -31,3 +31,12 @@ test("put menyimpan ke memori dan Redis, peek membacanya kembali", async () => {
   const r = await peek("uji-put");
   assert.deepEqual(r.value, { a: 1 }); assert.equal(r.at, at);
 });
+
+import { isSharedApi } from "../src/lib/sharedApi.ts";
+test("hanya GET data pasar bersama yang boleh dicache CDN", () => {
+  assert.equal(isSharedApi("GET", "/api/markets"), true);
+  assert.equal(isSharedApi("GET", "/api/coin/bitcoin"), true);
+  assert.equal(isSharedApi("GET", "/api/stocks/detail"), true); assert.equal(isSharedApi("GET", "/api/bitcoin"), true); assert.equal(isSharedApi("GET", "/api/derivs/funding"), true);
+  assert.equal(isSharedApi("POST", "/api/markets"), false);
+  for (const p of ["/api/me/prefs", "/api/admin/users", "/api/ai", "/api/portfolio", "/api/push/sync", "/api/auth/login", "/api/stocks/extract", "/api/stocks/news/analyze", "/api/cron/markets"]) assert.equal(isSharedApi("GET", p), false, p);
+});

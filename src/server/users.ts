@@ -1,5 +1,5 @@
 import { hashEmail } from "./userStore";
-import { rDel, rGet, rIncrWindow, rMget, rSadd, rSet, rSmembers } from "./redis";
+import { rDel, rGet, rIncrWindow, rMget, rSadd, rSet, rSmembers, rSrem } from "./redis";
 
 /** Profil, peran, penangguhan akun, dan pembatasan laju. */
 export interface Profile {
@@ -46,22 +46,42 @@ export async function listProfiles(): Promise<(Profile & { blocked: boolean; rol
   return out.sort((a, b) => b.lastSeen - a.lastSeen);
 }
 
+const BLOCKED_SET = "aqta:blocked:set:v1";
+const BLOCKED_INIT = "aqta:blocked:init:v1";
+
 export async function setBlocked(email: string, blocked: boolean): Promise<void> {
-  if (blocked) await rSet(blockKey(email), "1");
-  else await rDel(blockKey(email));
+  if (blocked) { await rSet(blockKey(email), "1"); await rSadd(BLOCKED_SET, hashEmail(email)); }
+  else { await rDel(blockKey(email)); await rSrem(BLOCKED_SET, hashEmail(email)); }
   cache.delete(email.toLowerCase());
+  blockedSet = null;
+}
+
+/**
+ * Daftar akun ditangguhkan dimuat sekaligus (1 perintah Redis per instance per jeda cache), bukan satu GET per pengguna,
+ * sehingga ribuan pengguna tidak menambah beban Redis. Sekali jalan, akun yang ditangguhkan sebelum daftar ini ada ikut dipindahkan.
+ */
+let blockedSet: { at: number; ids: Set<string> } | null = null;
+async function loadBlockedSet(): Promise<Set<string>> {
+  if (blockedSet && Date.now() - blockedSet.at < blockCacheMs()) return blockedSet.ids;
+  try {
+    if (!(await rGet(BLOCKED_INIT))) {
+      const ids = await rSmembers(USERS);
+      const flags = await rMget(ids.map((id) => `aqta:user:${id}:blocked:v1`));
+      for (let i = 0; i < ids.length; i++) if (flags[i] === "1") await rSadd(BLOCKED_SET, ids[i]);
+      await rSet(BLOCKED_INIT, "1");
+    }
+    blockedSet = { at: Date.now(), ids: new Set(await rSmembers(BLOCKED_SET)) };
+  } catch {
+    blockedSet = { at: Date.now() - blockCacheMs() + 5_000, ids: blockedSet?.ids ?? new Set() }; // Redis sakit: pakai daftar lama, coba lagi 5 detik
+  }
+  return blockedSet.ids;
 }
 
 /** Cek penangguhan dengan cache per proses (bawaan 60 detik, BLOCK_CACHE_SECONDS) agar tidak memanggil Redis di setiap permintaan. Penangguhan berlaku paling lambat sebesar jeda ini. */
 const blockCacheMs = () => (Number(process.env.BLOCK_CACHE_SECONDS) >= 0 ? Number(process.env.BLOCK_CACHE_SECONDS) : 60) * 1000;
 const cache = new Map<string, { at: number; blocked: boolean }>();
 export async function isBlocked(email: string): Promise<boolean> {
-  const k = email.toLowerCase();
-  const hit = cache.get(k);
-  if (hit && Date.now() - hit.at < blockCacheMs()) return hit.blocked;
-  const blocked = await rGet(blockKey(email)).then((v) => v === "1").catch(() => false);
-  cache.set(k, { at: Date.now(), blocked });
-  return blocked;
+  return (await loadBlockedSet()).has(hashEmail(email));
 }
 
 /** Pembatas laju lintas-instance (Redis) untuk jalur sensitif seperti login. */

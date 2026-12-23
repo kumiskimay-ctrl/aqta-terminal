@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useMemo } from "react";
 import { Panel, useApi } from "@/components/ui";
 import type { IdxIngest } from "@/server/idxIngest";
@@ -7,12 +8,28 @@ import { volumeSignals } from "@/lib/stocks/market";
 import { AiButton } from "./AiResult";
 import { Gate, SourceBar, rp, sign, toneCls, useIdx } from "./shared";
 
+/** Angka lot ringkas: 1.234 · 12,3 rb · 4,56 jt · 1,2 M. */
+function lotFmt(n: number): string {
+  const a = Math.abs(n);
+  const f = (x: number, d: number) => x.toFixed(d).replace(".", ",");
+  if (a >= 1e9) return `${f(a / 1e9, 2)} M`;
+  if (a >= 1e6) return `${f(a / 1e6, 2)} jt`;
+  if (a >= 1e4) return `${f(a / 1e3, 1)} rb`;
+  return Math.round(a).toLocaleString("id-ID");
+}
+
 /** Aktivitas volume tak biasa. Ini PROXY dari volume relatif, bukan broker summary dan bukan arus asing. */
 export function VolumeView() {
   const { data, error } = useIdx();
   const sm = useApi<{ data: IdxIngest | null }>("/api/stocks/smartmoney", 30 * 60_000).data?.data ?? null;
   const topBroker = useMemo(() => (sm ? [...sm.brokers].sort((a, b) => b.value - a.value).slice(0, 10) : []), [sm]);
-  const topForeign = useMemo(() => (sm ? [...sm.foreign].map((f) => ({ ...f, net: f.buy - f.sell })).sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 12) : []), [sm]);
+  // Bursa melaporkan lembar; 1 lot = 100 lembar
+  const lots = (lembar: number) => lembar / 100;
+  const foreignAll = useMemo(() => (sm ? sm.foreign.map((f) => ({ ...f, net: lots(f.buy - f.sell), buyL: lots(f.buy), sellL: lots(f.sell) })) : []), [sm]);
+  const topForeign = useMemo(() => [...foreignAll].sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 12), [foreignAll]);
+  const fTotals = useMemo(() => ({ buyN: foreignAll.filter((f) => f.net > 0).length, sellN: foreignAll.filter((f) => f.net < 0).length, buy: foreignAll.filter((f) => f.net > 0).reduce((a, f) => a + f.net, 0), sell: foreignAll.filter((f) => f.net < 0).reduce((a, f) => a + f.net, 0) }), [foreignAll]);
+  const maxNet = Math.max(1, ...topForeign.map((f) => Math.abs(f.net)));
+  const maxBroker = Math.max(1, ...topBroker.map((b) => b.value));
   const sig = useMemo(() => (data ? volumeSignals(data.rows).slice(0, 40) : []), [data]);
   return (
     <Gate data={data} error={error}>
@@ -21,17 +38,53 @@ export function VolumeView() {
         <AiButton body={{ kind: "volume" }} label="Interpretasi AI" />
         {sm ? (
           <div className="grid gap-3 lg:grid-cols-2">
-            <Panel title="Broker teraktif (total per anggota bursa)" meta={`data bursa ${sm.date}`}>
-              <table className="w-full text-left text-[13px]"><tbody className="divide-y divide-line/70">
-                {topBroker.map((b) => <tr key={b.id}><td className="px-3 py-2 font-semibold">{b.id}</td><td className="truncate px-3 py-2 text-fg-dim">{b.name}</td><td className="px-3 py-2 text-right font-mono">{rp(b.value)}</td></tr>)}
-              </tbody></table>
+            <Panel title="Broker teraktif" meta={`10 teratas · data bursa ${sm.date}`}>
+              <ol className="divide-y divide-line/60">
+                {topBroker.map((b, i) => (
+                  <li key={b.id} className="relative flex items-center gap-3 px-4 py-2.5 text-[13px]">
+                    <span className="absolute inset-y-1 left-0 rounded-r-md bg-tick/10" style={{ width: `${(b.value / maxBroker) * 100}%` }} aria-hidden />
+                    <span className="relative w-5 text-right font-mono text-[11px] text-fg-faint">{i + 1}</span>
+                    <span className="relative w-9 font-bold">{b.id}</span>
+                    <span className="relative min-w-0 flex-1 truncate text-fg-dim">{b.name}</span>
+                    <span className="relative font-mono font-semibold">{rp(b.value)}</span>
+                  </li>
+                ))}
+              </ol>
               <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">Ini total transaksi tiap broker, bukan siapa membeli saham tertentu. Broker besar ramai di semua saham, jadi angka ini bukan sinyal akumulasi.</p>
             </Panel>
-            <Panel title="Net asing terbesar (lembar)" meta={`data bursa ${sm.date}`}>
-              <table className="w-full text-left text-[13px]"><tbody className="divide-y divide-line/70">
-                {topForeign.map((f) => <tr key={f.code}><td className="px-3 py-2 font-semibold">{f.code}</td><td className={`px-3 py-2 text-right font-mono ${f.net >= 0 ? "text-up" : "text-down"}`}>{f.net >= 0 ? "+" : ""}{Math.round(f.net).toLocaleString("id-ID")}</td></tr>)}
-              </tbody></table>
-              <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">Bursa menerbitkan arus asing dalam lembar saham, bukan rupiah. Sumber: idx.co.id, diperbarui setelah penutupan.</p>
+            <Panel title="Arus asing terbesar" meta={`dalam lot · data bursa ${sm.date}`}>
+              <div className="grid grid-cols-2 gap-2 p-3 pb-0">
+                <div className="rounded-xl border border-up/30 bg-up/5 px-3 py-2">
+                  <p className="flex items-center gap-1 text-[11.5px] text-fg-dim"><ArrowUpRight className="size-3.5 text-up" aria-hidden />Asing beli bersih</p>
+                  <p className="font-mono text-[16px] font-semibold text-up">{lotFmt(fTotals.buy)} lot</p>
+                  <p className="text-[11px] text-fg-faint">di {fTotals.buyN} saham</p>
+                </div>
+                <div className="rounded-xl border border-down/30 bg-down/5 px-3 py-2">
+                  <p className="flex items-center gap-1 text-[11.5px] text-fg-dim"><ArrowDownRight className="size-3.5 text-down" aria-hidden />Asing jual bersih</p>
+                  <p className="font-mono text-[16px] font-semibold text-down">{lotFmt(Math.abs(fTotals.sell))} lot</p>
+                  <p className="text-[11px] text-fg-faint">di {fTotals.sellN} saham</p>
+                </div>
+              </div>
+              <div className="px-1 pt-1">
+                <div className="grid grid-cols-[3.2rem_1fr_5.5rem] items-center gap-2 px-3 py-1.5 text-[10.5px] text-fg-faint"><span>Saham</span><span className="text-center">← jual bersih · beli bersih →</span><span className="text-right">Net (lot)</span></div>
+                <ul>
+                  {topForeign.map((f) => {
+                    const w = (Math.abs(f.net) / maxNet) * 50;
+                    const buy = f.net >= 0;
+                    return (
+                      <li key={f.code} className="grid grid-cols-[3.2rem_1fr_5.5rem] items-center gap-2 rounded-lg px-3 py-2 text-[13px] hover:bg-raised/40" title={`Beli ${Math.round(f.buyL).toLocaleString("id-ID")} lot · Jual ${Math.round(f.sellL).toLocaleString("id-ID")} lot`}>
+                        <span className="font-bold">{f.code}</span>
+                        <span className="relative h-2.5 rounded-full bg-raised">
+                          <span className="absolute inset-y-0 left-1/2 w-px bg-line-strong" aria-hidden />
+                          <span className={`absolute inset-y-0 rounded-full ${buy ? "left-1/2 bg-up" : "right-1/2 bg-down"}`} style={{ width: `${Math.max(1.5, w)}%` }} />
+                        </span>
+                        <span className={`text-right font-mono font-semibold ${buy ? "text-up" : "text-down"}`}>{buy ? "+" : "−"}{lotFmt(Math.abs(f.net))}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">1 lot = 100 lembar. Bursa menerbitkan arus asing dalam lembar; di sini sudah dikonversi ke lot. Arahkan kursor ke baris untuk melihat total beli dan jual. Sumber: idx.co.id, diperbarui setelah penutupan.</p>
             </Panel>
           </div>
         ) : (

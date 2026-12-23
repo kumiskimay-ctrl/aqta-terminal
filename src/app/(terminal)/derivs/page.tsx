@@ -41,7 +41,6 @@ function Inner() {
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/derivs?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
-      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
         {tab === "overview" && (
           <form
             className="flex items-center gap-2 md:ml-auto"
@@ -57,6 +56,7 @@ function Inner() {
           </form>
         )}
       </div>
+      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
       {tab === "overview" && <Overview coin={coin} />}
       {tab === "funding" && (
         <FundingBoard

@@ -1,4 +1,5 @@
-import { cached, failure, getJson } from "@/server/cache";
+import type { MarketRow } from "@/lib/types";
+import { cached, failure, getJson, peek } from "@/server/cache";
 import { GECKO, geckoHeaders } from "@/server/sources";
 
 /** Profil lengkap satu koin: harga, supply, ATH/ATL, deskripsi, link, kontrak, dan pasar bursa. Cache 2 menit. */
@@ -142,6 +143,25 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     });
     return Response.json({ ...value, at, stale } satisfies CoinDetail);
   } catch (error) {
+    // Sumber menolak (mis. 429) dan koin ini belum pernah dimuat: tampilkan ringkasan dari daftar pasar terakhir.
+    const row = (await peek<MarketRow[]>("markets300"))?.value.find((r) => r.id === id);
+    if (row) {
+      const at = (await peek<MarketRow[]>("markets300"))!.at;
+      const nul = null;
+      return Response.json({
+        at, stale: true, id: row.id, symbol: row.symbol.toUpperCase(), name: row.name, image: row.image ?? nul, rank: row.rank,
+        categories: [], description: "Rincian lengkap sedang dimuat ulang dari sumber. Yang tampil adalah ringkasan pasar terakhir.", genesis: nul, hashing: nul,
+        links: [], contracts: [], sentimentUp: nul, watchers: nul,
+        m: {
+          price: row.price, high24h: nul, low24h: nul, mcap: row.mcap, fdv: row.fdv ?? nul, volume: row.volume, tvl: nul,
+          circulating: row.circulating ?? nul, total: nul, max: row.maxSupply ?? nul, ath: row.ath ?? nul, athDate: nul, athChange: row.athChange ?? nul,
+          atl: nul, atlDate: nul, atlChange: nul,
+          ch: { "1h": row.ch1h, "24h": row.ch24h, "7d": row.ch7d, "14d": nul, "30d": row.ch30d ?? nul, "60d": nul, "200d": nul, "1y": row.ch1y ?? nul },
+          mcapCh24h: nul,
+        },
+        tickers: [],
+      } satisfies CoinDetail);
+    }
     return failure(error);
   }
 }

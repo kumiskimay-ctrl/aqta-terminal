@@ -1,3 +1,5 @@
+import { rGet, rSetEx } from "@/server/redis";
+
 /** Cache memori per proses: menahan panggilan ke API gratis agar tidak kena rate limit. */
 const store = new Map<string, { at: number; value: unknown }>();
 
@@ -9,6 +11,34 @@ export interface Cached<T> {
 }
 
 const inflight = new Map<string, Promise<unknown>>();
+
+/**
+ * Salinan "terakhir yang berhasil" disimpan di Redis (dipakai bersama semua instance server).
+ * Bila sumber gratis menolak (429/timeout) dan memori instance kosong, pelanggan tetap melihat data terakhir yang valid, bukan galat.
+ */
+const LG = (k: string) => `aqta:lg:v1:${k}`;
+const LG_TTL = 3 * 24 * 3600;
+const LG_MAX = 900_000;
+const lgWritten = new Map<string, number>();
+
+function saveLastGood(key: string, at: number, value: unknown) {
+  if (Date.now() - (lgWritten.get(key) ?? 0) < 120_000) return;
+  lgWritten.set(key, Date.now());
+  try {
+    const body = JSON.stringify({ at, value });
+    if (body.length > LG_MAX) return;
+    void rSetEx(LG(key), body, LG_TTL).catch(() => {});
+  } catch { /* abaikan */ }
+}
+
+async function loadLastGood<T>(key: string): Promise<{ at: number; value: T } | null> {
+  try {
+    const raw = await rGet(LG(key));
+    if (!raw) return null;
+    const p = JSON.parse(raw) as { at: number; value: T };
+    return typeof p?.at === "number" && p.value != null ? p : null;
+  } catch { return null; }
+}
 
 export async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<Cached<T>> {
   const hit = store.get(key);
@@ -25,22 +55,50 @@ export async function cached<T>(key: string, ttlMs: number, load: () => Promise<
     if (fresh && fresh.value === value) return { value, at: fresh.at, stale: false };
     const at = Date.now();
     store.set(key, { at, value });
+    saveLastGood(key, at, value);
     return { value, at, stale: false };
   } catch (error) {
     if (hit) return { value: hit.value as T, at: hit.at, stale: true };
+    const lg = await loadLastGood<T>(key);
+    if (lg) {
+      store.set(key, { at: lg.at, value: lg.value });
+      return { value: lg.value, at: lg.at, stale: true };
+    }
     throw error;
   }
 }
 
+/** Baca nilai tersimpan tanpa memuat ulang: memori dulu, lalu salinan terakhir di Redis. */
+export async function peek<T>(key: string): Promise<{ value: T; at: number } | null> {
+  const hit = store.get(key);
+  if (hit) return { value: hit.value as T, at: hit.at };
+  return loadLastGood<T>(key);
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** GET JSON. Percobaan ulang singkat untuk 429/5xx/jaringan (hormati Retry-After, maks 2,5 detik). */
 export async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: { accept: "application/json", ...init.headers },
-    cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!res.ok) throw new Error(`${new URL(url).host} menjawab ${res.status}`);
-  return (await res.json()) as T;
+  let last: Error = new Error("gagal");
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(url, {
+        ...init,
+        headers: { accept: "application/json", ...init.headers },
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (res.ok) return (await res.json()) as T;
+      last = new Error(`${new URL(url).host} menjawab ${res.status}`);
+      if (res.status !== 429 && res.status < 500) throw last;
+      const ra = Number(res.headers.get("retry-after"));
+      await wait(Math.min(2500, (Number.isFinite(ra) && ra > 0 ? ra * 1000 : 600 * (i + 1)) + Math.random() * 250));
+    } catch (e) {
+      if (e === last) { if (!/menjawab (429|5\d\d)/.test(last.message)) throw last; }
+      else { last = e instanceof Error ? e : last; await wait(400 * (i + 1)); }
+    }
+  }
+  throw last;
 }
 
 /** Hasil satu sumber dari Promise.allSettled, atau null bila gagal. */

@@ -1,4 +1,5 @@
 import { parseFeed, type NewsItem } from "@/lib/news";
+import { gistsFor } from "@/server/ai/buzzGist";
 import { cached, failure } from "@/server/cache";
 
 /**
@@ -35,6 +36,8 @@ export interface BuzzItem extends NewsItem {
   people: string[];
   tickers: string[];
   tags: string[];
+  /** inti satu baris (Indonesia), ada bila AI aktif dan judul sudah diringkas */
+  gist?: string;
 }
 export interface BuzzData {
   at: number;
@@ -87,7 +90,10 @@ export async function GET() {
       }
       if (!items.length && results.every((r) => r.status === "rejected")) throw new Error("Feed berita tidak terjangkau");
       items.sort((a, b) => b.at - a.at);
-      return { items: items.slice(0, 150) };
+      const top = items.slice(0, 150);
+      const gists = await gistsFor(top.map((i) => i.title));
+      for (const i of top) if (gists[i.title]) i.gist = gists[i.title];
+      return { items: top };
     });
     return Response.json({ ...value, at, stale } satisfies BuzzData);
   } catch (error) {

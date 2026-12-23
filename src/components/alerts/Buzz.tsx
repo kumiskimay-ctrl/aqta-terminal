@@ -1,6 +1,6 @@
 "use client";
 
-import { User } from "lucide-react";
+import { Sparkles, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BuzzData } from "@/app/api/buzz/route";
 import { Notice, Panel, Pills, SkeletonRows, freshness, useApi } from "@/components/ui";
@@ -56,10 +56,16 @@ export function Buzz() {
           <ul className="divide-y divide-line/50 lg:order-first">
             {items.length === 0 && <li className="px-4 py-10 text-center text-fg-dim">Tidak ada berita untuk filter ini.</li>}
             {items.map((i) => (
-            <li key={i.id} className="px-4 py-3">
-              <a href={i.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-tick">
+            <li key={i.id} className="px-4 py-2.5">
+              <a href={i.url} target="_blank" rel="noopener noreferrer" className="font-medium leading-snug hover:text-tick">
                 {i.title}
               </a>
+              {i.gist && (
+                <p className="mt-0.5 flex items-start gap-1.5 text-[12px] leading-snug text-fg-dim">
+                  <Sparkles className="mt-[3px] size-3 shrink-0 text-tick/70" aria-hidden />
+                  <span className="line-clamp-2">{i.gist}</span>
+                </p>
+              )}
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {i.people.map((p) => (
                   <span key={p} className="chip inline-flex items-center gap-1 text-violet">

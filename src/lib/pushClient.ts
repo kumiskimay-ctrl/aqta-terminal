@@ -81,6 +81,6 @@ export async function pushTest(): Promise<{ ok: boolean; msg: string }> {
   try {
     const r = await fetch("/api/push/test", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint }) });
     const j = (await r.json()) as { ok?: boolean; error?: string };
-    return j.ok ? { ok: true, msg: "Notifikasi uji dikirim. Biasanya muncul dalam beberapa detik. Jika tidak muncul, periksa mode Jangan Ganggu / Focus Assist di sistem operasi dan pengaturan notifikasi browser." } : { ok: false, msg: j.error ?? "Gagal mengirim notifikasi uji." };
+    return j.ok ? { ok: true, msg: "Layanan push browser MENERIMA notifikasi uji. Bila belum tampil dalam 10 detik, penyebabnya di perangkat: Windows Pengaturan > Sistem > Notifikasi (aktifkan browser Anda dan matikan Focus Assist), lalu cek chrome://settings/content/notifications." } : { ok: false, msg: j.error ?? "Gagal mengirim notifikasi uji." };
   } catch { return { ok: false, msg: "Tidak bisa menghubungi server." }; }
 }

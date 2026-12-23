@@ -77,3 +77,16 @@ export async function sendPush(s: PushSub, payload: { title: string; body: strin
   try { await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "normal" }); return true; }
   catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) return false; return true; }
 }
+
+/** Seperti sendPush tetapi mengembalikan hasil asli dari layanan push browser (untuk diagnosis). */
+export async function sendPushDetailed(s: PushSub, payload: { title: string; body: string; url: string; tag: string }): Promise<{ ok: boolean; dead: boolean; status: number | null; detail: string }> {
+  init();
+  try {
+    const r = await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "high" });
+    return { ok: r.statusCode >= 200 && r.statusCode < 300, dead: false, status: r.statusCode, detail: "" };
+  } catch (e) {
+    const x = e as { statusCode?: number; body?: string; message?: string };
+    const code = x.statusCode ?? null;
+    return { ok: false, dead: code === 404 || code === 410, status: code, detail: String(x.body || x.message || "").slice(0, 200) };
+  }
+}

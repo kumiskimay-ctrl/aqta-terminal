@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hashOf, loadSubs, removeSub, sendPush, vapidReady } from "@/server/push";
+import { hashOf, loadSubs, removeSub, sendPushDetailed, vapidReady } from "@/server/push";
 
 /** Kirim satu notifikasi uji ke perangkat ini untuk memastikan seluruh jalurnya bekerja. */
 export const dynamic = "force-dynamic";
@@ -11,7 +11,11 @@ export async function POST(req: NextRequest) {
   const h = hashOf(endpoint);
   const hit = (await loadSubs()).find(([k]) => k === h);
   if (!hit) return NextResponse.json({ ok: false, error: "Langganan belum tersimpan di server. Matikan lalu aktifkan lagi." }, { status: 404 });
-  const alive = await sendPush(hit[1], { title: "AQUANT LABS: tes notifikasi", body: "Jika Anda melihat ini, notifikasi latar belakang berfungsi di perangkat ini.", url: "/alerts?tab=feed", tag: "aqta-test" });
-  if (!alive) { await removeSub(endpoint); return NextResponse.json({ ok: false, error: "Langganan sudah kedaluwarsa. Aktifkan ulang." }, { status: 410 }); }
-  return NextResponse.json({ ok: true });
+  const r = await sendPushDetailed(hit[1], { title: "AQUANT LABS: tes notifikasi", body: "Jika Anda melihat ini, notifikasi latar belakang berfungsi di perangkat ini.", url: "/alerts?tab=feed", tag: `aqta-test-${Date.now()}` });
+  if (r.dead) { await removeSub(endpoint); return NextResponse.json({ ok: false, error: "Langganan sudah kedaluwarsa di browser. Klik Matikan lalu Aktifkan lagi." }, { status: 410 }); }
+  if (!r.ok) {
+    const hint = r.status === 401 || r.status === 403 ? "Kunci VAPID server tidak cocok dengan langganan lama. Klik Matikan lalu Aktifkan lagi." : r.status === 400 ? "Langganan rusak. Klik Matikan lalu Aktifkan lagi." : "Layanan push browser menolak pengiriman.";
+    return NextResponse.json({ ok: false, error: `${hint} (kode ${r.status ?? "jaringan"}${r.detail ? `: ${r.detail}` : ""})` }, { status: 502 });
+  }
+  return NextResponse.json({ ok: true, status: r.status });
 }

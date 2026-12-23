@@ -119,7 +119,7 @@ function Legend() {
 }
 
 export function BarangView() {
-  const [r, setR] = useState<Resp | null>(null); const [pick, setPick] = useState(""); const [typed, setTyped] = useState("");
+  const [r, setR] = useState<Resp | null>(null); const k0 = typeof window !== "undefined" ? (new URLSearchParams(window.location.search).get("kode") ?? "").toUpperCase().slice(0, 4) : ""; const [pick, setPick] = useState(/^[A-Z]{4}$/.test(k0) ? k0 : ""); const [typed, setTyped] = useState(/^[A-Z]{4}$/.test(k0) ? k0 : "");
   useEffect(() => { let alive = true; let t: ReturnType<typeof setTimeout>; const load = async () => { try { const res = await fetch("/api/stocks/barang"); if (res.status === 401) { window.location.href = "/login"; return; } const b = (await res.json()) as Resp; if (!alive) return; setR(b); if (b.status === "building") t = setTimeout(load, 3000); } catch { if (alive) setR({ status: "error", error: "Tidak bisa menghubungi server." }); } }; load(); return () => { alive = false; clearTimeout(t); }; }, []);
   const rows = useMemo(() => (r && r.status === "ready" ? r.rows ?? [] : []), [r]);
   const acc = useMemo(() => rows.filter((x) => x.label === "Menumpuk").sort((a, b) => b.val20 - a.val20).slice(0, 12), [rows]);

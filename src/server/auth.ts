@@ -53,6 +53,16 @@ export function appUrl(req: Request): string {
   return fromEnv || new URL(req.url).origin;
 }
 
+/** Bila login dimulai dari alamat lain (mis. domain tambahan), kembalikan alamat login di domain utama agar cookie OAuth dan alamat kembali dari Google sama. */
+export function canonicalLoginUrl(reqUrl: string, appUrlEnv: string | undefined): string | null {
+  const base = appUrlEnv?.replace(/\/+$/, "");
+  if (!base) return null;
+  try {
+    const here = new URL(reqUrl).origin;
+    return here === new URL(base).origin ? null : `${base}/api/auth/login`;
+  } catch { return null; }
+}
+
 export function isSecure(req: Request): boolean {
   return appUrl(req).startsWith("https://");
 }

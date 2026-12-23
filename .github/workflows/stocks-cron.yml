@@ -34,7 +34,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           JOB: ${{ github.event.inputs.job }}
         run: |
-          base="${APP_URL:-https://aquant-labs.vercel.app}"
+          base="${APP_URL:-https://aquant-core.vercel.app}"
           call() {
             code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 90 --retry 2 --retry-delay 10 -H "Authorization: Bearer ${CRON_SECRET}" "$base$1") || code=000
             echo "$1 -> HTTP ${code}: $(head -c 500 body.txt | tr '\n\r' '  ')"

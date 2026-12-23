@@ -23,7 +23,7 @@ export const hashOf = (endpoint: string) => createHash("sha256").update(endpoint
 
 export const vapidReady = () => !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 function init() {
-  setVapidDetails(process.env.VAPID_SUBJECT || "https://aquant-labs.vercel.app", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+  setVapidDetails(process.env.VAPID_SUBJECT || "https://aquant-core.vercel.app", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
 }
 
 const num = (v: unknown, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };

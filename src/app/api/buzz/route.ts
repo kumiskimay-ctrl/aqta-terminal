@@ -1,5 +1,6 @@
 import { parseFeed, type NewsItem } from "@/lib/news";
 import { after } from "next/server";
+import { cleanSnippet, topicLabel } from "@/lib/buzzGist";
 import { cachedGists, generateGists } from "@/server/ai/buzzGist";
 import { cached, failure } from "@/server/cache";
 
@@ -39,6 +40,8 @@ export interface BuzzItem extends NewsItem {
   tags: string[];
   /** inti satu baris (Indonesia), ada bila AI aktif dan judul sudah diringkas */
   gist?: string;
+  /** asal inti: ai (Indonesia, tersimpan), src (kutipan sumber berita), tag (label topik dari kata kunci) */
+  gistKind?: "ai" | "src" | "tag";
 }
 export interface BuzzData {
   at: number;
@@ -71,7 +74,7 @@ export async function GET() {
         ...QUERIES.map((q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:3d&hl=en-US&gl=US&ceid=US:en`),
         ...FEEDS,
       ];
-      const results = await Promise.allSettled(urls.map((u, i) => fetchText(u).then((x) => parseFeed(x, i < QUERIES.length ? "Google News" : new URL(u).hostname.replace("www.", "")))));
+      const results = await Promise.allSettled(urls.map((u, i) => fetchText(u).then((x) => parseFeed(x, i < QUERIES.length ? "Google News" : new URL(u).hostname.replace("www.", ""), { summary: true }))));
       const seen = new Set<string>();
       const items: BuzzItem[] = [];
       for (const r of results) {
@@ -93,10 +96,18 @@ export async function GET() {
       items.sort((a, b) => b.at - a.at);
       return { items: items.slice(0, 150) };
     });
-    // Inti dibaca dari simpanan (murah) di setiap permintaan; judul baru diringkas AI setelah respons terkirim dan muncul di pembaruan berikutnya.
+    // Inti AI yang sudah tersimpan dibaca (murah) di setiap permintaan; bila AI dinyalakan, judul baru diringkas setelah respons terkirim.
     const { gists, pending } = await cachedGists(value.items.map((i) => i.title));
-    if (pending.length) after(() => generateGists(pending));
-    const items = value.items.map((i) => (gists[i.title] ? { ...i, gist: gists[i.title] } : i));
+    // AI hanya bila BUZZ_AI_GIST=1 (bawaan mati: gratis dan tanpa batas lewat kutipan sumber + label topik).
+    if (pending.length && process.env.BUZZ_AI_GIST === "1") after(() => generateGists(pending));
+    // Rantai inti: AI (tersimpan) → kutipan sumber → label topik. Deskripsi mentah tidak ikut dikirim ke klien.
+    const items = value.items.map(({ summary, ...i }) => {
+      if (gists[i.title]) return { ...i, gist: gists[i.title], gistKind: "ai" as const };
+      const snip = summary ? cleanSnippet(summary, i.title) : null;
+      if (snip) return { ...i, gist: snip, gistKind: "src" as const };
+      const tag = topicLabel(i.title);
+      return tag ? { ...i, gist: tag, gistKind: "tag" as const } : i;
+    });
     return Response.json({ ...value, items, at, stale } satisfies BuzzData);
   } catch (error) {
     return failure(error);

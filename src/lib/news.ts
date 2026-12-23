@@ -16,6 +16,8 @@ export interface NewsItem {
   source: string;
   /** Waktu terbit, epoch ms */
   at: number;
+  /** Deskripsi mentah dari feed (HTML/escape belum dibersihkan); hanya diisi bila diminta parseFeed. */
+  summary?: string;
 }
 
 export interface NewsResponse {
@@ -58,7 +60,7 @@ function field(block: string, tag: string): string {
 }
 
 /** Parser RSS 2.0 dan Atom tanpa dependensi: cukup judul, tautan, dan waktu terbit. */
-export function parseFeed(xml: string, source: string): NewsItem[] {
+export function parseFeed(xml: string, source: string, o: { summary?: boolean } = {}): NewsItem[] {
   const blocks = xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi) ?? [];
   const items: NewsItem[] = [];
   for (const block of blocks) {
@@ -66,7 +68,8 @@ export function parseFeed(xml: string, source: string): NewsItem[] {
     const url = field(block, "link") || (block.match(/<link[^>]*href="([^"]+)"/i)?.[1] ?? "");
     const at = Date.parse(field(block, "pubDate") || field(block, "published") || field(block, "updated"));
     if (!title || !/^https?:\/\//.test(url) || Number.isNaN(at)) continue;
-    items.push({ id: `${source}:${url}`, title, url, source, at });
+    const raw = o.summary ? (block.match(/<(?:description|summary|content:encoded)(?:\s[^>]*)?>([\s\S]*?)<\/(?:description|summary|content:encoded)>/i)?.[1] ?? "") : "";
+    items.push({ id: `${source}:${url}`, title, url, source, at, ...(raw ? { summary: raw.slice(0, 4000) } : {}) });
   }
   return items;
 }

@@ -14,3 +14,22 @@ test("parseGists aman untuk teks rusak", () => {
   assert.equal(parseGists("bukan json", ["g1"]).size, 0);
   assert.equal(parseGists("[{rusak", ["g1"]).size, 0);
 });
+
+import { cleanSnippet, topicLabel } from "../src/lib/buzzGist.ts";
+
+test("cleanSnippet membersihkan HTML ter-escape dan membuang boilerplate", () => {
+  const raw = '&lt;p&gt;Bitcoin fell 3% on Tuesday as traders weighed new tariff threats. Analysts expect volatility to persist this week.&lt;/p&gt;&lt;p&gt;The post BTC drops appeared first on Example News.&lt;/p&gt;';
+  const s = cleanSnippet(raw, "BTC drops");
+  assert.ok(s.startsWith("Bitcoin fell 3% on Tuesday"));
+  assert.ok(!/appeared first|<|&lt;/.test(s));
+  assert.ok(s.length <= 152);
+});
+test("cleanSnippet menolak deskripsi yang hanya mengulang judul (gaya Google News)", () => {
+  const title = "Oil prices fall as Trump signals no immediate strikes on Iran";
+  assert.equal(cleanSnippet(`<a href="x">${title}</a>&nbsp;&nbsp;<font>Crypto Briefing</font>`, title), null);
+  assert.equal(cleanSnippet("terlalu pendek", title), null);
+});
+test("topicLabel hanya menyebut topik yang ada di judul", () => {
+  assert.equal(topicLabel("Oil prices fall as Trump signals no immediate strikes on Iran"), "Seputar: minyak, Iran, konflik");
+  assert.equal(topicLabel("Halo dunia"), null);
+});

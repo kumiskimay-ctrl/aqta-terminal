@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { appUrl } from "@/server/auth";
-import { createCheckout, paymentReady } from "@/server/billing";
+import { createCheckout, findPlan, paymentReady } from "@/server/billing";
 import { limited } from "@/server/users";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,10 @@ export async function POST(req: Request) {
   const back = (code: string) => NextResponse.redirect(`${appUrl(req)}/langganan?error=${code}`, 303);
   if (!paymentReady()) return back("belum");
   if (await limited("checkout", email, 5, 600)) return back("limit");
+  const plan = findPlan((await req.formData().catch(() => null))?.get("plan"));
+  if (!plan) return back("paket");
   try {
-    return NextResponse.redirect(await createCheckout(email, `${appUrl(req)}/langganan`), 303);
+    return NextResponse.redirect(await createCheckout(email, plan, `${appUrl(req)}/langganan`), 303);
   } catch (e) {
     console.error("[billing] checkout gagal:", e);
     return back("gagal");

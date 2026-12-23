@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { paidUntil, planDays, planPrice, paymentReady } from "@/server/billing";
+import { PLANS, paidUntil, paymentReady } from "@/server/billing";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Langganan · AQUANT CORE" };
 
 const ERRORS: Record<string, string> = {
   belum: "Pembayaran belum diaktifkan. Hubungi admin.",
+  paket: "Pilih paket dulu.",
   limit: "Terlalu banyak percobaan. Coba lagi 10 menit lagi.",
   gagal: "Halaman pembayaran tidak bisa dibuka. Coba lagi sebentar.",
 };
@@ -26,14 +27,15 @@ export default async function LanggananPage({ searchParams }: { searchParams: Pr
       ) : (
         <p>Akun ini belum aktif.</p>
       )}
-      <p>
-        <b className="text-fg">Rp{planPrice().toLocaleString("id-ID")}</b> untuk {planDays()} hari. Data hanya untuk informasi dan edukasi, bukan saran investasi.
-      </p>
+      <p>Data hanya untuk informasi dan edukasi, bukan saran investasi.</p>
       {error && <p className="text-down">{error}</p>}
-      <form action="/api/billing/checkout" method="post">
-        <button type="submit" disabled={!paymentReady()} className="w-full rounded-lg border border-line-strong px-4 py-2 font-medium text-fg hover:bg-raised disabled:opacity-50">
-          {active ? "Perpanjang" : "Bayar sekarang"}
-        </button>
+      <form action="/api/billing/checkout" method="post" className="flex flex-col gap-2">
+        {PLANS.map((plan) => (
+          <button key={plan.id} type="submit" name="plan" value={plan.id} disabled={!paymentReady()} className="flex justify-between rounded-lg border border-line-strong px-4 py-3 font-medium text-fg hover:bg-raised disabled:opacity-50">
+            <span>{active ? "Perpanjang" : "Bayar"} {plan.label}</span>
+            <span>Rp{plan.price.toLocaleString("id-ID")}</span>
+          </button>
+        ))}
       </form>
       <p className="text-[12px]">Setelah membayar, muat ulang halaman ini. Aktivasi biasanya butuh beberapa saat.</p>
       <p className="flex gap-4 text-[12px]">

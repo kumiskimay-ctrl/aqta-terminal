@@ -8,11 +8,16 @@ import { rDel, rGet, rIncrWindow, rSet, rSetEx } from "./redis";
 import { isAdmin } from "./users";
 
 const DAY = 86_400_000;
-const positive = (v: string | undefined, d: number) => (Number(v) > 0 ? Math.floor(Number(v)) : d);
 
 export const paywallOn = () => process.env.PAYWALL === "1";
-export const planPrice = () => positive(process.env.PLAN_PRICE_IDR, 50_000);
-export const planDays = () => positive(process.env.PLAN_DAYS, 30);
+/** Harga ditentukan server; klien hanya mengirim id paket. */
+export const PLANS = [
+  { id: "1b", label: "1 bulan", days: 30, price: 50_000 },
+  { id: "3b", label: "3 bulan", days: 90, price: 130_000 },
+  { id: "6b", label: "6 bulan", days: 180, price: 250_000 },
+] as const;
+export type Plan = (typeof PLANS)[number];
+export const findPlan = (id: unknown): Plan | undefined => PLANS.find((p) => p.id === id);
 export const paymentReady = () => !!process.env.MIDTRANS_SERVER_KEY;
 
 const paidKey = (email: string) => `aqta:user:${hashEmail(email)}:paid_until:v1`;
@@ -52,9 +57,9 @@ export async function hasAccess(email: string): Promise<boolean> {
 
 interface Order { email: string; amount: number; days: number; at: number }
 
-export async function createCheckout(email: string, finishUrl: string): Promise<string> {
+export async function createCheckout(email: string, plan: Plan, finishUrl: string): Promise<string> {
   const id = `aq-${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
-  const order: Order = { email: email.toLowerCase(), amount: planPrice(), days: planDays(), at: Date.now() };
+  const order: Order = { email: email.toLowerCase(), amount: plan.price, days: plan.days, at: Date.now() };
   await rSetEx(orderKey(id), JSON.stringify(order), 90 * 86_400);
   const host = process.env.MIDTRANS_PRODUCTION === "1" ? "https://app.midtrans.com" : "https://app.sandbox.midtrans.com";
   const res = await fetch(`${host}/snap/v1/transactions`, {

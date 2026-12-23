@@ -28,7 +28,7 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
   }
 
   let sent = 0;
-  for (const [h, s] of subs) {
+  const work = async ([h, s]: [string, PushSub]) => {
     let dead = false;
     let dirty = false;
     const push = async (kind: string, title: string, body: string, url: string, gap = GAP) => {
@@ -51,24 +51,32 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
       if (ev.length) {
         const top = ev.reduce((a, b) => (b.usd > a.usd ? b : a));
         if (await push("whale", `${ev.length} transaksi whale baru`, `Terbesar: ${top.coin} ${usd(top.usd)} (${top.title.slice(0, 60)})`, "/alerts?tab=feed")) s.seen.whaleT = Math.max(...ev.map((e) => e.t));
-      } else if (events.length) s.seen.whaleT = Math.max(s.seen.whaleT, ...events.filter((e) => e.kind !== "position").map((e) => e.t));
+      }
     }
     if (s.prefs.positions.on) {
       const ev = events.filter((e) => e.t > s.seen.posT && e.kind === "position" && e.usd >= s.prefs.positions.minUsd);
       if (ev.length) {
         const top = ev.reduce((a, b) => (b.usd > a.usd ? b : a));
         if (await push("pos", `${ev.length} perubahan posisi whale`, `${top.title.slice(0, 90)} (${usd(top.usd)})`, "/alerts?tab=positions")) s.seen.posT = Math.max(...ev.map((e) => e.t));
-      } else if (events.length) s.seen.posT = Math.max(s.seen.posT, ...events.filter((e) => e.kind === "position").map((e) => e.t));
+      }
     }
     if (s.prefs.buzz.on) {
       const fresh = buzz.filter((b) => b.at > s.seen.buzzAt && (b.people.length > 0 || b.tags.includes("Listing") || b.tags.includes("Hack")));
       if (fresh.length) {
         const f = fresh[0];
         if (await push("buzz", `${fresh.length} kabar influencer baru`, f.title.slice(0, 120), "/alerts?tab=buzz")) s.seen.buzzAt = Math.max(...fresh.map((b) => b.at));
-      } else if (buzz.length) s.seen.buzzAt = Math.max(s.seen.buzzAt, ...buzz.map((b) => b.at));
+      }
     }
+    // Tulis ke Redis hanya bila ada yang berubah (mengirim, alert tercapai) supaya 1000+ pelanggan tidak membanjiri kuota gratis.
     if (dead) await removeSub(s.sub.endpoint);
-    else await saveSub(h, s as PushSub);
-  }
+    else if (dirty) await saveSub(h, s as PushSub);
+  };
+  // Kirim paralel (20 sekaligus) dengan batas waktu agar muat di fungsi serverless gratis; sisanya diproses di putaran berikutnya.
+  const deadline = Date.now() + 45_000;
+  let next = 0;
+  const lanes = Array.from({ length: Math.min(20, subs.length) }, async () => {
+    while (next < subs.length && Date.now() < deadline) { const i = next++; try { await work(subs[i]); } catch { /* lewati satu pelanggan */ } }
+  });
+  await Promise.all(lanes);
   return sent;
 }

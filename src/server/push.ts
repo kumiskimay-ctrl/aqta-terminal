@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { sendNotification, setVapidDetails } from "web-push";
-import { rDel, rGet, rSadd, rSet, rSmembers, rMget } from "./redis";
+import { rDel, rGet, rSadd, rSet, rSmembers, rMget, rSrem } from "./redis";
 
 /** Notifikasi latar belakang (Web Push). Satu langganan per perangkat; preferensi dan alert harga disimpan di server. */
 export interface PushPrefs {
@@ -59,7 +59,8 @@ export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: P
   await rSet(key(h), JSON.stringify(rec));
   await rSadd(SET, h);
 }
-export async function removeSub(endpoint: string): Promise<void> { await rDel(key(hashOf(endpoint))); }
+export async function removeSub(endpoint: string): Promise<void> { const h = hashOf(endpoint); await rDel(key(h)); await rSrem(SET, h).catch(() => {}); }
+export async function loadSub(h: string): Promise<PushSub | null> { const r = await rGet(key(h)); return r ? (JSON.parse(r) as PushSub) : null; }
 export async function saveSub(h: string, rec: PushSub): Promise<void> { await rSet(key(h), JSON.stringify(rec)); }
 
 export async function loadSubs(): Promise<[string, PushSub][]> {

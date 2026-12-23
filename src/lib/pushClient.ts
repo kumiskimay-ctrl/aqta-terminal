@@ -69,12 +69,6 @@ export async function pushSyncAlerts(): Promise<void> {
 async function endpointNow(): Promise<string | null> {
   try { const r = await navigator.serviceWorker.getRegistration("/"); return (await r?.pushManager.getSubscription())?.endpoint ?? null; } catch { return null; }
 }
-/** Minta server mengecek dan mengirim notifikasi untuk perangkat ini sekarang (tanpa menunggu penjadwal). */
-export async function pushTick(): Promise<void> {
-  if (!pushSupported() || !pushIsOn() || Notification.permission !== "granted") return;
-  const endpoint = await endpointNow(); if (!endpoint) return;
-  try { await fetch("/api/push/tick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint }) }); } catch { /* coba lagi nanti */ }
-}
 /** Kirim notifikasi uji ke perangkat ini. Mengembalikan pesan hasil. */
 export async function pushTest(): Promise<{ ok: boolean; msg: string }> {
   if (!pushSupported()) return { ok: false, msg: "Browser ini belum mendukung notifikasi latar belakang." };

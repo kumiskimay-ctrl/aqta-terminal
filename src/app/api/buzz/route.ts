@@ -1,12 +1,13 @@
 import { parseFeed, type NewsItem } from "@/lib/news";
-import { gistsFor } from "@/server/ai/buzzGist";
+import { after } from "next/server";
+import { cachedGists, generateGists } from "@/server/ai/buzzGist";
 import { cached, failure } from "@/server/cache";
 
 /**
  * Buzz influencer: berita yang menyebut tokoh berpengaruh (Elon Musk, Trump, CZ, Vitalik, Saylor, dll.)
  * bersama kripto/memecoin. Sumber: Google News RSS (untuk pembaca pribadi) + feed kripto.
  * Catatan: API X/Twitter tidak punya akses baca gratis, jadi tweet tidak diambil langsung.
- * Cache 5 menit.
+ * Cache 45 detik (inti AI disimpan terpisah per judul).
  */
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ async function fetchText(url: string) {
 
 export async function GET() {
   try {
-    const { value, at, stale } = await cached("buzz", 300_000, async () => {
+    const { value, at, stale } = await cached("buzz", 45_000, async () => {
       const urls = [
         ...QUERIES.map((q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:3d&hl=en-US&gl=US&ceid=US:en`),
         ...FEEDS,
@@ -90,12 +91,13 @@ export async function GET() {
       }
       if (!items.length && results.every((r) => r.status === "rejected")) throw new Error("Feed berita tidak terjangkau");
       items.sort((a, b) => b.at - a.at);
-      const top = items.slice(0, 150);
-      const gists = await gistsFor(top.map((i) => i.title));
-      for (const i of top) if (gists[i.title]) i.gist = gists[i.title];
-      return { items: top };
+      return { items: items.slice(0, 150) };
     });
-    return Response.json({ ...value, at, stale } satisfies BuzzData);
+    // Inti dibaca dari simpanan (murah) di setiap permintaan; judul baru diringkas AI setelah respons terkirim dan muncul di pembaruan berikutnya.
+    const { gists, pending } = await cachedGists(value.items.map((i) => i.title));
+    if (pending.length) after(() => generateGists(pending));
+    const items = value.items.map((i) => (gists[i.title] ? { ...i, gist: gists[i.title] } : i));
+    return Response.json({ ...value, items, at, stale } satisfies BuzzData);
   } catch (error) {
     return failure(error);
   }

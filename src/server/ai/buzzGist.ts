@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { rGet, rIncrBy, rMget, rSetEx } from "../redis";
+import { rGet, rIncrBy, rIncrWindow, rMget, rSetEx } from "../redis";
 import { aiConfig, aiEnabled, wibDate } from "./config";
 import { parseGists } from "@/lib/buzzGist";
 import { callLlm } from "./llm";
@@ -13,19 +13,26 @@ const SYSTEM = `Anda editor berita kripto. Untuk tiap judul, tulis "inti" dalam 
 Aturan: hanya berdasarkan judul, jangan menambah fakta, angka, atau nama yang tidak ada di judul. Jangan mengulang judul kata demi kata. Tanpa tanda kutip dan tanpa emoji.
 Balas HANYA array JSON: [{"id":"g1","inti":"..."}].`;
 
-/** Inti tersimpan untuk daftar judul; judul baru (maks 24 per panggilan) diringkas lewat satu panggilan LLM bila AI aktif dan anggaran cukup. */
-export async function gistsFor(titles: string[]): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  if (!titles.length) return out;
-  const vals = await rMget(titles.map(key)).catch(() => titles.map(() => null));
+/** Inti yang sudah tersimpan (murah: satu MGET, tanpa LLM) dan daftar judul yang belum punya. */
+export async function cachedGists(titles: string[]): Promise<{ gists: Record<string, string>; pending: string[] }> {
+  const gists: Record<string, string> = {};
   const pending: string[] = [];
-  titles.forEach((t, i) => { if (vals[i]) out[t] = vals[i] as string; else pending.push(t); });
-  if (!pending.length || !aiEnabled()) return out;
+  if (!titles.length) return { gists, pending };
+  const vals = await rMget(titles.map(key)).catch(() => titles.map(() => null));
+  titles.forEach((t, i) => { if (vals[i]) gists[t] = vals[i] as string; else pending.push(t); });
+  return { gists, pending };
+}
+
+/** Ringkas judul baru (maks 24 per panggilan, satu panggilan LLM) lalu simpan. Dipanggil di latar belakang setelah respons terkirim. */
+export async function generateGists(pending: string[]): Promise<number> {
+  if (!pending.length || !aiEnabled()) return 0;
   try {
+    // Kunci singkat: satu instans saja yang meringkas pada satu waktu, supaya pembaruan cepat tidak memicu panggilan ganda.
+    if ((await rIncrWindow("aqta:buzz:gist:lock", 20).catch(() => 2)) > 1) return 0;
     const c = aiConfig();
     const day = wibDate();
-    if (Number((await rGet(`aqta:ai:cost:${day}`)) ?? 0) / 1e6 >= c.dailyBudgetUsd) return out;
-    if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= c.globalDaily) return out;
+    if (Number((await rGet(`aqta:ai:cost:${day}`)) ?? 0) / 1e6 >= c.dailyBudgetUsd) return 0;
+    if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= c.globalDaily) return 0;
     const batch = pending.slice(0, MAX_NEW);
     const ids = batch.map((_, i) => `g${i + 1}`);
     const r = await callLlm({ system: SYSTEM, user: `JUDUL:\n${JSON.stringify(batch.map((t, i) => ({ id: ids[i], judul: t })))}`, maxTokens: 1400 });
@@ -35,12 +42,7 @@ export async function gistsFor(titles: string[]): Promise<Record<string, string>
       rIncrBy(`aqta:ai:gcalls:${day}`, 1, 3 * 86_400),
     ]).catch(() => undefined);
     const got = parseGists(r.text, ids);
-    await Promise.all(batch.map(async (t, i) => {
-      const g = got.get(ids[i]);
-      if (!g) return;
-      out[t] = g;
-      await rSetEx(key(t), g, TTL).catch(() => undefined);
-    }));
-  } catch { /* AI gagal: berita tetap tampil tanpa inti */ }
-  return out;
+    await Promise.all(batch.map((t, i) => (got.get(ids[i]) ? rSetEx(key(t), got.get(ids[i]) as string, TTL).catch(() => undefined) : undefined)));
+    return got.size;
+  } catch { return 0; /* AI gagal: berita tetap tampil tanpa inti */ }
 }

@@ -13,7 +13,7 @@ import { ago } from "./time";
 
 /** Berita yang menyebut influencer + kripto, dengan koin yang disebut terdeteksi otomatis. */
 export function Buzz() {
-  const { data, error } = useApi<BuzzData>("/api/buzz", 300_000);
+  const { data, error } = useApi<BuzzData>("/api/buzz", 45_000);
   const { coins, run } = useTerminal();
   const { data: market } = useApi<MarketsData>("/api/markets", 90_000);
   const [person, setPerson] = useState("all");

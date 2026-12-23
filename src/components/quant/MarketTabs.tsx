@@ -125,15 +125,32 @@ export function VolTab({ coin }: { coin: string }) {
   const v = data.vol;
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Model" value={v.model} sub={v.garch?.note} />
-        <Kpi label="Rezim volatilitas" value={v.regime} accent={v.regime === "ekstrem" ? "text-down" : v.regime === "tinggi" ? "text-tick" : "text-up"} sub={`persentil ${pc(v.percentile, 0)}`} />
-        <Kpi label="Karakter pasar" value={v.trend.label} sub={`VR5 ${f2(v.trend.vr5)} (z ${f2(v.trend.vr5z)}) · ER30 ${f2(v.trend.efficiency)}`} />
-        <Kpi label="ATR5 / ATR50" value={f2(v.atrRatio)} sub={v.expansion ? "ATR EXPANSION" : "normal"} accent={v.expansion ? "text-tick" : ""} />
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-gradient-to-br from-raised/70 to-raised/20 p-5">
+        <div>
+          <p className="text-[12px] text-fg-dim">Rezim volatilitas {data.coin}</p>
+          <p className={`text-[30px] font-semibold capitalize leading-tight ${v.regime === "ekstrem" ? "text-down" : v.regime === "tinggi" ? "text-warn" : v.regime === "rendah" ? "text-up" : ""}`}>{v.regime}</p>
+        </div>
+        <div className="min-w-[14rem] flex-1">
+          <p className="text-[13px] leading-relaxed">
+            {v.regime === "rendah" ? "Harga bergerak tenang dibanding riwayatnya." : v.regime === "normal" ? "Pergerakan harga sewajarnya." : v.regime === "tinggi" ? "Harga lebih liar dari biasanya; perkecil ukuran posisi." : "Pergerakan sangat ekstrem; risiko tinggi."} Lebih bergejolak dari {pc(v.percentile, 0)} hari sebelumnya. Karakter pasar: {v.trend.label}{v.expansion ? ", rentang harian sedang melebar" : ""}.
+          </p>
+          <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-up/50 via-warn/50 to-down/60">
+            <span className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-canvas bg-fg" style={{ left: `${Math.min(98, Math.max(2, (v.percentile ?? 0) * 100))}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between text-[10.5px] text-fg-faint"><span>Tenang</span><span>Liar</span></div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+        {[["Ramal 1h", pc(v.forecast.d1, 0)], ["Ramal 5h", pc(v.forecast.d5, 0)], ["Ramal 10h", pc(v.forecast.d10, 0)], ["Ramal 30h", pc(v.forecast.d30, 0)], ["Realisasi 7h", pc(v.realized.v7, 0)], ["Realisasi 30h", pc(v.realized.v30, 0)], ["Realisasi 90h", pc(v.realized.v90, 0)], ["ATR 5/50", `${f2(v.atrRatio)}×`]].map(([k, x], i) => (
+          <div key={k} className={`rounded-xl px-3 py-2.5 ${i < 4 ? "bg-tick/10" : "bg-raised/50"}`}>
+            <p className="text-[11.5px] text-fg-dim">{k}</p>
+            <p className="mt-0.5 font-mono text-[17px] font-semibold tabular-nums">{x}</p>
+          </div>
+        ))}
       </div>
       <div className="grid gap-3 xl:grid-cols-2">
         <Panel title={`Ramalan volatilitas ${data.coin} (tahunan)`} meta={`${data.bars} hari · sejak ${day(data.first)}`}>
-          <div className="px-4 py-2 divide-y divide-line/60">
+          <div className="px-3 py-2">
             <Stat k="Ramalan 1 / 5 / 10 / 30 hari" v={`${pc(v.forecast.d1, 0)} / ${pc(v.forecast.d5, 0)} / ${pc(v.forecast.d10, 0)} / ${pc(v.forecast.d30, 0)}`} />
             <Stat k="Realized 7 / 30 / 90 hari" v={`${pc(v.realized.v7, 0)} / ${pc(v.realized.v30, 0)} / ${pc(v.realized.v90, 0)}`} />
             {v.garch && <Stat k="GARCH α / β / persistensi" v={`${v.garch.alpha.toFixed(3)} / ${v.garch.beta.toFixed(3)} / ${v.garch.persistence.toFixed(3)}`} />}

@@ -51,21 +51,6 @@ function Gauge({ label, score }: { label: ActionLabel; score: number }) {
 }
 
 type TableResp = { status: string; label: string | null; stock: string; dates: string[]; date: string; action: { label: ActionLabel; score: number }; buy: DayTableRow[]; sell: DayTableRow[]; matrix: { buyers: { b: string; v: number }[]; sellers: { b: string; v: number }[]; links: { from: string; to: string; v: number }[] } };
-function Sankey({ m }: { m: TableResp["matrix"] }) {
-  if (!m.links.length) return <Notice>Tidak ada pasangan net buyer dan net seller pada hari ini.</Notice>;
-  const H = 260, tb = m.buyers.reduce((a, x) => a + x.v, 0) || 1, ts = m.sellers.reduce((a, x) => a + x.v, 0) || 1;
-  const pos = (arr: { b: string; v: number }[], tot: number) => { let y = 8; const o = new Map<string, { y: number; h: number }>(); for (const a of arr) { const h = Math.max(6, (a.v / tot) * (H - 16 - arr.length * 4)); o.set(a.b, { y, h }); y += h + 4; } return o; };
-  const L = pos(m.buyers, tb), R = pos(m.sellers, ts); const offL = new Map<string, number>(), offR = new Map<string, number>();
-  return (
-    <svg viewBox={`0 0 520 ${H}`} className="w-full">
-      {m.links.filter((l) => l.v > 0).map((l, i) => { const a = L.get(l.from)!, b = R.get(l.to)!; const hl = Math.max(1, (l.v / (m.buyers.find((x) => x.b === l.from)!.v || 1)) * a.h), hr = Math.max(1, (l.v / (m.sellers.find((x) => x.b === l.to)!.v || 1)) * b.h);
-        const y1 = a.y + (offL.get(l.from) ?? 0), y2 = b.y + (offR.get(l.to) ?? 0); offL.set(l.from, (offL.get(l.from) ?? 0) + hl); offR.set(l.to, (offR.get(l.to) ?? 0) + hr);
-        return <path key={i} d={`M70 ${y1} C 260 ${y1}, 260 ${y2}, 450 ${y2} L450 ${y2 + hr} C 260 ${y2 + hr}, 260 ${y1 + hl}, 70 ${y1 + hl} Z`} fill="#4cc9f0" opacity=".28" />; })}
-      {[...L].map(([k, v]) => <g key={k}><rect x="62" y={v.y} width="8" height={v.h} fill="#2fe08a" /><text x="56" y={v.y + v.h / 2 + 4} textAnchor="end" fontSize="11" fill="currentColor">{k}</text></g>)}
-      {[...R].map(([k, v]) => <g key={k}><rect x="450" y={v.y} width="8" height={v.h} fill="#ff5d73" /><text x="464" y={v.y + v.h / 2 + 4} fontSize="11" fill="currentColor">{k}</text></g>)}
-    </svg>
-  );
-}
 function FlowTables({ stock, demo }: { stock: string; demo: boolean }) {
   const [date, setDate] = useState("");
   const { d } = useGet<TableResp>(`/api/stocks/brokerflow?kind=table&stock=${stock}${date ? `&date=${date}` : ""}${demo ? "&demo=1" : ""}`);
@@ -78,7 +63,6 @@ function FlowTables({ stock, demo }: { stock: string; demo: boolean }) {
       <div className="flex items-center gap-2 border-b border-line/60 px-4 py-2"><select className="input" value={d.date} onChange={(e) => setDate(e.target.value)}>{[...d.dates].reverse().slice(0, 40).map((x) => <option key={x}>{x}</option>)}</select></div>
       <div className="p-4"><Gauge label={d.action.label} score={d.action.score} /></div>
       <div className="grid gap-2 border-t border-line/60 lg:grid-cols-2"><div className="overflow-x-auto"><T rows={d.buy} side="B" /></div><div className="overflow-x-auto"><T rows={d.sell} side="S" /></div></div>
-      <div className="border-t border-line/60 p-3"><div className="px-1 pb-1 text-[12.5px] text-fg-dim">Perkiraan aliran pembeli ke penjual (alokasi proporsional)</div><Sankey m={d.matrix} /><p className="px-1 text-[11.5px] text-fg-faint">Estimasi: nilai beli tiap net buyer dibagi ke net seller sebanding porsi jual bersihnya. IDX tidak menerbitkan pasangan pembeli-penjual asli. Warna kode broker (jenis asing/domestik/BUMN) hanya muncul bila feed menyertakan kolom jenis.</p></div>
     </Panel>
   );
 }

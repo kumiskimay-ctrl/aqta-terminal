@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
 const ui = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
-const brand = Space_Grotesk({ subsets: ["latin"], weight: ["700"], variable: "--font-brand", display: "swap" });
 const data = JetBrains_Mono({ subsets: ["latin"], variable: "--font-data", display: "swap" });
 
 export const metadata: Metadata = {
@@ -24,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id" className={`${ui.variable} ${data.variable} ${brand.variable}`}>
+    <html lang="id" className={`${ui.variable} ${data.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -18,15 +18,30 @@ const KL: Record<FlowEvent["kind"], { label: string; hint: string }> = {
 const DC = { selaras: "border-up/60", berlawanan: "border-down/60", info: "border-line" };
 const rp = (v: number) => `${v < 0 ? "-" : "+"}Rp${big(Math.abs(v))}`;
 
+/** Garis akumulasi arus bersih per hari: naik = dana terus masuk, turun = dana terus keluar. Titik = posisi terakhir. */
 function Spark({ w }: { w: W }) {
-  const m = Math.max(...w.daily.map((x) => Math.abs(x.v)), 1);
-  return <div className="flex h-7 items-center gap-0.5">{w.daily.map((x) => <div key={x.d} title={`${x.d}: ${rp(x.v)}`} className={`w-1.5 rounded-sm ${x.v >= 0 ? "bg-up/80" : "bg-down/80"}`} style={{ height: `${Math.max(10, (Math.abs(x.v) / m) * 100)}%` }} />)}</div>;
+  const W_ = 120, H_ = 34, pad = 3;
+  let acc = 0; const cum = w.daily.map((x) => (acc += x.v)); if (cum.length < 2) return null;
+  const lo = Math.min(0, ...cum), hi = Math.max(0, ...cum), span = hi - lo || 1;
+  const X = (i: number) => pad + (i / (cum.length - 1)) * (W_ - pad * 2), Y = (v: number) => pad + (1 - (v - lo) / span) * (H_ - pad * 2);
+  const pts = cum.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`), z = Y(0);
+  const end = cum[cum.length - 1], col = end >= 0 ? "var(--color-up, #22c55e)" : "var(--color-down, #ef4444)", id = `sp-${w.code}`;
+  return (
+    <svg viewBox={`0 0 ${W_} ${H_}`} className="h-9 w-32 shrink-0 overflow-visible" role="img" aria-label={`Akumulasi arus bersih ${w.code}`}>
+      <title>{`Akumulasi arus bersih ${w.daily.length} hari: ${rp(end)}`}</title>
+      <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={col} stopOpacity="0.30" /><stop offset="100%" stopColor={col} stopOpacity="0" /></linearGradient></defs>
+      <line x1={pad} x2={W_ - pad} y1={z} y2={z} stroke="currentColor" strokeOpacity="0.18" strokeDasharray="2 3" />
+      <polygon points={`${X(0)},${z} ${pts.join(" ")} ${X(cum.length - 1)},${z}`} fill={`url(#${id})`} />
+      <polyline points={pts.join(" ")} fill="none" stroke={col} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={X(cum.length - 1)} cy={Y(end)} r="2.6" fill={col} />
+    </svg>
+  );
 }
 function Board({ rows, title, sub, go, up }: { rows: W[]; title: string; sub: string; go: (c: string) => void; up: boolean }) {
   const top = rows.slice(0, 10), mx = Math.max(...top.map((w) => Math.abs(w.net)), 1);
   return (
     <section className={`overflow-hidden rounded-2xl border bg-surface ${up ? "border-up/20" : "border-down/20"}`}>
-      <header className="flex items-baseline justify-between px-4 py-3"><div><h3 className="text-[14px] font-semibold">{title}</h3><p className="text-[11.5px] text-fg-faint">{sub}</p></div><span className={`text-[18px] ${up ? "text-up" : "text-down"}`}>{up ? "▲" : "▼"}</span></header>
+      <header className="flex items-baseline justify-between px-4 py-3"><div><h3 className="text-[14px] font-semibold">{title}</h3><p className="text-[11.5px] text-fg-faint">{sub}. Garis = akumulasi arus bersih per hari (naik = terus masuk).</p></div><span className={`text-[18px] ${up ? "text-up" : "text-down"}`}>{up ? "▲" : "▼"}</span></header>
       {top.length === 0 ? <Notice>Tidak ada saham likuid dengan arus bersih searah.</Notice> : <ul>{top.map((w, i) => (
         <li key={w.code} className="cursor-pointer border-t border-line/50 px-4 py-2.5 transition hover:bg-raised/40" onClick={() => go(w.code)}>
           <div className="flex items-center gap-3">

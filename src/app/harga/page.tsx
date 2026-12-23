@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bell, Bot, CandlestickChart, Check, Fish, Landmark, Wrench } from "lucide-react";
+import { Bitcoin, Check, Globe, Landmark } from "lucide-react";
 import { Contact } from "@/components/legal/Contact";
 import { LogoFull } from "@/components/Logo";
 import { REFUND_POLICY } from "@/lib/contact";
@@ -12,14 +12,41 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const MONTHLY = PLANS[0].price;
 const BEST = PLANS[PLANS.length - 1].id;
 
-const FEATURES = [
-  { icon: CandlestickChart, title: "Chart & screener", text: "300 kripto teratas, heatmap, sektor, dan chart penuh dengan indikator." },
-  { icon: Landmark, title: "Saham IDX", text: "Screener, arus asing, valuasi, forensik keuangan, dan struktur pemilik." },
-  { icon: Fish, title: "Whale & on-chain", text: "Transaksi besar, posisi whale, DEX, DeFi, dan funding." },
-  { icon: Bot, title: "Analisis AI", text: "Ringkasan pasar dan analisis per koin atau saham, dengan kuota harian." },
-  { icon: Wrench, title: "Alat trading", text: "Backtest, paper trading, jurnal, dan kalkulator risiko." },
-  { icon: Bell, title: "Alert", text: "Notifikasi harga dan transaksi besar ke perangkatmu." },
-];
+/** Dua pasar dipisah agar pengunjung langsung tahu fitur mana untuk apa. */
+const MARKETS = [
+  {
+    id: "crypto",
+    icon: Bitcoin,
+    title: "Crypto",
+    intro: "Untuk kamu yang trading Bitcoin, altcoin, dan memecoin.",
+    tone: { box: "border-tick/35", soft: "bg-tick/10 text-tick", text: "text-tick" },
+    items: [
+      ["Lihat harga & chart", "Harga crypto, peta warna naik-turun, dan chart dengan indikator."],
+      ["Pantau pemain besar", "Transaksi dan posisi whale yang sedang terbuka."],
+      ["Cari koin baru", "Pasangan baru dan yang sedang ramai di DEX."],
+      ["Baca pasar futures", "Funding, open interest, dan zona likuidasi."],
+      ["Analisis AI per koin", "Penjelasan kondisi koin."],
+      ["Latihan & hitung risiko", "Paper trading tanpa uang asli, backtest, jurnal, dan kalkulator."],
+      ["Alert", "Notifikasi saat harga menyentuh target atau ada transaksi besar."],
+    ],
+  },
+  {
+    id: "saham",
+    icon: Landmark,
+    title: "Saham Indonesia",
+    intro: "Untuk kamu yang investasi atau trading saham di BEI.",
+    tone: { box: "border-wallet/35", soft: "bg-wallet/10 text-wallet", text: "text-wallet" },
+    items: [
+      ["Saring saham", "Screener dan heatmap saham BEI, lengkap dengan sektornya."],
+      ["Lihat arus asing", "Saham mana yang sedang dibeli atau dijual investor asing."],
+      ["Cek mahal atau murah", "Perhitungan valuasi dengan beberapa metode."],
+      ["Periksa laporan keuangan", "Skor kesehatan dan tanda bahaya dari angka laporan."],
+      ["Siapa pemiliknya", "Daftar pemegang saham 1% ke atas dan perubahannya."],
+      ["Analisis AI per saham", "Ringkasan emiten dan tanya jawab."],
+      ["Berita & kalkulator", "Berita pasar modal, hitung average, dividen, dan rights issue."],
+    ],
+  },
+] as const;
 
 /** Halaman publik: produk, harga, cara bayar, refund, dan kontak. */
 export default function HargaPage() {
@@ -32,30 +59,59 @@ export default function HargaPage() {
 
       <section className="relative text-center">
         <div aria-hidden className="pointer-events-none absolute -top-16 left-1/2 h-64 w-[min(36rem,90vw)] -translate-x-1/2 rounded-full bg-tick/15 blur-3xl" />
-        <p className="relative mx-auto inline-block rounded-full border border-tick/30 bg-tick/10 px-3 py-1 text-[12px] font-semibold text-tick">Kripto · Saham IDX · On-chain · Makro</p>
+        <p className="relative mx-auto inline-block rounded-full border border-tick/30 bg-tick/10 px-3 py-1 text-[12px] font-semibold text-tick">Crypto · Saham IDX · On-chain · Makro</p>
         <h1 className="relative mt-4 text-3xl font-extrabold leading-tight tracking-tight text-fg sm:text-5xl">
           Satu terminal untuk
           <span className="block bg-gradient-to-r from-tick to-wallet bg-clip-text text-transparent">membaca pasar.</span>
         </h1>
-        <p className="relative mx-auto mt-4 max-w-xl text-[15px]">Berhenti buka banyak tab. Data, chart, pergerakan whale, dan analisis ada di satu tempat.</p>
+        <p className="relative mx-auto mt-4 max-w-xl text-[15px]">Data, chart, dan analisis untuk Crypto dan Saham Indonesia. Menunya dipisah, jadi tidak bikin bingung.</p>
         <a href="#paket" className="relative mt-6 inline-block rounded-full bg-tick px-7 py-3 text-[15px] font-bold text-canvas shadow-[0_10px_40px_rgba(0,230,138,0.35)] transition hover:-translate-y-0.5">
           Mulai dari {rp(MONTHLY)}
         </a>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {FEATURES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="rounded-2xl border border-line bg-panel/80 p-5">
-            <span className="grid size-10 place-items-center rounded-xl bg-tick/10 text-tick"><Icon size={20} aria-hidden /></span>
-            <h2 className="mt-3 text-[15px] font-semibold text-fg">{title}</h2>
-            <p className="mt-1">{text}</p>
-          </div>
-        ))}
+      <section id="fitur">
+        <h2 className="text-center text-2xl font-bold text-fg">Dua pasar, dipisah rapi</h2>
+        <p className="mt-1 text-center">Di aplikasi, Crypto dan Saham punya menu sendiri. Kamu pilih mau masuk ke mana.</p>
+        <nav aria-label="Lompat ke pasar" className="mt-4 flex justify-center gap-3">
+          {MARKETS.map((m) => (
+            <a key={m.id} href={`#${m.id}`} className={`inline-flex items-center gap-2 rounded-full border ${m.tone.box} ${m.tone.soft} px-4 py-2 text-[13px] font-semibold`}>
+              <m.icon size={16} aria-hidden />
+              {m.title}
+            </a>
+          ))}
+        </nav>
+        <div className="mt-6 grid gap-5 md:grid-cols-2">
+          {MARKETS.map((m) => (
+            <div key={m.id} id={m.id} className={`scroll-mt-4 rounded-3xl border-2 ${m.tone.box} bg-panel/80 p-6`}>
+              <div className="flex items-center gap-3">
+                <span className={`grid size-12 place-items-center rounded-2xl ${m.tone.soft}`}><m.icon size={24} aria-hidden /></span>
+                <h3 className={`text-xl font-extrabold ${m.tone.text}`}>{m.title}</h3>
+              </div>
+              <p className="mt-3 text-fg">{m.intro}</p>
+              <ul className="mt-4 flex flex-col divide-y divide-line">
+                {m.items.map(([title, text]) => (
+                  <li key={title} className="flex gap-3 py-3">
+                    <Check size={18} className={`mt-0.5 shrink-0 ${m.tone.text}`} aria-hidden />
+                    <div>
+                      <p className="text-[15px] font-semibold text-fg">{title}</p>
+                      <p className="mt-0.5">{text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 flex items-start justify-center gap-2 text-center">
+          <Globe size={18} className="mt-0.5 shrink-0 text-violet" aria-hidden />
+          <span><b className="text-fg">Untuk keduanya:</b> data ekonomi global, suku bunga, dan kalender ekonomi.</span>
+        </p>
       </section>
 
       <section id="paket" className="scroll-mt-6">
         <h2 className="text-center text-2xl font-bold text-fg">Pilih paketmu</h2>
-        <p className="mt-1 text-center">Semua paket membuka fitur yang sama. Makin lama, makin murah.</p>
+        <p className="mt-1 text-center">Satu langganan sudah termasuk Crypto dan Saham. Makin lama, makin murah.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {PLANS.map((plan) => {
             const months = plan.days / 30;
@@ -72,7 +128,7 @@ export default function HargaPage() {
                 </p>
                 <p className={`text-[13px] font-semibold ${saved > 0 ? "text-tick" : "text-fg-faint"}`}>{saved > 0 ? `Hemat ${rp(saved)}` : "Fleksibel, tanpa komitmen"}</p>
                 <ul className="my-5 flex flex-col gap-2">
-                  {["Semua menu kripto dan saham", "Analisis AI dengan kuota harian", "Tidak diperpanjang otomatis"].map((t) => (
+                  {["Menu Crypto dan Saham Indonesia", "Analisis AI crypto dan saham", "Tanpa tagihan otomatis"].map((t) => (
                     <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-tick" aria-hidden />{t}</li>
                   ))}
                 </ul>

@@ -25,6 +25,7 @@ export default function TermsPage() {
       <h2>Pemakaian yang wajar</h2>
       <ul>
         <li>{paid ? "Satu akun untuk satu orang; data tidak boleh dijual atau disebarkan ulang." : "Gunakan untuk keperluan pribadi; data tidak boleh dijual atau disebarkan ulang."}</li>
+        <li>Fitur AI memiliki batas pemakaian wajar per akun.</li>
         <li>Jangan membebani layanan dengan permintaan otomatis berlebihan atau mencoba membobol sistem login.</li>
         <li>Akses bisa dibatasi atau dicabut jika ketentuan ini dilanggar.</li>
       </ul>

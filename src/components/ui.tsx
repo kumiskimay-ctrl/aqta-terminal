@@ -70,7 +70,7 @@ export function Panel({
 }) {
   return (
     <section aria-label={title} className={`panel flex min-h-0 flex-col ${className}`}>
-      <h2 className="panel-title border-b border-line/70">
+      <h2 className="panel-title">
         <span>{title}</span>
         {meta != null && <span className="panel-meta">{meta}</span>}
       </h2>
@@ -361,10 +361,10 @@ export function Kpi({
   accent?: string;
 }) {
   return (
-    <div className="panel min-w-0 px-4 py-3.5">
-      <p className="truncate text-[12px] text-fg-dim">{label}</p>
-      <p className={`mt-1 truncate font-mono text-[22px] font-semibold tracking-tight ${accent ?? ""}`}>{value}</p>
-      {sub != null && <div className="mt-0.5 truncate text-[11.5px] text-fg-dim">{sub}</div>}
+    <div className="panel min-w-0 px-5 py-4">
+      <p className="truncate text-[12.5px] font-medium text-fg-dim">{label}</p>
+      <p className={`mt-1.5 truncate font-mono text-[26px] font-semibold leading-none tracking-tight tabular-nums ${accent ?? ""}`}>{value}</p>
+      {sub != null && <div className="mt-2 truncate text-[12px] text-fg-dim">{sub}</div>}
     </div>
   );
 }

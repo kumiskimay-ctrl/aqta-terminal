@@ -1,5 +1,6 @@
 "use client";
 
+import { explainEvent } from "@/lib/calendarInfo";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import type { CurvePoint, MacroData, Quote } from "@/app/api/macro/route";
@@ -422,45 +423,59 @@ function Calendar() {
         {error && <Notice error>Jadwal belum bisa dimuat. Coba lagi sebentar atau muat ulang halaman.</Notice>}
         {!data && !error && <SkeletonRows rows={10} />}
         {data && groups.length === 0 && <Notice>Tidak ada jadwal rilis untuk filter ini.</Notice>}
-        {data && groups.length > 0 && (
-          <div className="sticky top-0 z-20 hidden grid-cols-[3.2rem_5.5rem_1fr_6rem_6rem_6rem] gap-x-3 border-b border-line/70 bg-panel px-4 py-1.5 text-[11px] font-semibold text-fg-faint sm:grid">
-            <span>WIB</span>
-            <span>Negara</span>
-            <span>Event</span>
-            <span className="text-right">Aktual</span>
-            <span className="text-right">Konsensus</span>
-            <span className="text-right">Sebelumnya</span>
-          </div>
-        )}
         {groups.map(([day, rows]) => (
           <section key={day}>
-            <h3 className={`sticky top-0 z-10 sm:top-[29px] border-b border-line/70 bg-panel px-4 py-1.5 text-[12px] font-semibold ${day === today ? "text-tick" : "text-fg-dim"}`}>
+            <h3 className={`sticky top-0 z-10 bg-panel/95 px-4 py-2.5 text-[13px] font-semibold backdrop-blur ${day === today ? "text-tick" : "text-fg"}`}>
               {dayFmt.format(new Date(rows[0].ts))}
               {day === today ? " · hari ini" : ""}
             </h3>
-            <div className="divide-y divide-line/50">
+            <div className="flex flex-col gap-1.5 px-2 pb-3">
               {rows.map((e) => {
                 const past = e.ts < now;
                 const a = numOf(e.actual);
                 const f = numOf(e.forecast);
-                const arrow = Number.isFinite(a) && Number.isFinite(f) && a !== f ? (a > f ? "▲" : "▼") : "";
+                const diff = Number.isFinite(a) && Number.isFinite(f) && a !== f ? (a > f ? "up" : "down") : null;
+                const info = explainEvent(e.title);
                 return (
-                  <div key={e.id} className={`grid grid-cols-[3.2rem_2.2rem_1fr] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-[12.5px] sm:grid-cols-[3.2rem_5.5rem_1fr_6rem_6rem_6rem] ${past ? "opacity-70" : ""}`}>
-                    <span className="font-mono text-fg-dim">{timeFmt.format(new Date(e.ts))}</span>
-                    <span className="flex items-center gap-1.5 text-[11.5px] text-fg-dim" title={CAL_NAME[e.country] ?? e.country}>
-                      <span className={`inline-block h-2 w-2 rounded-full ${dot(e.importance)}`} />
-                      <span className="font-mono font-semibold">{e.country}</span>
-                      <span className="hidden sm:inline">{CAL_NAME[e.country] ?? ""}</span>
-                    </span>
-                    <span className="min-w-0 truncate" title={e.title}>
-                      {e.title}
-                      {e.period ? <span className="ml-1.5 text-fg-faint">{e.period}</span> : null}
-                    </span>
-                    <span className="col-span-3 flex gap-4 font-mono text-[12px] sm:col-span-3 sm:contents">
-                      <span className="text-right sm:text-right"><span className="mr-1 text-[10.5px] text-fg-faint sm:hidden">aktual</span>{e.actual ? <b>{e.actual} <span className="text-tick">{arrow}</span></b> : <span className="text-fg-faint">–</span>}</span>
-                      <span className="text-right text-fg-dim"><span className="mr-1 text-[10.5px] text-fg-faint sm:hidden">konsensus</span>{e.forecast ?? "–"}</span>
-                      <span className="text-right text-fg-dim"><span className="mr-1 text-[10.5px] text-fg-faint sm:hidden">sebelumnya</span>{e.previous ?? "–"}</span>
-                    </span>
+                  <div key={e.id} className={`grid grid-cols-[3.2rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-2xl bg-raised/30 px-4 py-3 text-[13px] transition hover:bg-raised/60 lg:grid-cols-[3.2rem_minmax(0,1fr)_17rem] ${past ? "opacity-80" : ""}`}>
+                    <div className="pt-0.5">
+                      <p className="font-mono text-[13px] font-semibold">{timeFmt.format(new Date(e.ts))}</p>
+                      <span className={`mt-1.5 inline-block size-2 rounded-full ${dot(e.importance)}`} title={e.importance === 1 ? "Dampak tinggi" : e.importance === 0 ? "Dampak sedang" : "Dampak rendah"} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-dim" title={CAL_NAME[e.country] ?? e.country}>{e.country}</span>
+                        <span className="text-[14px] font-semibold">{info?.name ?? e.title}</span>
+                        {e.period && <span className="text-[11.5px] text-fg-faint">{e.period}</span>}
+                      </p>
+                      {info ? (
+                        <p className="mt-1 text-[12.5px] leading-relaxed text-fg-dim">
+                          {info.about} <span className="text-fg-faint">{info.why}</span>
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[12px] text-fg-faint">{e.title}</p>
+                      )}
+                      {info && info.name !== e.title && <p className="mt-0.5 text-[11px] text-fg-faint">{e.title}</p>}
+                    </div>
+                    <div className="col-span-2 grid grid-cols-3 gap-2 rounded-xl bg-canvas/40 px-3 py-2 text-center lg:col-span-1 lg:self-center">
+                      <div>
+                        <p className="text-[10.5px] text-fg-faint">Aktual</p>
+                        <p className="font-mono text-[14px] font-bold tabular-nums">{e.actual ?? <span className="font-normal text-fg-faint">–</span>}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10.5px] text-fg-faint">Perkiraan</p>
+                        <p className="font-mono text-[13px] tabular-nums text-fg-dim">{e.forecast ?? "–"}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10.5px] text-fg-faint">Sebelumnya</p>
+                        <p className="font-mono text-[13px] tabular-nums text-fg-dim">{e.previous ?? "–"}</p>
+                      </div>
+                      {diff && (
+                        <p className={`col-span-3 rounded-md px-2 py-0.5 text-[11px] font-medium ${diff === "up" ? "bg-tick/15 text-tick" : "bg-warn/15 text-warn"}`}>
+                          {diff === "up" ? "Di atas perkiraan" : "Di bawah perkiraan"}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 );
               })}

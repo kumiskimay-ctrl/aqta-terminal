@@ -55,7 +55,7 @@ function Seg<T extends string>({ options, value, onChange, label }: { options: [
   return (
     <div className="flex items-center gap-1.5">
       <span className="text-[11px] text-fg-faint">{label}</span>
-      <div className="flex gap-0.5 rounded-lg border border-line bg-panel/80 p-0.5">
+      <div className="flex gap-0.5 rounded-xl border border-line/40 bg-panel/80 p-0.5">
         {options.map(([id, text]) => (
           <button
             key={id}
@@ -340,7 +340,7 @@ export default function OnChainFlow() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Pilih chain" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1">
+      <div role="tablist" aria-label="Pilih chain" className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line/40 bg-panel p-1">
         {CHAIN_TABS.map(([id, name]) => (
           <button key={id} type="button" role="tab" aria-selected={chain === id} onClick={() => setChain(id)} className="shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap text-fg-dim transition hover:text-fg aria-selected:bg-raised aria-selected:text-fg aria-selected:shadow-[inset_0_-2px_0_var(--color-tick)]">
             {name}
@@ -601,7 +601,7 @@ function RadarRow({ w, behind, onPick }: { w: SnapWallet; behind: boolean; onPic
   const trail = useMemo(() => buildTrail(w.graph), [w.graph]);
   const net = a.net;
   return (
-    <div className="grid gap-3 rounded-xl border border-line bg-raised/40 p-3.5 transition hover:border-line-strong lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+    <div className="grid gap-3 rounded-2xl border border-line/40 bg-raised/40 p-3.5 transition hover:border-line-strong lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
       <div className="flex min-w-0 flex-col gap-3">
       {/* atas: identitas dan angka */}
       <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,280px)] md:items-start">

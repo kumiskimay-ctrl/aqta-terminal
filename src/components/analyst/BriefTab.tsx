@@ -12,9 +12,9 @@ function AssetCard({ label, a }: { label: string; a: Asset | null }) {
   const long = a?.decision === "LONG";
   const short = a?.decision === "SHORT";
   return (
-    <div className="rounded-xl border border-line bg-panel p-4">
+    <div className="rounded-2xl border border-line/40 bg-panel p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[11.5px] uppercase tracking-wide text-fg-dim">{label}</p>
+        <p className="text-[11.5px] text-fg-dim">{label}</p>
         {a && <span className="rounded bg-raised px-1.5 py-0.5 text-[10.5px] text-fg-dim">validitas {a.validity}</span>}
       </div>
       {a ? (
@@ -35,8 +35,8 @@ function AssetCard({ label, a }: { label: string; a: Asset | null }) {
 function FngCard({ fng }: { fng: { value: number; label: string } | null }) {
   const v = fng ? Math.max(0, Math.min(100, Number(fng.value))) : null;
   return (
-    <div className="rounded-xl border border-line bg-panel p-4">
-      <p className="text-[11.5px] uppercase tracking-wide text-fg-dim">Fear &amp; Greed</p>
+    <div className="rounded-2xl border border-line/40 bg-panel p-4">
+      <p className="text-[11.5px] text-fg-dim">Fear &amp; Greed</p>
       <p className="mt-1.5 flex items-baseline gap-2">
         <span className="text-[20px] font-semibold leading-tight">{v ?? "–"}</span>
         <span className="text-[12px] text-fg-dim">{fng?.label}</span>
@@ -53,7 +53,7 @@ function FngCard({ fng }: { fng: { value: number; label: string } | null }) {
 function Level({ label, value, tone = "text-fg" }: { label: string; value: string; tone?: string }) {
   return (
     <div className="rounded-lg bg-panel px-2.5 py-1.5">
-      <p className="text-[10.5px] uppercase tracking-wide text-fg-faint">{label}</p>
+      <p className="text-[10.5px] text-fg-faint">{label}</p>
       <p className={`font-mono text-[13px] tabular-nums ${tone}`}>{value}</p>
     </div>
   );
@@ -71,7 +71,7 @@ export function BriefTab({ onPick }: { onPick: (coin: string) => void }) {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className={`col-span-2rounded-xl border p-4 lg:col-span-1 ${regimeTone === "up" ? "border-up/30 bg-up/8" : regimeTone === "down" ? "border-down/30 bg-down/8" : "border-tick/30 bg-tick/8"}`}>
-          <p className="text-[11.5px] uppercase tracking-wide text-fg-dim">Kondisi pasar</p>
+          <p className="text-[11.5px] text-fg-dim">Kondisi pasar</p>
           <p className={`mt-1.5 text-[20px] font-semibold leading-tight ${regimeTone === "up" ? "text-up" : regimeTone === "down" ? "text-down" : "text-tick"}`}>{m.regime}</p>
         </div>
         <AssetCard label="BTC" a={m.btc} />
@@ -92,7 +92,7 @@ export function BriefTab({ onPick }: { onPick: (coin: string) => void }) {
                 const long = p.decision === "LONG";
                 const conf = Math.max(0, Math.min(100, p.confidence ?? 0));
                 return (
-                  <button key={p.coin} type="button" onClick={() => onPick(p.coin)} className="block w-full rounded-xl border border-line bg-raised/40 p-3.5 text-left transition hover:border-line-strong hover:bg-raised/70">
+                  <button key={p.coin} type="button" onClick={() => onPick(p.coin)} className="block w-full rounded-2xl border border-line/40 bg-raised/40 p-3.5 text-left transition hover:border-line-strong hover:bg-raised/70">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
                         <span className="text-[15px] font-semibold">{p.coin}</span>

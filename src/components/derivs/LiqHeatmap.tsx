@@ -642,7 +642,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
   }).join(",")})`;
 
   const seg = "rounded-lg px-3 py-1.5 text-[12.5px] font-medium text-fg-dim transition hover:text-fg aria-pressed:bg-fg aria-pressed:text-canvas";
-  const box = "flex items-center gap-1 rounded-xl border border-line bg-panel/80 p-1";
+  const box = "flex items-center gap-1 rounded-2xl border border-line/40 bg-panel/80 p-1";
 
   return (
     <div className="flex flex-col gap-3">
@@ -773,7 +773,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
                   Reset
                 </button>
               </div>
-              <span className="flex items-center gap-1.5 rounded-xl border border-line px-2.5 py-1.5 text-[12px] text-fg-dim">
+              <span className="flex items-center gap-1.5 rounded-2xl border border-line/40 px-2.5 py-1.5 text-[12px] text-fg-dim">
                 <span className={`h-1.5 w-1.5 rounded-full ${loading ? "animate-pulse bg-tick" : data?.stale ? "bg-down" : "bg-up"}`} />
                 {data ? `Diperbarui ${fmtTime.format(data.at)}` : "Memuat"}
               </span>
@@ -804,7 +804,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
                 <span className="text-fg-dim">{reverse ? "Terbalik" : "Default"}</span>
               </button>
               {menu === "colours" && (
-                <div className="absolute top-full left-0 z-30 mt-1 w-56 rounded-xl border border-line bg-panel p-2 shadow-2xl">
+                <div className="absolute top-full left-0 z-30 mt-1 w-56 rounded-2xl border border-line/40 bg-panel p-2 shadow-2xl">
                   {Object.keys(PALETTES).map((p) => {
                     const t = lut(PALETTES[p], reverse);
                     const g = `linear-gradient(90deg, ${Array.from({ length: 6 }, (_, i) => {
@@ -861,7 +861,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
                 ☰ Tampilan
               </button>
               {menu === "display" && (
-                <div className="absolute top-full right-0 z-30 mt-1 w-56 rounded-xl border border-line bg-panel p-2 shadow-2xl">
+                <div className="absolute top-full right-0 z-30 mt-1 w-56 rounded-2xl border border-line/40 bg-panel p-2 shadow-2xl">
                   {(
                     [
                       ["candles", "Candle harga"],

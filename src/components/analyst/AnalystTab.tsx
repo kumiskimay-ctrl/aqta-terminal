@@ -105,7 +105,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
                 )}
               </div>
 
-              <p className="rounded-xl border border-line bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{data.conclusion}</p>
+              <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{data.conclusion}</p>
 
               {data.levels && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -116,7 +116,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
                     ["TP2 (2.5R)", price(data.levels.tp[1]), "text-up"],
                     ["TP3 (4R)", price(data.levels.tp[2]), "text-up"],
                   ].map(([l, v, c]) => (
-                    <div key={l} className="rounded-xl border border-line bg-raised/40 px-3 py-2">
+                    <div key={l} className="rounded-2xl border border-line/40 bg-raised/40 px-3 py-2">
                       <p className="text-[11px] text-fg-dim">{l}</p>
                       <p className={`font-mono text-[15px] font-semibold ${c}`}>{v}</p>
                     </div>

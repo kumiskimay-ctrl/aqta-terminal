@@ -10,7 +10,7 @@ import { ago } from "@/components/alerts/time";
 import { AlphaScanner } from "@/components/AlphaScanner";
 import { Icon } from "@/components/icons";
 import { LwChart } from "@/components/LwChart";
-import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
+import { PageIntro, CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { price, usd } from "@/lib/format";
 import type { PoolRow } from "@/server/gecko-terminal";
 
@@ -526,6 +526,14 @@ function PoolView({ net, addr, onBack }: { net: string; addr: string; onBack: ()
   );
 }
 
+const INTRO: Record<string, [string, string, string]> = {
+  alpha: ["Alpha scanner", "Menyaring pool DEX yang baru ramai dengan likuiditas dan volume yang masuk akal.", "Utamakan likuiditas besar dan pembeli unik banyak; token baru berisiko tinggi."],
+  trending: ["Pool trending", "Pool DEX yang sedang paling banyak diperdagangkan dan dicari.", "Ramai belum tentu aman; cek likuiditas dan umur pool."],
+  new: ["Pool baru", "Pool yang baru dibuat di berbagai chain.", "Pool baru sangat berisiko: cek likuiditas, pemegang terbesar, dan kemungkinan penipuan."],
+  top: ["Volume teratas", "Pool dengan volume 24 jam terbesar.", "Volume besar dengan likuiditas kecil menandakan harga mudah digerakkan."],
+  search: ["Cari pair", "Cari pool berdasarkan nama token atau alamat kontrak.", "Tempel alamat kontrak untuk hasil yang paling tepat."],
+};
+
 function Inner() {
   const params = useSearchParams();
   const router = useRouter();
@@ -540,6 +548,7 @@ function Inner() {
       ) : (
         <>
           <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/dex?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
+      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
           {tab === "alpha" ? <AlphaScanner onOpen={open} /> : tab === "search" ? <Search initial={params.get("q") ?? ""} onOpen={open} /> : <PoolList key={tab} kind={tab} onOpen={open} />}
         </>
       )}

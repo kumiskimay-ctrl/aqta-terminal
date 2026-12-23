@@ -46,11 +46,11 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
             </div>
             {c.final === "WAIT" && c.lean !== "WAIT" && <div><p className="text-[11.5px] text-fg-dim">Condong (bukan rekomendasi)</p><Chip d={c.lean} /></div>}
           </div>
-          <p className="rounded-xl border border-line bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{c.headline}</p>
+          <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{c.headline}</p>
 
           <div className="grid gap-2 sm:grid-cols-2">
             {([["Teknikal", "timing 15m–1d", c.engines.tech, here === "analyst" ? null : "/analyst"], ["Quant", `edge ${data.quant?.horizonDays ?? 5} hari`, c.engines.quant, here === "quant" ? null : "/quant?tab=decision"]] as const).map(([name, hz, e, href]) => (
-              <div key={name} className="rounded-xl border border-line bg-canvas/40 p-3">
+              <div key={name} className="rounded-2xl border border-line/40 bg-canvas/40 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[12.5px] font-semibold">{name} <span className="font-normal text-fg-faint">· {hz}</span></p>
                   {e ? <Chip d={e.decision} /> : <span className="text-[12px] text-fg-faint">tidak tersedia</span>}
@@ -82,7 +82,7 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
           </div>
 
           {showLevels && (
-            <div className="overflow-x-auto rounded-xl border border-line">
+            <div className="overflow-x-auto rounded-2xl border border-line/40">
               <table className="w-full min-w-[420px] text-left text-[12.5px]">
                 <thead className="text-fg-faint"><tr><th className="px-3 py-1.5 font-medium">Level ({c.final})</th><th className="px-3 py-1.5 font-medium">Teknikal (intraday)</th><th className="px-3 py-1.5 font-medium">Quant ({data.quant?.horizonDays ?? 5} hari)</th></tr></thead>
                 <tbody className="divide-y divide-line/60 font-mono">

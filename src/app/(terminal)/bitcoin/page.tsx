@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { BtcHistory } from "@/app/api/bitcoin/route";
 import { MODELS, RAINBOW, type ModelId } from "@/components/bitcoin/models";
 import { LwChart } from "@/components/LwChart";
-import { Kpi, Notice, Panel, SkeletonRows, freshness, useApi } from "@/components/ui";
+import { PageIntro, Kpi, Notice, Panel, SkeletonRows, freshness, useApi } from "@/components/ui";
 import { price } from "@/lib/format";
 import type { BtcData } from "@/lib/types";
 
@@ -90,6 +90,7 @@ export default function BitcoinPage() {
 
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
+      <PageIntro title="Bitcoin on-chain" what="Kesehatan jaringan dan valuasi Bitcoin dari data on-chain: harga realisasi, MVRV, halving, dan model siklus." read="MVRV tinggi berarti pemegang rata-rata untung besar dan rawan jual; rendah berarti dekat harga modal rata-rata." />
       <Allocator hist={d} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         <Kpi label="Harga (penutupan harian)" value={`$${price(lastOf(d?.price))}`} accent="text-tick" />
@@ -111,7 +112,7 @@ export default function BitcoinPage() {
           <div className="no-scrollbar flex gap-1 overflow-x-auto p-2 xl:flex-col xl:overflow-y-auto">
             {groups.map((g) => (
               <div key={g} className="contents xl:block">
-                <p className="hidden px-2 pb-1 pt-2 text-[10.5px] font-medium uppercase tracking-wider text-fg-faint xl:block">{g}</p>
+                <p className="hidden px-2 pb-1 pt-2 text-[10.5px] font-mediumr text-fg-faint xl:block">{g}</p>
                 {MODELS.filter((m) => m.group === g).map((m) => (
                   <button
                     key={m.id}

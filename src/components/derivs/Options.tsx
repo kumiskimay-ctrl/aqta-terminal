@@ -63,7 +63,7 @@ export function Options() {
             <Panel title="Per tanggal expiry" meta={freshness(data, error)} className="max-h-[440px]">
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <table className="w-full text-[12px]">
-                  <thead className="sticky top-0 bg-panel text-[11px] uppercase tracking-wide text-fg-dim">
+                  <thead className="sticky top-0 bg-panel text-[11px] text-fg-dim">
                     <tr>
                       <th className="px-4 py-2 text-left font-medium">Expiry</th>
                       <th className="px-4 py-2 text-right font-medium">Call OI</th>

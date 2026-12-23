@@ -8,7 +8,7 @@ import type { YieldData, YieldRow } from "@/app/api/defi/yields/route";
 import { Icon } from "@/components/icons";
 import { LwChart } from "@/components/LwChart";
 import { RankBars } from "@/components/RankBars";
-import { CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
+import { PageIntro, CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { pct, price, usd } from "@/lib/format";
 import type { DefiData } from "@/lib/types";
 
@@ -317,6 +317,15 @@ function Dex() {
   );
 }
 
+const INTRO: Record<string, [string, string, string]> = {
+  overview: ["Ringkasan DeFi", "Total uang yang dikunci di protokol keuangan terdesentralisasi (TVL) dan protokol terbesar.", "TVL naik berarti dana masuk ke ekosistem; turun bisa karena harga koin turun atau dana keluar."],
+  fund: ["Fees, revenue dan valuasi", "Seberapa besar protokol menghasilkan biaya dan pendapatan dibanding nilai pasarnya.", "P/F dan P/S rendah berarti harga relatif murah terhadap pendapatan, tetapi cek keberlanjutannya."],
+  protocol: ["Detail protokol", "Rincian satu protokol: TVL, chain, biaya, dan pendapatan.", "Bandingkan tren TVL dengan tren harga token."],
+  yields: ["Yield", "Imbal hasil menyimpan atau meminjamkan aset di berbagai protokol.", "Yield sangat tinggi biasanya berarti risiko tinggi; cek TVL pool sebelum tergiur."],
+  stables: ["Stablecoin", "Pasokan stablecoin dan perubahannya, tanda dana masuk atau keluar dari pasar kripto.", "Pasokan naik umumnya berarti daya beli baru masuk ke pasar."],
+  dex: ["Volume DEX", "Volume perdagangan bursa terdesentralisasi per protokol dan chain.", "Volume naik tanpa harga naik bisa berarti tekanan jual."],
+};
+
 function Inner() {
   const params = useSearchParams();
   const router = useRouter();
@@ -327,6 +336,7 @@ function Inner() {
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <Tabs tabs={TABS} value={tab} onChange={(t) => go(t)} className="self-start max-w-full" />
+      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
       {tab === "overview" && <Overview onOpen={open} />}
       {tab === "fund" && <Fundamentals onOpen={open} />}
       {tab === "protocol" && <Protocol slug={slug} onSlug={open} />}

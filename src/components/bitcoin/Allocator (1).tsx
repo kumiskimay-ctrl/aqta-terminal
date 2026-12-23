@@ -116,7 +116,7 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
           <p className="mb-2 text-xs text-fg-faint">{full ? "Tidak ada order selama batas alokasi penuh." : "Pasang sebagai limit order."} Persentase kecil di kanan adalah peluang tersentuh dalam 90 hari.</p>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {rows.map((r, k) => (
-              <div key={k} className="rounded-xl border border-line bg-canvas p-3">
+              <div key={k} className="rounded-2xl border border-line/40 bg-canvas p-3">
                 <p className="flex justify-between text-xs text-fg-dim"><span>Layer {k + 1}</span><span>~{(r.fill * 100).toFixed(0)}%</span></p>
                 <p className="font-mono text-xl font-semibold">${fmt(r.price)}</p>
                 <p className="text-xs text-down">{pc(r.drop)} di bawah sekarang</p>
@@ -193,7 +193,7 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
       <div className="grid grid-cols-2 gap-3 px-4 py-3 md:grid-cols-6">
         {FIELDS.map(([k, label, unit]) => (
           <label key={k} className="flex flex-col justify-between gap-1 text-xs text-fg-dim">{label}
-            <span className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2 focus-within:border-tick">
+            <span className="flex items-center gap-2 rounded-xl border border-line/40 bg-canvas px-2 focus-within:border-tick">
               <input inputMode="decimal" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="w-full min-w-0 bg-transparent py-2 font-mono text-base text-fg outline-none" />
               <span className="text-fg-faint">{unit}</span>
             </span>
@@ -216,7 +216,7 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
       <div className="border-t border-line/70 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => setTest(true)} className="rounded-lg bg-tick px-3 py-1.5 font-semibold text-canvas">Uji metode ini sejak 2017</button>
-          <select aria-label="Periode backtest" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-lg border border-line bg-panel px-2 py-1.5">
+          <select aria-label="Periode backtest" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-xl border border-line/40 bg-panel px-2 py-1.5">
             {PERIODS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </div>

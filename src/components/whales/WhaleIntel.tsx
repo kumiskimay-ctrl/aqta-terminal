@@ -20,7 +20,7 @@ const P = (x: number | null | undefined, d = 1) => (x == null || !Number.isFinit
 
 function Tile({ label, value, sub, cls = "" }: { label: string; value: string; sub?: string; cls?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-raised/40 px-3 py-2">
+    <div className="min-w-0 rounded-2xl border border-line/40 bg-raised/40 px-3 py-2">
       <p className="truncate text-[11px] text-fg-dim">{label}</p>
       <p className={`truncate font-mono text-[16px] font-semibold ${cls}`}>{value}</p>
       {sub && <p className="truncate text-[11px] text-fg-faint">{sub}</p>}
@@ -229,7 +229,7 @@ function WatchPanel({ onOpen }: { onOpen: (w: Watch) => void }) {
         {watch.map((w) => {
           const key = `${w.chain}:${w.address}`, f = fresh[key];
           return (
-            <div key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-raised/40 px-3 py-2 text-[12.5px]">
+            <div key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line/40 bg-raised/40 px-3 py-2 text-[12.5px]">
               <button className="text-left hover:underline" onClick={() => onOpen(w)}>
                 <span className="font-semibold">{w.note || short(w.address)}</span>
                 <span className="ml-2 font-mono text-[11px] text-fg-dim">{short(w.address)} · {w.chain}</span>

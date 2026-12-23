@@ -14,7 +14,7 @@ const TIER: Record<Tier, [string, string]> = {
 };
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="rounded-xl border border-line bg-raised/40 p-3">
+  <section className="rounded-2xl border border-line/40 bg-raised/40 p-3">
     <h3 className="mb-2 text-[12px] font-semibold text-fg-dim">{title}</h3>
     {children}
   </section>
@@ -86,7 +86,7 @@ function TickerCard({ t, active, onPick }: { t: TickerStat; active: boolean; onP
 
       <div className="space-y-2.5 pb-3">
         <div>
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">Alasan</p>
+          <p className="mb-1 text-[11px] font-semibold text-fg-faint">Alasan</p>
           <ul className="list-disc space-y-1 pl-4 text-[12.5px] leading-snug marker:text-fg-faint">
             {t.reasons.map((r) => (
               <li key={r}>{r}</li>
@@ -106,7 +106,7 @@ function TickerCard({ t, active, onPick }: { t: TickerStat; active: boolean; onP
         <p className="text-[12px] leading-snug text-fg-dim">{t.check}</p>
 
         <div>
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">Bukti ({t.nAll} berita · {t.n6}/{t.n24}/{t.nAll} dalam 6j/24j/3h)</p>
+          <p className="mb-1 text-[11px] font-semibold text-fg-faint">Bukti ({t.nAll} berita · {t.n6}/{t.n24}/{t.nAll} dalam 6j/24j/3h)</p>
           <ul className="space-y-2">
             {t.evidence.map((e) => (
               <EvidenceRow key={e.url} e={e} />
@@ -185,7 +185,7 @@ export function BuzzAnalysisPanel({ a, active, onPick }: { a: BuzzAnalysis; acti
         </Card>
       )}
 
-      <details className="rounded-xl border border-line bg-raised/40 p-3 text-[12px] leading-snug text-fg-dim">
+      <details className="rounded-2xl border border-line/40 bg-raised/40 p-3 text-[12px] leading-snug text-fg-dim">
         <summary className="cursor-pointer font-semibold">Cara menilai (metodologi)</summary>
         <ul className="mt-2 list-disc space-y-1.5 pl-4 marker:text-fg-faint">
           <li>Koin dianggap disebut bila judul memuat cashtag ($XYZ), ticker huruf besar utuh, atau nama koin utuh. Nama yang juga kata biasa (Rain, Cash) dan ticker bernama tokoh (TRUMP) butuh konteks koin.</li>

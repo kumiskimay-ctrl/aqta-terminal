@@ -216,7 +216,7 @@ function Board({ cells, range, open }: { cells: Cell[]; range: number; open: (c:
   const bottom = ranked.filter((c) => (c.change ?? 0) < 0).slice(-15).reverse();
   const max = Math.max(...ranked.map((c) => Math.abs(c.change ?? 0)), 0.01);
   const col = (title: string, list: Cell[]) => (
-    <div className="rounded-xl border border-line bg-raised/40 p-3">
+    <div className="rounded-2xl border border-line/40 bg-raised/40 p-3">
       <p className="mb-1 text-[12px] font-semibold text-fg-dim">{title}</p>
       {list.length === 0 && <p className="py-6 text-center text-[12px] text-fg-faint">Tidak ada koin.</p>}
       {list.map((c) => (

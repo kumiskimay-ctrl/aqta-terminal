@@ -19,7 +19,7 @@ const pn = (x: number) => (x > 0 ? "text-up" : x < 0 ? "text-down" : "text-fg-di
 /** Kartu angka kecil: label, nilai besar, keterangan. */
 function Tile({ label, value, sub, cls = "" }: { label: string; value: string; sub?: string; cls?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-raised/40 px-3 py-2">
+    <div className="min-w-0 rounded-2xl border border-line/40 bg-raised/40 px-3 py-2">
       <p className="truncate text-[11px] text-fg-dim">{label}</p>
       <p className={`truncate font-mono text-[16px] font-semibold ${cls}`}>{value}</p>
       {sub && <p className="truncate text-[11px] text-fg-faint">{sub}</p>}
@@ -192,7 +192,7 @@ export function QuantTab({ coin: initialCoin }: { coin: string }) {
               </div>
             </div>
 
-            <p className="rounded-xl border border-line bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">
+            <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">
               <span className={`font-semibold ${tone(data.decision)}`}>{data.sections[0][1]}</span>
               <span className="text-fg-dim"> Regime sekarang: {data.regime}.</span>
             </p>

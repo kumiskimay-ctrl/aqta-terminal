@@ -33,7 +33,7 @@ export function Row({ k, v, cls = "" }: { k: string; v: ReactNode; cls?: string 
 
 export function SideToggle({ side, onChange }: { side: "LONG" | "SHORT"; onChange: (s: "LONG" | "SHORT") => void }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-panel/80 p-1">
+    <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line/40 bg-panel/80 p-1">
       {(["LONG", "SHORT"] as const).map((s) => (
         <button
           key={s}

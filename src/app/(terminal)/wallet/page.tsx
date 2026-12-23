@@ -6,7 +6,7 @@ import type { ExplorerData, TxView } from "@/app/api/explorer/route";
 import type { Holding, PortfolioData } from "@/app/api/portfolio/route";
 import { Icon } from "@/components/icons";
 import OnChainFlow from "@/components/wallet/OnChainFlow";
-import { CoinIcon, DataTable, Kpi, Notice, Panel, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
+import { PageIntro, CoinIcon, DataTable, Kpi, Notice, Panel, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { isEvmAddress, shortAddress } from "@/lib/assets";
 import { amount, dateWib, price, usd } from "@/lib/format";
 import { ADDRESS_LABELS } from "@/lib/labels";
@@ -310,6 +310,13 @@ function Watch() {
   );
 }
 
+const INTRO: Record<string, [string, string, string]> = {
+  portfolio: ["Portofolio", "Saldo wallet di banyak chain dalam satu tampilan, dengan nilai dalam dolar.", "Hanya membaca alamat publik; tidak ada akses ke dana Anda."],
+  explorer: ["Explorer transaksi dan alamat", "Periksa transaksi atau alamat apa pun dan lihat riwayatnya.", "Tempel hash transaksi atau alamat wallet."],
+  watch: ["Pantau wallet whale", "Daftar wallet besar yang Anda ikuti, dengan notifikasi saat bergerak.", "Notifikasi muncul selama aplikasi terbuka di browser."],
+  flow: ["On-Chain Flow", "Aliran dana masuk dan keluar bursa serta wallet besar.", "Dana masuk ke bursa sering berarti potensi jual; keluar berarti disimpan."],
+};
+
 function Inner() {
   const { state } = useTerminal();
   const params = useSearchParams();
@@ -318,6 +325,7 @@ function Inner() {
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <Tabs tabs={TABS} value={tab} onChange={(t) => router.replace(`/wallet?tab=${t}`, { scroll: false })} className="self-start max-w-full" />
+      {INTRO[tab] && <PageIntro title={INTRO[tab][0]} what={INTRO[tab][1]} read={INTRO[tab][2]} />}
       {tab === "portfolio" && <Portfolio address={state.wallet} />}
       {tab === "explorer" && <Explorer initial={params.get("q") ?? ""} />}
       {tab === "watch" && <Watch />}

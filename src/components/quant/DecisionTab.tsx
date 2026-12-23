@@ -86,20 +86,20 @@ export function DecisionTab({ coin, setCoin }: { coin: string; setCoin: (c: stri
               </div>
             </div>
 
-            {d.evidence.whyWait.map((w) => <p key={w} className="rounded-xl border border-line bg-raised/50 px-3 py-2 text-[12.5px]">Alasan WAIT: {w}</p>)}
+            {d.evidence.whyWait.map((w) => <p key={w} className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2 text-[12.5px]">Alasan WAIT: {w}</p>)}
             {d.warnings.map((w) => <p key={w} className="text-[12px] text-tick">⚠ {w}</p>)}
 
             {d.levels && d.sizing && (
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
                   {[["Entry", price(d.levels.entry), ""], ["Stop Loss", price(d.levels.sl), "text-down"], ["TP1 (1,5R)", price(d.levels.tp[0]), "text-up"], ["TP2 (2,5R)", price(d.levels.tp[1]), "text-up"], ["TP3 (4R)", price(d.levels.tp[2]), "text-up"]].map(([l, v, c]) => (
-                    <div key={l} className="rounded-xl border border-line bg-raised/40 px-3 py-2">
+                    <div key={l} className="rounded-2xl border border-line/40 bg-raised/40 px-3 py-2">
                       <p className="text-[11px] text-fg-dim">{l}</p>
                       <p className={`font-mono text-[14px] font-semibold ${c}`}>{v}</p>
                     </div>
                   ))}
                 </div>
-                <div className="rounded-xl border border-line bg-raised/30 px-4 py-2">
+                <div className="rounded-2xl border border-line/40 bg-raised/30 px-4 py-2">
                   <Stat k="Jarak SL" v={`${d.levels.slPct.toFixed(2)}%`} />
                   <Stat k="Risiko per trade" v={`${d.sizing.riskPctEquity.toFixed(2)}% ekuitas`} />
                   <Stat k="Ukuran posisi (notional)" v={`${d.sizing.positionPctEquity.toFixed(0)}% ekuitas`} />

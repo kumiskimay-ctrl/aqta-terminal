@@ -9,7 +9,7 @@ const DOT: Record<Tone, string> = { up: "bg-up", down: "bg-down", warn: "bg-[#ff
 const BIAS: Record<CoinBias["bias"], [string, string]> = { beli: ["Condong beli", "text-up"], jual: ["Condong jual", "text-down"], campuran: ["Campuran", "text-fg-dim"] };
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="rounded-xl border border-line bg-raised/40 p-3">
+  <section className="rounded-2xl border border-line/40 bg-raised/40 p-3">
     <h3 className="mb-2 text-[12px] font-semibold text-fg-dim">{title}</h3>
     {children}
   </section>
@@ -116,7 +116,7 @@ export function WhaleAnalysisPanel({ a, activeCoin, onPickCoin }: { a: WhaleAnal
         </Card>
       )}
 
-      <details className="rounded-xl border border-line bg-raised/40 p-3 text-[12px] leading-snug text-fg-dim">
+      <details className="rounded-2xl border border-line/40 bg-raised/40 p-3 text-[12px] leading-snug text-fg-dim">
         <summary className="cursor-pointer font-semibold">Cara menilai (metodologi)</summary>
         <ul className="mt-2 list-disc space-y-1.5 pl-4 marker:text-fg-faint">
           <li>Hanya event dengan arah jelas yang dihitung: posisi long/short, trade beli/jual, dan arus bursa on-chain. Transfer biasa tanpa label bursa tidak punya arah, jadi dipisahkan sebagai noise.</li>

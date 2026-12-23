@@ -10,7 +10,7 @@ const CONF: Record<string, string> = { selaras: "border-up/50 bg-up/10", bertent
 function EvidenceRow({ e }: { e: Evidence }) {
   const w = Math.abs(e.dir) * 50;
   return (
-    <div className="rounded-xl border border-line bg-raised/40 px-3 py-2.5">
+    <div className="rounded-2xl border border-line/40 bg-raised/40 px-3 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[12.5px] font-medium">{e.label}</p>
         <span className={`chip ${e.certainty === "terverifikasi" ? "text-up" : "text-tick"}`}>{e.certainty}</span>

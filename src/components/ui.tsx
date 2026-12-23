@@ -362,9 +362,9 @@ export function Kpi({
 }) {
   return (
     <div className="panel min-w-0 px-5 py-4">
-      <p className="truncate text-[12.5px] font-medium text-fg-dim">{label}</p>
-      <p className={`mt-1.5 truncate font-mono text-[26px] font-semibold leading-none tracking-tight tabular-nums ${accent ?? ""}`}>{value}</p>
-      {sub != null && <div className="mt-2 truncate text-[12px] text-fg-dim">{sub}</div>}
+      <p className="text-[12.5px] font-medium leading-snug text-fg-dim">{label}</p>
+      <p className={`mt-1.5 whitespace-nowrap font-mono text-[clamp(20px,1.9vw,26px)] font-semibold leading-none tracking-tight tabular-nums ${accent ?? ""}`}>{value}</p>
+      {sub != null && <div className="mt-2 text-[12px] leading-snug text-fg-dim">{sub}</div>}
     </div>
   );
 }

@@ -25,7 +25,7 @@ function Halving({ height }: { height: number | null }) {
   const done = 1 - left / HALVING_INTERVAL;
   const reward = 50 / 2 ** (next / HALVING_INTERVAL);
   return (
-    <div className="panel col-span-2 px-4 py-3 md:col-span-2">
+    <div className="panel col-span-2 px-5 py-4 md:col-span-2 xl:col-span-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[11.5px] text-fg-dim">Halving ke-{next / HALVING_INTERVAL} · blok {next.toLocaleString("en-US")}</p>
         <p className="text-[11.5px] text-fg-dim">Reward → {reward} BTC</p>
@@ -92,8 +92,8 @@ export default function BitcoinPage() {
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <PageIntro title="Bitcoin on-chain" what="Kesehatan jaringan dan valuasi Bitcoin dari data on-chain: harga realisasi, MVRV, halving, dan model siklus." read="MVRV tinggi berarti pemegang rata-rata untung besar dan rawan jual; rendah berarti dekat harga modal rata-rata." />
       <Allocator hist={d} />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-        <Kpi label="Harga (penutupan harian)" value={`$${price(lastOf(d?.price))}`} accent="text-tick" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-5">
+        <Kpi label="Harga penutupan harian" value={`$${price(lastOf(d?.price))}`} accent="text-tick" />
         <Kpi label="Realized price" value={`$${price(lastOf(d?.realized))}`} sub={`MVRV ${lastOf(d?.mvrv)?.toFixed(2) ?? "–"}`} />
         <Kpi label="Tinggi blok" value={n?.height?.toLocaleString("en-US") ?? "–"} sub={supply ? `${((supply / 21e6) * 100).toFixed(2)}% dari 21M ditambang` : undefined} />
         <Kpi label="Hashrate" value={n?.hashrate != null ? `${n.hashrate.toFixed(0)} EH/s` : "–"} />

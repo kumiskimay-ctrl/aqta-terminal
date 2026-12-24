@@ -3,6 +3,7 @@
  * (faktor, IC, kalibrasi historis horizon 5 hari, tepat untuk ada-tidaknya edge). Aturan deterministik, tanpa data karangan:
  * arah hanya diberikan bila KEDUA mesin searah; selain itu hasilnya WAIT dengan penjelasan mengapa dan apa yang ditunggu.
  */
+import { buildMarketContext, type CtxInput, type MarketContext } from "./cryptoContext";
 export type Dir = "LONG" | "SHORT" | "WAIT";
 export type EvidenceLevel = "signifikan" | "indikatif" | "tidak-ada";
 
@@ -42,12 +43,37 @@ export interface Consensus {
   conflict: string | null;
   actions: string[];
   caveats: string[];
+  /** faktor non-indikator (makro, posisi, kekuatan relatif); null bila tidak dinilai */
+  context: MarketContext | null;
 }
 
 const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
 const ID = (d: Dir) => (d === "LONG" ? "naik" : d === "SHORT" ? "turun" : "netral");
 
-export function buildConsensus(tech: TechIn | null, quant: QuantIn | null): Consensus {
+export function buildConsensus(tech: TechIn | null, quant: QuantIn | null, ctx?: Omit<CtxInput, "dir"> | null): Consensus {
+  return withContext(baseConsensus(tech, quant), ctx ?? null);
+}
+
+const DOWN: Record<Grade, Grade> = { kuat: "sedang", sedang: "lemah", lemah: "lemah", "tidak-ada": "tidak-ada" };
+/** Menambahkan konteks pasar. Arah tidak pernah dibalik; bila konteks menentang, tingkat turun satu level dan alasan ditambahkan. */
+function withContext(c: Omit<Consensus, "context">, ctx: Omit<CtxInput, "dir"> | null): Consensus {
+  const dir: Dir = c.final !== "WAIT" ? c.final : c.lean;
+  if (!ctx || dir === "WAIT") return { ...c, context: null };
+  const m = buildMarketContext({ ...ctx, dir });
+  if (m.stance === "data kurang") return { ...c, context: m };
+  const out: Consensus = { ...c, context: m, reasons: [...c.reasons] };
+  if (c.final !== "WAIT") {
+    if (m.stance === "menentang") {
+      out.grade = DOWN[c.grade];
+      out.headline = `${c.headline}; konteks pasar menentang (tingkat diturunkan)`;
+      out.actions = ["Konteks pasar menentang arah ini: kecilkan ukuran posisi atau tunggu konteks membaik.", ...c.actions];
+    } else if (m.stance === "mendukung") out.reasons.push(m.note);
+    if (m.stance === "menentang") out.reasons.push(m.note);
+  } else if (m.stance === "menentang") out.reasons.push(`Condongan ${dir} juga ditentang konteks pasar: ${m.note}`);
+  return out;
+}
+
+function baseConsensus(tech: TechIn | null, quant: QuantIn | null): Omit<Consensus, "context"> {
   const caveats = uniq([...(tech?.warnings ?? []), ...(quant?.warnings ?? [])]);
   const tNote = tech ? `${tech.decision}${tech.confidence != null ? ` · confidence ${tech.confidence}` : ""} · validitas ${tech.validity}` : "tidak tersedia";
   const qNote = quant ? `${quant.decision} · bukti ${quant.evidenceLevel}${quant.confidence != null ? ` · batas bawah win-rate ${quant.confidence}%` : ""} · rezim vol ${quant.regime}` : "tidak tersedia";

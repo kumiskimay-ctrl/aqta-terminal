@@ -42,3 +42,29 @@ test("peringatan kedua mesin digabung tanpa duplikat", () => {
   const c = buildConsensus(tech("LONG", { warnings: ["Funding tinggi", "x"] }), quant("LONG", { warnings: ["Funding tinggi", "y"] }));
   assert.deepEqual(c.caveats, ["Funding tinggi", "x", "y"]);
 });
+
+const ctxBase = { coin: "SOL", fundingPct: 0.01, regimeCrypto: { label: "Risk-on", score: 0.5 }, regimeGlobal: { label: "Risk-on", score: 0.4 }, fng: { value: 55, label: "Neutral" }, coinCh7d: 8, coinCh30d: 25, btcCh30d: 10, breadth7d: 0.7 };
+test("konteks: SHORT searah indikator tetapi pasar risk-on luas -> konteks menentang, tingkat turun, arah tidak dibalik", () => {
+  const base = buildConsensus(tech("SHORT"), quant("SHORT"));
+  const c = buildConsensus(tech("SHORT"), quant("SHORT"), ctxBase);
+  assert.equal(c.final, "SHORT");
+  assert.equal(base.grade, "kuat");
+  assert.equal(c.grade, "sedang");
+  assert.equal(c.context.stance, "menentang");
+  assert.ok(c.context.factors.every((f) => f.source && f.text));
+  assert.match(c.actions[0], /Konteks pasar menentang/);
+  assert.ok(c.context.alternative && c.context.invalidation.length);
+});
+test("konteks: LONG dengan pasar risk-on tidak menurunkan tingkat; funding padat menentang", () => {
+  const ok = buildConsensus(tech("LONG"), quant("LONG"), ctxBase);
+  assert.equal(ok.grade, "kuat"); assert.equal(ok.context.stance, "mendukung");
+  const crowded = buildConsensus(tech("LONG"), quant("LONG"), { ...ctxBase, fundingPct: 0.09, regimeCrypto: { label: "Risk-off", score: -0.5 }, breadth7d: 0.3 });
+  assert.equal(crowded.context.stance, "menentang"); assert.equal(crowded.grade, "sedang");
+  assert.ok(crowded.context.factors.some((f) => /squeeze/.test(f.text)));
+});
+test("konteks: WAIT tanpa condongan tidak dinilai; data kurang tidak mengubah tingkat", () => {
+  assert.equal(buildConsensus(tech("WAIT"), quant("WAIT"), ctxBase).context, null);
+  const few = buildConsensus(tech("LONG"), quant("LONG"), { ...ctxBase, regimeCrypto: null, regimeGlobal: null, fundingPct: null, breadth7d: null, coinCh30d: null, fng: null });
+  assert.equal(few.context.stance, "data kurang"); assert.equal(few.grade, "kuat");
+  assert.equal(buildConsensus(tech("LONG"), quant("LONG")).context, null);
+});

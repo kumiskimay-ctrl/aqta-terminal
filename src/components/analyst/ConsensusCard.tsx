@@ -61,6 +61,20 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
             ))}
           </div>
 
+          {c.context && c.context.stance !== "data kurang" && (
+            <div className="rounded-xl border border-line/40 bg-canvas/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12.5px] font-semibold">Konteks pasar <span className="font-normal text-fg-faint">· faktor di luar indikator</span></p>
+                <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${c.context.stance === "mendukung" ? "border-up/40 bg-up/10 text-up" : c.context.stance === "menentang" ? "border-down/40 bg-down/10 text-down" : "border-line-strong bg-raised text-fg-dim"}`}>{c.context.stance === "mendukung" ? "Mendukung" : c.context.stance === "menentang" ? "Menentang" : "Seimbang"} {c.context.dir}</span>
+              </div>
+              <p className="mt-1 text-[12.5px] text-fg-dim">{c.context.note}</p>
+              <ul className="mt-2 space-y-1 text-[12.5px]">
+                {c.context.factors.map((f) => <li key={f.name} className="text-fg-dim"><span className={f.stance === "mendukung" ? "text-up" : f.stance === "menentang" ? "text-down" : "text-fg-faint"}>{f.stance === "mendukung" ? "▲" : f.stance === "menentang" ? "▼" : "●"}</span> <b className="font-medium text-fg">{f.name}:</b> {f.text} <span className="text-fg-faint">({f.source})</span></li>)}
+              </ul>
+              {c.context.alternative && <p className="mt-2 text-[12px] text-fg-dim"><b className="text-fg">Skenario alternatif:</b> {c.context.alternative} <b className="text-fg">Batal bila:</b> {c.context.invalidation.join("; ")}.</p>}
+            </div>
+          )}
+
           {c.conflict && (
             <div className={`rounded-xl border p-3 text-[12.5px] leading-relaxed ${c.status === "bertentangan" ? "border-down/40 bg-down/5" : "border-warn/40 bg-warn/5"}`}>
               <p className={`mb-1 font-semibold ${c.status === "bertentangan" ? "text-down" : "text-warn"}`}>{c.status === "bertentangan" ? "Mengapa bertabrakan" : "Mengapa belum selaras"}</p>

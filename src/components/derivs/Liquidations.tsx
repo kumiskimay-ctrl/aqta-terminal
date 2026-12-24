@@ -15,7 +15,7 @@ const ago = (t: number) => {
 /** Feed likuidasi + total long vs short 24 jam per koin. */
 export function Liquidations() {
   const { data, error } = useApi<LiqData>("/api/derivs/liquidations", 30_000);
-  const [min, setMin] = useState("10000");
+  const [min, setMin] = useState("100000");
   const items = useMemo(() => (data?.items ?? []).filter((i) => i.usd >= Number(min)), [data, min]);
   const total = useMemo(() => {
     const t = data?.totals ?? [];
@@ -38,7 +38,7 @@ export function Liquidations() {
         <Panel title="Long vs short terlikuidasi per koin" meta={freshness(data, error)}>
           <ul className="space-y-2 px-4 py-3">
             {data.totals
-              .filter((t) => t.long + t.short >= 20_000)
+              .filter((t) => t.long + t.short >= 100_000)
               .sort((a, b) => b.long + b.short - (a.long + a.short))
               .map((t) => (
                 <li key={t.coin} className="grid grid-cols-[3.5rem_1fr_1fr] items-center gap-2 text-[12px]">
@@ -54,16 +54,15 @@ export function Liquidations() {
                 </li>
               ))}
           </ul>
-          <p className="border-t border-line/50 px-4 py-2 text-[11px] text-fg-faint">Merah = posisi long dilikuidasi (dipaksa jual). Hijau = posisi short dilikuidasi (dipaksa beli). Koin dengan total di bawah $20K dan likuidasi kecil disembunyikan.</p>
+          <p className="border-t border-line/50 px-4 py-2 text-[11px] text-fg-faint">Merah = posisi long dilikuidasi (dipaksa jual). Hijau = posisi short dilikuidasi (dipaksa beli). Koin dengan total di bawah $100K dan likuidasi kecil disembunyikan (hanya skala whale).</p>
         </Panel>
         <Panel
           title="Feed likuidasi"
           meta={
             <Pills
               options={[
-                ["10000", "> $10K"],
-                ["50000", "> $50K"],
                 ["100000", "> $100K"],
+                ["500000", "> $500K"],
                 ["1000000", "> $1M"],
               ]}
               value={min}

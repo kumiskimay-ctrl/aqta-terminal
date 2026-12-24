@@ -10,8 +10,8 @@ import { STOCKS_NAV, NAV } from "@/lib/nav";
 type Eco = "stocks" | "crypto";
 
 const ECO: Record<Eco, { no: string; name: string; sub: string; Icon: typeof Landmark; verb: string }> = {
-  stocks: { no: "01", name: "Saham", sub: "Bursa Efek Indonesia (IDX)", Icon: Landmark, verb: "saham" },
-  crypto: { no: "02", name: "Kripto", sub: "Bitcoin, altcoin, whale, derivatif", Icon: Bitcoin, verb: "kripto" },
+  crypto: { no: "01", name: "Kripto", sub: "Bitcoin, altcoin, whale, derivatif", Icon: Bitcoin, verb: "kripto" },
+  stocks: { no: "02", name: "Saham", sub: "Bursa Efek Indonesia (IDX)", Icon: Landmark, verb: "saham" },
 };
 
 function FiturInner() {
@@ -36,7 +36,7 @@ function FiturInner() {
       </header>
 
       <div role="tablist" aria-label="Pilih produk" className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2">
-        {(Object.keys(ECO) as Eco[]).map((k) => {
+        {(["crypto", "stocks"] as Eco[]).map((k) => {
           const e = ECO[k], on = k === eco, Icon = e.Icon;
           return (
             <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setEco(k)}

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Brain, ChartCandlestick, Crosshair, Fish, FlaskConical, Microscope, Network, ShieldCheck, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Brain, ChartCandlestick, Crosshair, Fish, FlaskConical, Microscope, Network, ShieldCheck, BrainCircuit, Wrench, type LucideIcon } from "lucide-react";
 
 /** Daftar lengkap alat AQUANT CORE untuk halaman login. Isinya mengikuti menu yang benar-benar ada di aplikasi. */
 type Item = [name: string, what: string];
@@ -160,7 +160,7 @@ const ECOS: Eco[] = [
 ];
 
 const ICON: Record<string, LucideIcon> = {
-  Pasar: ChartCandlestick, Derivatif: Activity, "On-chain & whale": Fish, Riset: FlaskConical, AI: Sparkles, "Trading desk": Wrench,
+  Pasar: ChartCandlestick, Derivatif: Activity, "On-chain & whale": Fish, Riset: FlaskConical, AI: BrainCircuit, "Trading desk": Wrench,
   "Ide dan sinyal": Crosshair, "Riset dan penilaian": Microscope, Kepemilikan: Network, "AI, berita, dan alat": Brain,
 };
 

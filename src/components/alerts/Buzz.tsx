@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles, User } from "lucide-react";
+import { Radio, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BuzzData } from "@/app/api/buzz/route";
 import { Notice, Panel, Pills, SkeletonRows, freshness, useApi } from "@/components/ui";
@@ -62,7 +62,7 @@ export function Buzz() {
               </a>
               {i.gist && (
                 <p className="mt-0.5 flex items-start gap-1.5 text-[12px] leading-snug text-fg-dim">
-                  <Sparkles className="mt-[3px] size-3 shrink-0 text-tick/70" aria-hidden />
+                  <Radio className="mt-[3px] size-3 shrink-0 text-tick/70" aria-hidden />
                   <span className="line-clamp-2">{i.gist}</span>
                 </p>
               )}

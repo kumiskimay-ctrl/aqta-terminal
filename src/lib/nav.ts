@@ -2,7 +2,7 @@ import {
   Activity, ArrowLeftRight, ArrowUpDown, BarChart3, Bell, Bitcoin, BookOpen, Brain, Calculator, ChartCandlestick,
   Crosshair, Eye, FileCheck2, Fish, FlaskConical, Flame, Globe, Grid3x3, History, Layers, LayoutDashboard,
   LineChart, Microscope, Network, Newspaper, Percent, PieChart, Radar, Radio, Rocket, ScanSearch, Scale, Sigma,
-  Sparkles, Gauge, Wallet, Wrench, Zap, ClipboardList, type LucideIcon,
+  BrainCircuit, Telescope, Gauge, Wallet, Wrench, Zap, ClipboardList, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -168,7 +168,7 @@ export const NAV: NavCategory[] = [
   {
     id: "ai",
     label: "AI & Sinyal",
-    icon: Sparkles,
+    icon: BrainCircuit,
     desc: "Ringkasan dan sinyal otomatis dari AI dan model kuantitatif.",
     entries: [
       L("ai-analyst", "AI Analyst", "/analyst?tab=analyst", Brain, "Analisis LONG/SHORT per koin"),
@@ -275,11 +275,11 @@ export const STOCKS_NAV: NavCategory[] = [
   {
     id: "s-ideas",
     label: "Cari Peluang & AI",
-    icon: Sparkles,
+    icon: Telescope,
     desc: "Belum punya kode saham? Biarkan sistem menyaring kandidat dan menjelaskan alasannya.",
     entries: [
       L("s-eagle", "Eagle Eye", "/stocks?tab=eagle", Eye, "Saham yang didukung banyak alat sekaligus"),
-      L("s-opp", "Opportunity", "/stocks?tab=peluang", Sparkles, "Kandidat dengan skor transparan, alasan, dan risiko"),
+      L("s-opp", "Opportunity", "/stocks?tab=peluang", Telescope, "Kandidat dengan skor transparan, alasan, dan risiko"),
       L("s-ai-hub", "AI", "/stocks?tab=ai", Brain, "Brief, analis saham, tanya jawab, keterbukaan, aksi korporasi"),
       L("s-narasi", "Narasi vs realitas", "/stocks?tab=narasi", Scale, "Tema yang ramai dibanding bisnis yang nyata"),
       L("s-janji", "Janji manajemen", "/stocks?tab=janji", ClipboardList, "Target manajemen dibanding realisasi"),

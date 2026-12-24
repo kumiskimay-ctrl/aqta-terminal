@@ -139,6 +139,7 @@ export const NAV: NavCategory[] = [
         label: "Makro",
         icon: Globe,
         children: [
+          L("macro-intel", "Intelijen lintas pasar", "/macro?tab=intel", Network, "Rezim, konfluensi, dan korelasi makro, kripto, dan IHSG"),
           L("macro-markets", "Pasar global", "/macro?tab=markets"),
           L("macro-indicators", "Indikator ekonomi", "/macro?tab=indicators"),
           L("macro-curve", "Kurva yield", "/macro?tab=curve"),
@@ -333,7 +334,7 @@ export const DEFAULT_TAB: Record<string, string> = {
   "/dex": "trending",
   "/defi": "overview",
   "/wallet": "portfolio",
-  "/macro": "markets",
+  "/macro": "intel",
   "/analyst": "analyst",
   "/quant": "start",
   "/tools": "calc",

@@ -50,7 +50,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <section className="mx-auto max-w-3xl text-center">
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-tick/30 bg-tick/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-tick">
             <span className="login-ping relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-tick opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-tick" /></span>
-            {TOOL_COUNT} alat dalam satu akun
+            {TOOL_COUNT} alat dan fitur dalam satu akun
           </p>
           <h1 className="mt-5 text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[52px]">
             Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>

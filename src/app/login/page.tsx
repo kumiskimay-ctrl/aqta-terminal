@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { About, Sources } from "@/components/login/About";
+import { About, Faq } from "@/components/login/About";
 import { ECO_COUNTS, Principles, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = { title: "Masuk · AQUANT CORE" };
@@ -63,16 +63,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <a href="#apa" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Apa ini</a>
           <a href="#cocok" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Cocok untuk siapa</a>
           {ECO_COUNTS.map((e) => <a key={e.id} href={`#alat-${e.id}`} className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">{e.name.replace("AQUANT ", "")} · {e.n} alat</a>)}
-          <a href="#sumber" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Sumber data</a>
         </nav>
 
         <section className="mt-12" aria-label="Prinsip AQUANT CORE"><Principles /></section>
         <div className="mt-20"><About /></div>
         <div className="mt-20"><ToolCatalog /></div>
-        <div className="mt-20"><Sources /></div>
+        <div className="mt-20"><Faq /></div>
 
         <footer className="mt-16 border-t border-line/30 pt-6 text-center text-[12px] leading-relaxed text-fg-faint">
-          <p>Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Periksa sumbernya sebelum mengambil keputusan.</p>
+          <p>Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Lakukan riset sendiri sebelum mengambil keputusan.</p>
           <p className="mt-2">
             Dengan masuk, Anda menyetujui <a href="/terms" className="underline hover:text-fg">ketentuan layanan</a> dan <a href="/privacy" className="underline hover:text-fg">kebijakan privasi</a>
             {" · "}<a href="/harga" className="underline hover:text-fg">Harga langganan dan kontak</a>

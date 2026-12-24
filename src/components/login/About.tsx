@@ -1,4 +1,4 @@
-import { BookOpenCheck, Compass, GraduationCap, LineChart, Rocket, Scale, SearchCheck, Wallet } from "lucide-react";
+import { Compass, GraduationCap, LineChart, Rocket, Scale, SearchCheck, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 const FOR: { icon: LucideIcon; who: string; use: string }[] = [
@@ -11,31 +11,23 @@ const FOR: { icon: LucideIcon; who: string; use: string }[] = [
 ];
 
 const STEPS: [string, string][] = [
-  ["Data dikumpulkan otomatis", "Harga, volume, laporan keuangan, kepemilikan, aliran dana, dan berita diambil dari sumber publik dan resmi. Anda tidak perlu mengetik atau mengimpor apa pun."],
+  ["Data dikumpulkan otomatis", "Harga, volume, laporan keuangan, kepemilikan, aliran dana, dan berita dikumpulkan otomatis dan diperbarui sepanjang hari. Anda tidak perlu mengetik atau mengimpor apa pun."],
   ["Sistem menghitung dengan aturan tetap", "Skor, rezim, win rate, dan perkiraan dihitung dengan rumus yang sama setiap hari, sehingga hasilnya bisa dibandingkan dan diperiksa ulang."],
   ["AI membantu menjelaskan", "AI hanya menafsirkan angka yang sudah dihitung dan memberi ringkasan yang mudah dibaca. Ia tidak mengarang data."],
-  ["Anda yang memutuskan", "Setiap halaman menampilkan sumber, waktu data, dan batasnya. Ini alat bantu riset, bukan penasihat keuangan."],
+  ["Anda yang memutuskan", "Setiap halaman menampilkan waktu data dan batasnya. Ini alat bantu riset, bukan penasihat keuangan."],
 ];
 
 const NOT: string[] = [
   "Bukan saran investasi dan tidak menjanjikan untung. Tidak ada fitur yang bilang win rate 100%.",
   "Bukan tempat trading. Tidak ada order sungguhan, dan tidak ada dana atau kunci Anda yang disimpan.",
   "Tidak memakai data tiruan sebagai data pasar. Yang berupa perkiraan diberi label perkiraan.",
-  "Tidak menampilkan data per broker per saham kalau sumber resminya memang tidak menerbitkannya.",
-];
-
-const SOURCES: [string, string][] = [
-  ["Bursa Efek Indonesia (idx.co.id)", "Ringkasan saham harian, laporan keuangan, dan data broker per hari."],
-  ["KSEI", "Pemegang saham di atas 5%, untuk struktur pemilik dan Insider Flow."],
-  ["Bursa kripto dan on-chain", "Harga, funding, open interest, likuidasi, transfer, dan posisi whale."],
-  ["DeFi dan DEX publik", "TVL, yield, stablecoin, pool baru, dan volume."],
-  ["Data makro dan berita publik", "Indikator ekonomi, kurva yield, kalender, dan RSS berita."],
+  "Tidak menampilkan data per broker per saham kalau datanya memang tidak diterbitkan secara resmi.",
 ];
 
 const FAQ: [string, string][] = [
   ["Apakah gratis?", "Lihat halaman harga untuk paket langganan dan kontak. Masuk memakai akun Google, tanpa kata sandi baru."],
   ["Apakah saya harus mengisi data sendiri?", "Tidak. Data pasar terisi otomatis. Satu-satunya yang Anda isi adalah hal pribadi, seperti catatan jurnal atau rencana trading."],
-  ["Seberapa baru datanya?", "Tiap halaman menampilkan waktu datanya. Harga saham tertunda sekitar 10 menit. Data resmi IDX diperbarui tiap sore hari bursa."],
+  ["Seberapa baru datanya?", "Tiap halaman menampilkan waktu datanya. Harga saham tertunda sekitar 10 menit. Data resmi bursa diperbarui tiap sore hari bursa."],
   ["Apakah bisa dipakai di HP?", "Bisa. Tampilan menyesuaikan layar, dan notifikasi bisa masuk saat browser tertutup (di iPhone, tambahkan ke Layar Utama dulu)."],
   ["Apakah sinyalnya pasti benar?", "Tidak ada sinyal yang pasti benar. Alat seperti Win Rate Lab justru menunjukkan seberapa sering sebuah pola berhasil dan kapan ia gagal."],
 ];
@@ -90,31 +82,17 @@ export function About() {
   );
 }
 
-export function Sources() {
+export function Faq() {
   return (
-    <section aria-labelledby="sumber" className="grid gap-8 lg:grid-cols-2">
-      <div>
-        <h2 id="sumber" className="flex items-center gap-2 text-[24px] font-extrabold tracking-tight"><BookOpenCheck className="h-6 w-6 text-tick" aria-hidden />Dari mana datanya?</h2>
-        <ul className="mt-5 flex flex-col gap-3">
-          {SOURCES.map(([n, d]) => (
-            <li key={n} className="border-l-2 border-tick/40 pl-3">
-              <p className="text-[14px] font-semibold">{n}</p>
-              <p className="text-[13px] leading-snug text-fg-dim">{d}</p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-[12.5px] leading-snug text-fg-faint">Sumber dan waktu data ditampilkan di tiap halaman. Sebagian sumber tidak resmi atau tertunda, dan itu ditandai.</p>
-      </div>
-      <div>
-        <h2 className="text-[24px] font-extrabold tracking-tight">Pertanyaan umum</h2>
-        <div className="mt-5 flex flex-col gap-2">
-          {FAQ.map(([q, a]) => (
-            <details key={q} className="group rounded-2xl border border-line/40 bg-surface/50 px-4 py-3 backdrop-blur open:border-tick/40">
-              <summary className="cursor-pointer list-none text-[14px] font-semibold marker:content-none">{q}</summary>
-              <p className="mt-2 text-[13px] leading-relaxed text-fg-dim">{a}</p>
-            </details>
-          ))}
-        </div>
+    <section aria-labelledby="faq" className="mx-auto max-w-3xl">
+      <h2 id="faq" className="text-[24px] font-extrabold tracking-tight">Pertanyaan umum</h2>
+      <div className="mt-5 flex flex-col gap-2">
+        {FAQ.map(([q, a]) => (
+          <details key={q} className="group rounded-2xl border border-line/40 bg-surface/50 px-4 py-3 backdrop-blur open:border-tick/40">
+            <summary className="cursor-pointer list-none text-[14px] font-semibold marker:content-none">{q}</summary>
+            <p className="mt-2 text-[13px] leading-relaxed text-fg-dim">{a}</p>
+          </details>
+        ))}
       </div>
     </section>
   );

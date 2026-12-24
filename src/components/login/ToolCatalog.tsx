@@ -31,7 +31,7 @@ const ECOS: Eco[] = [
           ["Funding & Open Interest", "Pembiayaan dan posisi terbuka lintas bursa."],
           ["Heatmap Likuidasi", "Zona harga tempat likuidasi menumpuk."],
           ["Likuidasi real-time", "Aliran likuidasi yang terjadi sekarang."],
-          ["Opsi Deribit", "Opsi BTC dan ETH: open interest per strike, max pain, dan dinding call/put."],
+          ["Opsi BTC dan ETH", "Open interest per strike, max pain, dan dinding call/put."],
         ],
       },
       {
@@ -39,7 +39,7 @@ const ECOS: Eco[] = [
         lead: "Jejak uang besar yang bisa dilihat publik.",
         items: [
           ["Live Whale Feed", "Trade besar, posisi, dan transfer on-chain, dirangkum agar tidak berisik."],
-          ["Posisi Whale", "Posisi terbuka dompet besar di Hyperliquid."],
+          ["Posisi Whale", "Posisi terbuka dompet besar di bursa derivatif."],
           ["Radar Memecoin", "Memecoin yang baru mulai bergerak."],
           ["Wallet & Explorer", "Portofolio, penelusur transaksi dan alamat, pantauan wallet whale, dan On-Chain Flow."],
           ["DEX", "Alpha Scanner, trending, pool baru, volume teratas, dan pencarian pair."],
@@ -95,7 +95,7 @@ const ECOS: Eco[] = [
           ["Hitung Barang", "Perkiraan seberapa banyak yang dipegang bandar, dengan batas keyakinan yang jelas."],
           ["Bandar & ritel", "Pola akumulasi, distribusi, dan dominasi ritel per saham."],
           ["Broker & Broker Flow", "Ringkasan broker harian resmi dan arah aliran antar kelompok pelaku."],
-          ["Insider Flow", "Gerak pemegang besar dan orang dalam dari data KSEI."],
+          ["Insider Flow", "Gerak pemegang besar dan orang dalam dari data kepemilikan resmi."],
           ["Win Rate Lab", "Statistik sinyal yang jujur, tanpa janji hasil pasti."],
         ],
       },
@@ -108,7 +108,7 @@ const ECOS: Eco[] = [
           ["Sektor", "Kekuatan relatif dan valuasi tiap sektor."],
           ["Top Movers", "Top gainer, top loser, dan pemindai pasar."],
           ["Aktivitas volume", "Volume tak biasa sebagai tanda ada yang bergerak."],
-          ["Arus asing", "Smart money dan aliran asing dari Ringkasan Saham IDX."],
+          ["Arus asing", "Smart money dan aliran asing dari data harian bursa."],
           ["Makroekonomi", "Pasar global, indikator 23 negara, kurva yield, dan kalender ekonomi."],
         ],
       },
@@ -119,7 +119,7 @@ const ECOS: Eco[] = [
           ["Detail saham & Dossier", "Semua tentang satu emiten: kuantitatif, fundamental, valuasi, dan forensik."],
           ["Penilaian", "Skor terpadu dari mesin teknikal dan kuantitatif, dengan cakupan data yang ditampilkan."],
           ["Valuasi", "DCF, reverse DCF, multiple, dan skenario."],
-          ["Laporan Keuangan", "Laporan resmi IDX per kuartal, ditarik otomatis, tanpa input manual."],
+          ["Laporan Keuangan", "Laporan keuangan resmi per kuartal, ditarik otomatis, tanpa input manual."],
           ["Forensik", "Beneish, Altman, dan Piotroski untuk mendeteksi laporan yang janggal."],
           ["Riset faktor, Quant, Event & analog", "Faktor, volatilitas dan rezim, serta kejadian serupa di masa lalu."],
           ["Janji manajemen & Narasi vs realitas", "Target manajemen lawan realisasi, dan tema ramai lawan bisnis nyata."],
@@ -129,7 +129,7 @@ const ECOS: Eco[] = [
         title: "Kepemilikan",
         lead: "Siapa sebenarnya di balik sebuah saham.",
         items: [
-          ["Pemilik saham", "Pemegang di atas 5% dari data KSEI, beserta perubahannya."],
+          ["Pemilik saham", "Pemegang di atas 5% dari data kepemilikan resmi, beserta perubahannya."],
           ["Struktur pemilik", "Jaringan pemilik, treasuri, dan perubahan posisi."],
           ["Peta grup", "Kelompok usaha dan keterkaitan antar emiten."],
           ["Intel lanjutan", "Simulasi skenario makro, lintas emiten, dan anomali laporan."],
@@ -150,7 +150,7 @@ const ECOS: Eco[] = [
         lead: "Pendamping yang menjelaskan, bukan memutuskan.",
         items: [
           ["AI Stock Intelligence", "Brief pasar, analis saham, tanya jawab, keterbukaan informasi, dan aksi korporasi."],
-          ["Berita", "Berita pasar modal dari sumber publik, dengan analisis di sampingnya."],
+          ["Berita", "Berita pasar modal pilihan, dengan analisis di sampingnya."],
           ["Kalkulator", "Average down, rights issue, recovery, dividen, dan alokasi dana."],
           ["Status modul", "Daftar modul yang sudah dan belum tersedia, apa adanya."],
         ],
@@ -167,7 +167,7 @@ const ICON: Record<string, LucideIcon> = {
 export const TOOL_COUNT = ECOS.reduce((n, e) => n + e.groups.reduce((m, g) => m + g.items.length, 0), 0);
 
 export const PRINCIPLES: [string, string][] = [
-  ["Data publik dan resmi", "Sumber ditampilkan. Tidak ada data tiruan yang dipasang sebagai data pasar."],
+  ["Data publik dan resmi", "Tidak ada data tiruan yang dipasang sebagai data pasar."],
   ["Jujur soal batas", "Yang belum tersedia ditandai, dan angka perkiraan diberi label perkiraan."],
   ["AI menafsirkan, bukan mengarang", "AI hanya membaca angka yang sudah dihitung sistem."],
   ["Tanpa ketik dan impor manual", "Data terisi otomatis supaya Anda langsung membaca hasilnya."],

@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { IdxScreener } from "@/components/markets/IdxScreener";
-import { Panel, Tabs } from "@/components/ui";
+import { Panel, ScrollRow, Tabs } from "@/components/ui";
 import { STOCKS_NAV, links, stocksGroupOf, stocksTabs, hrefParts } from "@/lib/nav";
 import { MacroView } from "@/components/macro/MacroView";
 import { AiView } from "@/components/stocks/AiView";
@@ -87,7 +87,7 @@ function StocksInner() {
 
   return (
     <div className="flex min-h-full flex-col gap-3 p-3 sm:p-4">
-      <nav aria-label="Kelompok fitur saham" className="no-scrollbar flex gap-1.5 overflow-x-auto">
+      <ScrollRow aria-label="Kelompok fitur saham" className="flex gap-1.5">
         {groups.map(({ c, tab: first }) => {
           const Icon = c.icon;
           const on = c.id === group.id;
@@ -104,7 +104,7 @@ function StocksInner() {
             </button>
           );
         })}
-      </nav>
+      </ScrollRow>
       {group.desc && <p className="-mt-1 px-1 text-[12.5px] text-fg-dim">{group.desc}</p>}
       {groupTabs.length > 1 && <Tabs tabs={groupTabs} value={tab} onChange={setTab} className="max-w-full self-start" />}
       {tab === "screener" && <IdxScreener />}

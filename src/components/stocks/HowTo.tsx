@@ -44,8 +44,8 @@ export function HowTo({ tab, title }: { tab: string; title?: string }) {
   const t = TEXT[tab];
   if (!t) return null;
   return (
-    <header className="rounded-2xl border border-line bg-surface/60 px-5 py-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <header className="rounded-2xl border border-line bg-surface/60 px-4 py-3.5 sm:px-5">
+      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3">
         {title && <h1 className="text-[16px] font-semibold">{title}</h1>}
         <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-fg-dim">{t.what}</p>
       </div>

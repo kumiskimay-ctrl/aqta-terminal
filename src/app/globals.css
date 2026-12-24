@@ -308,3 +308,21 @@ code, pre, samp, .font-code { font-family: var(--font-mono); font-variant-numeri
 @keyframes fitur-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .fitur-rise { animation: fitur-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .fitur-rise { animation: none; } }
+
+/* Bayangan tepi untuk baris yang bisa digeser (lihat ScrollRow) */
+.scroll-fade[data-l="true"][data-r="true"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.scroll-fade[data-l="true"][data-r="false"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
+.scroll-fade[data-l="false"][data-r="true"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+
+/* HP: iOS Safari memperbesar halaman bila kolom isian berfont < 16px; jaga 16px agar tampilan tidak melompat. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
+
+/* HP: judul panel panjang dan keterangannya boleh turun ke baris berikutnya, tidak terpotong "…" */
+@media (max-width: 639px) {
+  .panel-title { flex-wrap: wrap; row-gap: 0.1rem; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  .panel-title > span:first-child { flex: 1 1 auto; min-width: 0; }
+  .panel-meta { flex-basis: 100%; white-space: normal; overflow: visible; }
+}

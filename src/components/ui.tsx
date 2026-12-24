@@ -220,6 +220,36 @@ export function DataTable<T>({
   );
 }
 
+/**
+ * Baris yang bisa digeser (tab, chip). Menggeser item aktif ke tengah saat berubah dan memberi bayangan di tepi
+ * yang masih punya isi tersembunyi, supaya pengguna HP tahu masih ada pilihan lain.
+ */
+export function ScrollRow({ className = "", children, ...rest }: React.HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const measure = () => {
+    const el = ref.current;
+    if (!el) return;
+    const l = el.scrollLeft > 4, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setEdge((o) => (o.l === l && o.r === r ? o : { l, r }));
+  };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const on = el.querySelector<HTMLElement>('[aria-selected="true"],[aria-pressed="true"],[aria-current="true"]');
+    if (on && el.scrollWidth > el.clientWidth) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  return (
+    <div ref={ref} onScroll={measure} data-l={edge.l} data-r={edge.r} className={`scroll-fade no-scrollbar overflow-x-auto ${className}`} {...rest}>
+      {children}
+    </div>
+  );
+}
+
 /** Deretan pilihan tunggal berbentuk pil. */
 export function Pills<T extends string>({
   options,
@@ -231,7 +261,7 @@ export function Pills<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto rounded-xl bg-raised/70 p-0.5">
+    <ScrollRow className="flex items-center gap-0.5 rounded-xl bg-raised/70 p-0.5">
       {options.map(([id, label]) => (
         <button
           key={id}
@@ -243,7 +273,7 @@ export function Pills<T extends string>({
           {label}
         </button>
       ))}
-    </div>
+    </ScrollRow>
   );
 }
 
@@ -260,7 +290,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" className={`no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-line bg-panel/80 p-1 ${className}`}>
+    <ScrollRow role="tablist" className={`flex gap-1 rounded-2xl border border-line bg-panel/80 p-1 ${className}`}>
       {tabs.map(([id, label]) => (
         <button
           key={id}
@@ -273,7 +303,7 @@ export function Tabs<T extends string>({
           {label}
         </button>
       ))}
-    </div>
+    </ScrollRow>
   );
 }
 

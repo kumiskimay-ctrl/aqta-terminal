@@ -1,4 +1,5 @@
 import { cached } from "../cache";
+import { frozen } from "../frozen";
 import { deflatedSharpe, equityCurve, evaluate, monteCarlo, purgedKFold, walkForward, tradesFromPos, type Candidate, type McResult, type Metrics, type WfoFold } from "./backtest";
 import { currentUniverse, fundingHistory, futuresHistory, pool, spotHistory, type Provenance } from "./data";
 import { logReturns, mean, quantile, sortedCopy, std } from "./math";
@@ -310,7 +311,8 @@ async function reportFor(req: ReportRequest): Promise<QuantReport> {
 
 export async function quantReport(req: ReportRequest): Promise<QuantReport> {
   const key = `qr:${req.strategy}:${req.coin}:${req.coinB ?? ""}:${req.feeBps}:${req.slipBps}`;
-  const r = await cached(key, 20 * 60_000, () => reportFor(req));
-  return { ...r.value, at: r.at, stale: r.stale };
+  // Backtest sejarah dihitung sekali lalu dibekukan 30 hari di Redis (semua pengguna berbagi); memori hanya melapis agar cepat.
+  const r = await cached(key, 20 * 60_000, async () => { const f = await frozen(`aqta:qr:v1:${key}`, () => reportFor(req)); return { rep: f.value, at: f.at }; });
+  return { ...r.value.rep, at: r.value.at, stale: r.stale };
 }
 export { logReturns, quantile, sortedCopy };

@@ -14,6 +14,6 @@ export async function GET() {
   if (r.status === "error") return NextResponse.json(r);
   if (r.status !== "ready") return NextResponse.json({ status: "building", progress: r.progress });
   const out = runWinRateLab(buildPanel(r.px));
-  await rSetEx("aqta:winrate:v2", JSON.stringify(out), 6 * 3600);
+  await rSetEx("aqta:winrate:v2", JSON.stringify(out), 30 * 24 * 3600);
   return NextResponse.json({ status: "ready", ...out });
 }

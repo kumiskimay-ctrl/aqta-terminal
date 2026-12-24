@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { Icon } from "@/components/icons";
 import { Notice, Panel, SkeletonRows, Tabs } from "@/components/ui";
 import { shortAddress } from "@/lib/assets";
@@ -577,19 +578,20 @@ function RadarView({ chain, snap, loading, error, onlyActive, setOnlyActive, onR
 
 const TONE_CLS: Record<BriefTone, string> = { up: "border-up/40 bg-up/5 text-up", down: "border-down/40 bg-down/5 text-down", warn: "border-[#f0b90b]/40 bg-[#f0b90b]/5 text-[#f0b90b]", neutral: "border-line-strong bg-panel/60 text-fg-dim" };
 
-function TrailChip({ n }: { n: TrailNode }) {
-  const kindCls = n.kind === "cex" ? "border-down/50" : n.kind === "dex" ? "border-violet/50" : n.kind === "bridge" ? "border-[#f0b90b]/50" : "border-line-strong";
+const KIND_DOT: Record<string, string> = { wallet: "bg-fg-faint", cex: "bg-down", dex: "bg-violet", bridge: "bg-[#f0b90b]" };
+const KIND_BAR: Record<string, string> = { wallet: "bg-fg-faint/15", cex: "bg-down/20", dex: "bg-violet/20", bridge: "bg-[#f0b90b]/20" };
+
+/** Satu node jejak dana dalam satu baris: titik jenis, nama, persen, nilai; batang latar = porsi dari tahap itu. */
+function TrailRow({ n }: { n: TrailNode }) {
+  const tip = [n.address ?? n.name, KIND_LABEL[n.kind], fmtPct(n.pct), n.from ? `dari ${n.from}` : null, n.terminal ? "muara" : null].filter(Boolean).join(" · ");
   return (
-    <div className={`rounded-lg border bg-panel/70 px-2.5 py-1.5 ${kindCls}`} title={n.address ?? n.name}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[12px] font-semibold">{n.name}</span>
-        <span className="shrink-0 font-mono text-[11.5px] text-tick">{usd(n.usd)}</span>
-      </div>
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-fg-faint">
-        <span>{KIND_LABEL[n.kind]}</span>
-        <span>· {fmtPct(n.pct)}</span>
-        {n.from && <span className="truncate">· dari {n.from}</span>}
-        {n.terminal && <span className="text-fg-dim">· muara</span>}
+    <div className="relative overflow-hidden rounded-md bg-panel/60" title={tip}>
+      <span aria-hidden className={`absolute inset-y-0 left-0 ${KIND_BAR[n.kind] ?? KIND_BAR.wallet}`} style={{ width: `${Math.max(4, Math.min(100, n.pct * 100))}%` }} />
+      <div className="relative flex h-7 items-center gap-1.5 px-2">
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${KIND_DOT[n.kind] ?? KIND_DOT.wallet}`} />
+        <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium">{n.name}</span>
+        <span className="shrink-0 font-mono text-[10px] text-fg-faint">{fmtPct(n.pct)}</span>
+        <span className="shrink-0 font-mono text-[11px] text-tick">{usd(n.usd)}</span>
       </div>
     </div>
   );
@@ -601,77 +603,80 @@ function RadarRow({ w, behind, onPick }: { w: SnapWallet; behind: boolean; onPic
   const trail = useMemo(() => buildTrail(w.graph), [w.graph]);
   const net = a.net;
   return (
-    <div className="grid gap-3 rounded-2xl border border-line/40 bg-raised/40 p-3.5 transition hover:border-line-strong lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
-      <div className="flex min-w-0 flex-col gap-3">
-      {/* atas: identitas dan angka */}
-      <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,280px)] md:items-start">
+    <div className="grid gap-3 rounded-2xl border border-line/40 bg-raised/40 p-3 transition hover:border-line-strong lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
       <div className="flex min-w-0 flex-col gap-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{it.label ?? shortAddress(it.address)}</p>
-            <p className="flex items-center gap-1 font-mono text-[11px] text-fg-faint">
-              {shortAddress(it.address)} <CopyBtn value={it.address} />
-            </p>
+      {/* atas: identitas, angka ringkas, aksi */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-[180px] flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[14px] font-semibold">{it.label ?? shortAddress(it.address)}</p>
+            {active ? <RiskBadge level={a.risk} /> : <span className="chip">Diam 24 jam</span>}
           </div>
-          {active ? <RiskBadge level={a.risk} /> : <span className="chip">Diam 24 jam</span>}
+          <p className="flex items-center gap-1 font-mono text-[11px] text-fg-faint">
+            {shortAddress(it.address)} <CopyBtn value={it.address} />
+          </p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {it.kind !== "wallet" && <span className="chip">{KIND_LABEL[it.kind]}</span>}
-          {it.balanceUsd != null && <span className="chip text-fg">Saldo ≈ {usd(it.balanceUsd)}</span>}
-          {it.holdings.slice(0, 2).map((h) => (
-            <span key={h.symbol} className="chip">{h.symbol} {usd(h.usd)}</span>
-          ))}
-          {behind && <span className="chip text-fg-faint">data {dateWib(w.asOf)}</span>}
-        </div>
-        {it.signal && <p className="rounded-lg border border-violet/30 bg-violet/5 px-2.5 py-1.5 text-[11.5px] text-violet">Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB</p>}
-      </div>
-      <div className="flex min-w-0 flex-col gap-2.5">
         {active && (
-          <div className="grid grid-cols-3 gap-1.5 text-center">
+          <dl className="flex items-center divide-x divide-line/70 rounded-lg bg-panel/70 text-center">
             {[
               ["In", usd(a.totalIn), "text-wallet"],
               ["Out", usd(a.totalOut), "text-tick"],
               ["Net", `${net > 0 ? "+" : net < 0 ? "−" : ""}${usd(Math.abs(net))}`, net > 0 ? "text-up" : net < 0 ? "text-down" : "text-fg-dim"],
             ].map(([k, v, c]) => (
-              <div key={k} className="rounded-lg bg-panel/70 px-2 py-1.5">
-                <p className="text-[10px] text-fg-faint">{k}</p>
-                <p className={`font-mono text-[12.5px] font-semibold ${c}`}>{v}</p>
+              <div key={k} className="px-3 py-1">
+                <dt className="text-[9.5px] leading-none tracking-wide text-fg-faint uppercase">{k}</dt>
+                <dd className={`mt-0.5 font-mono text-[12.5px] leading-none font-semibold ${c}`}>{v}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         )}
         {active && (
-          <button type="button" className="btn btn-primary h-8 text-[12px]" onClick={onPick}>
-            Graf multi-hop lengkap →
+          <button type="button" className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong px-3 text-[12px] font-medium transition hover:border-tick hover:text-tick" onClick={onPick}>
+            Graf lengkap <ArrowRight size={13} />
           </button>
         )}
-            </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {it.kind !== "wallet" && <span className="chip">{KIND_LABEL[it.kind]}</span>}
+        {it.balanceUsd != null && <span className="chip text-fg">Saldo ≈ {usd(it.balanceUsd)}</span>}
+        {it.holdings.slice(0, 2).map((h) => (
+          <span key={h.symbol} className="chip">{h.symbol} {usd(h.usd)}</span>
+        ))}
+        {behind && <span className="chip text-fg-faint">data {dateWib(w.asOf)}</span>}
+        {it.signal && <span className="chip border-violet/30 text-violet">Sinyal: {it.signal.text} · {timeWib(it.signal.t)} WIB</span>}
       </div>
 
-      {/* bawah: jejak hulu ke hilir */}
+      {/* jejak hulu ke hilir, ringkas: satu baris per node dengan batang proporsional */}
       <div className="min-w-0">
-        <p className="mb-1.5 text-[11px] font-semibold tracking-wider text-fg-faint uppercase">Jejak dana · hulu → hilir</p>
         {trail.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line p-3 text-[12px] text-fg-dim">Tidak ada aliran ≥$10K dalam 24 jam, jadi belum ada jejak untuk ditampilkan.</p>
+          <p className="rounded-lg border border-dashed border-line px-3 py-2 text-[12px] text-fg-dim">Tidak ada aliran ≥$10K dalam 24 jam, jadi belum ada jejak.</p>
         ) : (
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {trail.map((st, i) => (
-              <div key={st.level} className="flex shrink-0 items-stretch gap-2">
-                {i > 0 && <span className="self-center text-fg-faint" aria-hidden>→</span>}
-                <div className="flex w-[195px] flex-col gap-1.5">
-                  <p className="text-[10.5px] font-semibold text-fg-dim">
-                    {st.title} <span className="font-mono font-normal text-fg-faint">· {usd(st.totalUsd)}</span>
-                  </p>
-                  {st.nodes.map((n) => (
-                    <TrailChip key={n.id} n={n} />
-                  ))}
-                  {st.more > 0 && <p className="text-[10.5px] text-fg-faint">+{st.more} node lain</p>}
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10.5px] font-semibold tracking-wider text-fg-faint uppercase">Jejak dana · hulu → hilir</p>
+              <ul className="flex items-center gap-2.5 text-[10px] text-fg-faint">
+                {(["wallet", "cex", "dex", "bridge"] as const).map((k) => <li key={k} className="flex items-center gap-1"><span className={`h-1.5 w-1.5 rounded-full ${KIND_DOT[k]}`} />{KIND_LABEL[k]}</li>)}
+              </ul>
+            </div>
+            <div className="mt-1.5 flex gap-1 overflow-x-auto pb-1">
+              {trail.map((st, i) => (
+                <div key={st.level} className="flex min-w-[176px] flex-1 items-stretch gap-1">
+                  {i > 0 && <ChevronRight size={14} className="self-center text-fg-faint" aria-hidden />}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p className="mb-0.5 truncate text-[10.5px] font-semibold text-fg-dim">
+                      {st.title} <span className="font-mono font-normal text-fg-faint">· {usd(st.totalUsd)}</span>
+                    </p>
+                    {st.nodes.map((n) => (
+                      <TrailRow key={n.id} n={n} />
+                    ))}
+                    {st.more > 0 && <p className="px-1 text-[10px] text-fg-faint">+{st.more} lainnya</p>}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         )}
-        {w.graph && Math.max(0, ...w.graph.nodes.map((n) => n.level)) < 3 && trail.length > 0 && <p className="mt-1.5 text-[10.5px] text-fg-faint">Kedalaman jejak di kartu ini sampai hop {Math.max(0, ...w.graph.nodes.map((n) => n.level)) - 1}; wallet teraktif dilacak 2 hop.</p>}
+        {w.graph && Math.max(0, ...w.graph.nodes.map((n) => n.level)) < 3 && trail.length > 0 && <p className="mt-1 text-[10px] text-fg-faint">Kartu ini menampilkan sampai hop {Math.max(0, ...w.graph.nodes.map((n) => n.level)) - 1}; wallet teraktif dilacak 2 hop.</p>}
       </div>
 
       </div>

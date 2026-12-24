@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Notice, Panel } from "@/components/ui";
 import { big } from "@/components/quant/fmt";
@@ -47,12 +47,30 @@ function Bandar({ code }: { code: string }) {
   if (!rows) return <Notice>{msg ?? "Memuat bandarmologi..."}</Notice>;
   if (!x) return <Notice>{code} tidak ada di 150 emiten terbesar yang dipindai pola dananya.</Notice>;
   const c = x.label === "Akumulasi" ? "text-up" : x.label === "Distribusi" ? "text-down" : "text-fg-dim";
+  const tone = x.label === "Akumulasi" ? "border-up/30 bg-up/[0.06]" : x.label === "Distribusi" ? "border-down/30 bg-down/[0.06]" : "border-line/40 bg-surface/60";
+  const tile = (label: string, val: string, color = "", sub?: ReactNode) => (
+    <div className="rounded-xl bg-canvas/50 px-3 py-2.5"><p className="text-[11.5px] text-fg-dim">{label}</p><p className={`mt-0.5 font-mono text-[17px] font-semibold tabular-nums ${color}`}>{val}</p>{sub}</div>
+  );
+  const sign = (v: number | null | undefined) => (v == null ? "" : v > 0 ? "text-up" : v < 0 ? "text-down" : "");
   return (
-    <Panel title={`Bandarmologi · ${code}`} meta="pola harga, volume, ukuran transaksi, arus asing">
-      <div className="flex flex-wrap items-baseline gap-3 px-4 pt-3"><span className={`text-[20px] font-semibold ${c}`}>{x.label}</span>{x.bandar && <span className="chip text-up">jejak bandar</span>}{x.retail && <span className="chip text-warn">dominasi ritel</span>}<span className="font-mono text-[12.5px] text-fg-dim">20 hari {pc(x.ret20, 1)} · posisi 3 bln {pc(x.pos60, 0)} · asing 20 hari {x.foreignNet20 == null ? "–" : pc(x.foreignNet20, 1)}</span></div>
-      <ul className="space-y-0.5 px-4 py-3 text-[12.5px] text-fg-dim">{x.reasons.map((t) => <li key={t}>• {t}</li>)}{x.reasons.length === 0 && <li>Tidak ada pola menonjol.</li>}</ul>
-      <p className="border-t border-line/60 px-4 py-2 text-[11.5px] text-fg-faint">Deteksi pola, bukan identitas pelaku. Identitas broker (inventory dan broker summary) ada di panel di bawah dan tampil begitu feed per saham masuk.</p>
-    </Panel>
+    <section aria-label={`Bandarmologi ${code}`} className={`rounded-2xl border p-4 ${tone}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="text-[15px] font-semibold">Bandarmologi {code}</h3>
+        <span className="text-[11.5px] text-fg-faint">pola harga, volume, ukuran transaksi, arus asing</span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className={`text-[26px] font-bold leading-none tracking-tight ${c}`}>{x.label}</span>
+        {x.bandar && <span className="chip text-up">jejak bandar</span>}
+        {x.retail && <span className="chip text-warn">dominasi ritel</span>}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {tile("Harga 20 hari", pc(x.ret20, 1), sign(x.ret20))}
+        {tile("Posisi 3 bulan", pc(x.pos60, 0), "", <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-tick" style={{ width: `${Math.max(0, Math.min(1, x.pos60 ?? 0)) * 100}%` }} /></div>)}
+        {tile("Asing 20 hari", x.foreignNet20 == null ? "–" : pc(x.foreignNet20, 1), sign(x.foreignNet20))}
+      </div>
+      <ul className="mt-3 flex flex-col gap-1.5 text-[13px] text-fg-dim">{x.reasons.map((t) => <li key={t} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-tick" />{t}</li>)}{x.reasons.length === 0 && <li className="text-fg-faint">Tidak ada pola menonjol.</li>}</ul>
+      <p className="mt-3 border-t border-line/40 pt-3 text-[11.5px] leading-relaxed text-fg-faint">Deteksi pola, bukan identitas pelaku. Identitas broker (inventory dan broker summary) ada di panel di bawah dan tampil begitu feed per saham masuk.</p>
+    </section>
   );
 }
 
@@ -88,7 +106,7 @@ export function EagleView() {
       {!q && !all && list.length > 12 && <button className="btn self-center" onClick={() => setAll(true)}>Tampilkan semua {list.length} saham</button>}
 
       <div id="meja" className="flex flex-col gap-3 rounded-2xl border border-tick/30 bg-surface/40 p-4">
-        <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">Detail saham</span><input className="input w-24" value={typed} placeholder="Kode" onChange={(e) => { const v = e.target.value.toUpperCase().slice(0, 4); setTyped(v); if (v.length === 4) setPick(v); }} /><button className="btn" onClick={() => router.push(`/stocks?tab=nilai&kode=${pick}`)}>Buka Penilaian lengkap</button><span className="text-[12px] text-fg-faint">Ketik kode atau klik kartu di atas.</span></div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2"><span className="mr-1 text-[16px] font-semibold">Detail saham</span><input className="input w-24 text-center font-mono font-semibold" value={typed} placeholder="Kode" onChange={(e) => { const v = e.target.value.toUpperCase().slice(0, 4); setTyped(v); if (v.length === 4) setPick(v); }} /><button className="btn" onClick={() => router.push(`/stocks?tab=nilai&kode=${pick}`)}>Buka Penilaian lengkap</button><span className="basis-full text-[12px] text-fg-faint">Ketik kode atau klik kartu di atas.</span></div>
         <Bandar code={pick} />
         <Inventory fixed={pick} />
       </div>

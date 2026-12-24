@@ -2,7 +2,7 @@ import {
   Activity, ArrowLeftRight, ArrowUpDown, BarChart3, Bell, Bitcoin, BookOpen, Brain, Calculator, ChartCandlestick,
   Crosshair, Eye, FileCheck2, Fish, FlaskConical, Flame, Globe, Grid3x3, History, Layers, LayoutDashboard,
   LineChart, Microscope, Network, Newspaper, Percent, PieChart, Radar, Radio, Rocket, ScanSearch, Scale, Sigma,
-  Sparkles, Gauge, Wallet, Wrench, Zap, ClipboardList, type LucideIcon,
+  BrainCircuit, Telescope, Gauge, Wallet, Wrench, Zap, ClipboardList, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -27,6 +27,8 @@ export interface NavCategory {
   id: string;
   label: string;
   icon: LucideIcon;
+  /** Satu kalimat awam: kelompok ini untuk apa. Dipakai di Peta Fitur dan sebagai petunjuk di halaman. */
+  desc?: string;
   entries: NavEntry[];
 }
 
@@ -37,19 +39,22 @@ const L = (id: string, label: string, href: string, icon?: LucideIcon, desc?: st
 export const NAV: NavCategory[] = [
   {
     id: "overview",
-    label: "Overview",
+    label: "Mulai",
     icon: LayoutDashboard,
+    desc: "Titik awal: ringkasan pasar hari ini dan peta semua fitur.",
     entries: [
       L("dashboard", "Dashboard", "/", LayoutDashboard, "Watchlist, chart, berita, penggerak pasar"),
-      L("movers", "Gainers & Losers", "/markets?tab=movers", ArrowUpDown, "Koin naik dan turun terbesar"),
-      L("trending", "Trending", "/markets?tab=trending", Flame, "Koin yang sedang ramai"),
+      L("fitur", "Peta Fitur", "/fitur", BookOpen, "Semua alat dikelompokkan per tujuan, dengan penjelasan singkat"),
     ],
   },
   {
     id: "markets",
-    label: "Markets",
+    label: "Pantau Pasar",
     icon: ChartCandlestick,
+    desc: "Lihat koin mana yang naik, turun, ramai, dan bagaimana grafiknya.",
     entries: [
+      L("movers", "Gainers & Losers", "/markets?tab=movers", ArrowUpDown, "Koin naik dan turun terbesar"),
+      L("trending", "Trending", "/markets?tab=trending", Flame, "Koin yang sedang ramai"),
       L("screener", "Screener 300", "/markets?tab=screener", ScanSearch, "300 kripto teratas"),
       L("heatmap", "Heatmap", "/markets?tab=heatmap", Grid3x3, "Peta pasar kripto"),
       L("sectors", "Sektor", "/markets?tab=sectors", PieChart, "Kategori dan sektor kripto"),
@@ -58,8 +63,9 @@ export const NAV: NavCategory[] = [
   },
   {
     id: "derivs",
-    label: "Derivatives",
+    label: "Derivatif & Leverage",
     icon: Activity,
+    desc: "Posisi leverage trader: funding, open interest, likuidasi, dan opsi. Berguna untuk membaca risiko ramai-ramai.",
     entries: [
       L("derivs-overview", "Ringkasan & Long/Short", "/derivs?tab=overview", Gauge, "OI, long/short, taker per koin"),
       L("derivs-funding", "Funding & Open Interest", "/derivs?tab=funding", Percent, "Lintas bursa"),
@@ -70,8 +76,9 @@ export const NAV: NavCategory[] = [
   },
   {
     id: "onchain",
-    label: "On-Chain & Ecosystem",
+    label: "Uang Besar & On-Chain",
     icon: Network,
+    desc: "Jejak dana besar: whale, dompet, DEX, dan DeFi.",
     entries: [
       {
         id: "whale",
@@ -122,8 +129,9 @@ export const NAV: NavCategory[] = [
   },
   {
     id: "research",
-    label: "Research",
+    label: "Riset & Makro",
     icon: FlaskConical,
+    desc: "Analisis lebih dalam: Bitcoin, ekonomi global, Quant Lab, dan fundamental protokol.",
     entries: [
       L("bitcoin", "Bitcoin Analytics", "/bitcoin", Bitcoin, "Model harga, on-chain, jaringan"),
       {
@@ -159,8 +167,9 @@ export const NAV: NavCategory[] = [
   },
   {
     id: "ai",
-    label: "AI Intelligence",
-    icon: Sparkles,
+    label: "AI & Sinyal",
+    icon: BrainCircuit,
+    desc: "Ringkasan dan sinyal otomatis dari AI dan model kuantitatif.",
     entries: [
       L("ai-analyst", "AI Analyst", "/analyst?tab=analyst", Brain, "Analisis LONG/SHORT per koin"),
       L("ai-scanner", "Signal Scanner", "/analyst?tab=scanner", Crosshair, "Scanner semua pair"),
@@ -178,8 +187,9 @@ export const NAV: NavCategory[] = [
   },
   {
     id: "trading",
-    label: "Trading Desk",
+    label: "Alat Trading",
     icon: Wrench,
+    desc: "Hitung posisi, berlatih tanpa uang nyata, uji strategi, catat jurnal, dan pasang alert.",
     entries: [
       L("calc", "Kalkulator & Risiko", "/tools?tab=calc", Calculator, "Ukuran posisi, risk/reward, likuidasi"),
       L("paper", "Paper Trading", "/tools?tab=paper", FileCheck2, "Latihan tanpa uang nyata"),
@@ -190,53 +200,131 @@ export const NAV: NavCategory[] = [
   },
 ];
 
-/** Tab bawaan tiap halaman saat parameter ?tab tidak ada atau tidak dikenal. Harus sama dengan kode halamannya. */
-/** Navigasi AQUANT STOCKS. Hanya halaman yang benar-benar ada; modul yang belum dibangun terdaftar di tab Status modul. */
+/**
+ * Navigasi AQUANT STOCKS. Setiap tab di halaman /stocks muncul tepat satu kali, dikelompokkan per tujuan.
+ * Halaman /stocks membaca daftar tabnya dari sini, jadi menu dan halaman tidak bisa berbeda.
+ */
 export const STOCKS_NAV: NavCategory[] = [
-  { id: "s-overview", label: "Overview", icon: LayoutDashboard, entries: [L("s-home", "Ringkasan", "/stocks?tab=ringkasan", LayoutDashboard, "Status ekosistem Stocks")] },
   {
-    id: "s-markets",
-    label: "Markets",
-    icon: BarChart3,
+    id: "s-start",
+    label: "Mulai",
+    icon: LayoutDashboard,
+    desc: "Titik awal: gambaran pasar hari ini, peta fitur, dan status data.",
     entries: [
-      L("s-screener", "Screener IDX", "/stocks?tab=screener", ScanSearch, "Semua saham BEI: tabel dan heatmap"),
-      L("s-grafik", "Grafik saham", "/stocks?tab=grafik", ChartCandlestick, "Candle, indikator, dan IHSG tanpa pindah ke tab crypto"),
-      L("s-detail", "Detail saham", "/stocks?tab=detail", Microscope, "Quant, fundamental, valuasi, dan forensik otomatis per emiten"),
-      L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Kekuatan relatif dan valuasi sektor"),
-      L("s-own", "Struktur pemilik", "/stocks?tab=kepemilikan", Network, "Pemegang ≥1% KSEI: jaringan pemilik, treasuri, warkat, perubahan posisi"),
-      L("s-intel", "Intel lanjutan", "/stocks?tab=intel", Network, "Simulasi skenario makro, lintas emiten, anomali laporan"),
-      L("s-arus", "Arus asing", "/stocks?tab=arus", ArrowLeftRight, "Smart money dari Ringkasan Saham IDX"),
-      L("s-makro", "Makroekonomi", "/stocks?tab=makro", Globe, "Pasar global, indikator 23 negara, kurva yield, kalender ekonomi"),
-      L("s-movers", "Top Movers", "/stocks?tab=movers", Flame, "Top gainer, top loser, dan market scanner"),
-      L("s-volume", "Aktivitas volume", "/stocks?tab=volume", Activity, "Volume tak biasa (proksi, bukan broker)"),
+      L("s-home", "Ringkasan", "/stocks?tab=ringkasan", LayoutDashboard, "Indeks, saham paling bergerak, sektor, dan arus asing dalam satu layar"),
+      L("s-fitur", "Peta Fitur", "/fitur?eco=stocks", BookOpen, "Semua alat dikelompokkan per tujuan, dengan penjelasan singkat"),
+      L("s-modules", "Status modul & data", "/stocks?tab=modul", ClipboardList, "Modul mana yang sudah penuh, dan dari mana datanya"),
     ],
   },
   {
-    id: "s-ai",
-    label: "AI Intelligence",
-    icon: Brain,
-    entries: [L("s-ai-hub", "AI Stock Intelligence", "/stocks?tab=ai", Brain, "Brief, analis saham, tanya jawab, keterbukaan, aksi korporasi")],
-  },
-  {
-    id: "s-research",
-    label: "Riset",
-    icon: Microscope,
+    id: "s-market",
+    label: "Pantau Pasar",
+    icon: BarChart3,
+    desc: "Lihat pasar saham hari ini: siapa naik, turun, ramai, dan apa yang memengaruhinya.",
     entries: [
-      L("s-opp", "Opportunity Finder", "/stocks?tab=peluang", Sparkles, "Kandidat dengan alasan dan risiko"),
-      L("s-val", "Valuasi", "/stocks?tab=valuasi", Calculator, "DCF, reverse DCF, multiple, skenario"),
-      L("s-forensik", "Forensik keuangan", "/stocks?tab=forensik", FileCheck2, "Beneish, Altman, Piotroski"),
-      L("s-janji", "Janji manajemen", "/stocks?tab=janji", ClipboardList, "Target manajemen vs realisasi"),
-      L("s-narasi", "Narasi vs realitas", "/stocks?tab=narasi", Scale, "Tema ramai vs bisnis nyata"),
-      L("s-calc", "Kalkulator", "/stocks?tab=kalkulator", Calculator, "Average, rights issue, recovery, dividen, alokasi dana"),
+      L("s-screener", "Screener IDX", "/stocks?tab=screener", ScanSearch, "Saring semua saham BEI menurut harga, valuasi, dan performa"),
+      L("s-movers", "Top Movers", "/stocks?tab=movers", Flame, "Saham naik dan turun terbesar hari ini"),
+      L("s-sektor", "Sektor", "/stocks?tab=sektor", PieChart, "Sektor mana yang memimpin dan mana yang melemah"),
+      L("s-volume", "Aktivitas volume", "/stocks?tab=volume", Activity, "Saham dengan volume tak biasa (proksi, bukan data broker)"),
+      L("s-grafik", "Grafik", "/stocks?tab=grafik", ChartCandlestick, "Candle, indikator, dan IHSG"),
+      L("s-makro", "Makroekonomi", "/stocks?tab=makro", Globe, "Pasar global, indikator ekonomi, kurva yield, kalender"),
       L("s-news", "Berita", "/stocks?tab=berita", Newspaper, "Berita pasar modal dari RSS publik"),
     ],
   },
-  { id: "s-roadmap", label: "Modul", icon: ClipboardList, entries: [L("s-modules", "Status modul", "/stocks?tab=modul", ClipboardList, "Modul yang tersedia dan yang belum")] },
+  {
+    id: "s-one",
+    label: "Bedah Satu Saham",
+    icon: Microscope,
+    desc: "Sudah punya satu kode saham? Mulai dari sini untuk menilai bisnis, harga, dan kualitas laporannya.",
+    entries: [
+      L("s-saham", "Analisis saham", "/stocks?tab=saham", Microscope, "Semua analisis satu saham di satu tempat"),
+      L("s-detail", "Detail saham", "/stocks?tab=detail", ScanSearch, "Profil, kuantitatif, fundamental, dan peringkat sektor"),
+      L("s-dossier", "Dossier", "/stocks?tab=dossier", FileCheck2, "Satu halaman per emiten: harga, pemilik, grup, arus asing"),
+      L("s-nilai", "Penilaian", "/stocks?tab=nilai", Scale, "Rangkuman dari delapan sisi, lengkap dengan risikonya"),
+      L("s-lapkeu", "Laporan Keuangan", "/stocks?tab=lapkeu", BarChart3, "Laba, neraca, arus kas per kuartal dengan pemeriksaan kualitas"),
+      L("s-val", "Valuasi", "/stocks?tab=valuasi", Calculator, "DCF, reverse DCF, PER/PBV sektor, skenario bear-base-bull"),
+      L("s-forensik", "Forensik keuangan", "/stocks?tab=forensik", FileCheck2, "Beneish, Altman, Piotroski: tanda laba kurang sehat"),
+    ],
+  },
+  {
+    id: "s-flow",
+    label: "Arus Dana & Smart Money",
+    icon: ArrowLeftRight,
+    desc: "Ke mana uang besar bergerak: asing, broker, dan pemegang besar. Sebagian berupa perkiraan, dan ditandai begitu.",
+    entries: [
+      L("s-arus", "Arus asing", "/stocks?tab=arus", ArrowLeftRight, "Beli dan jual investor asing per saham"),
+      L("s-aliran", "Aliran Dana", "/stocks?tab=aliran", Wallet, "Lonjakan dana masuk dan keluar, ala on-chain"),
+      L("s-barang", "Hitung Barang", "/stocks?tab=barang", Layers, "Perkiraan barang yang diakumulasi atau dilepas"),
+      L("s-broker", "Broker", "/stocks?tab=broker", Radar, "Transaksi tiap broker dan lonjakannya"),
+      L("s-bflow", "Broker Flow", "/stocks?tab=bflow", Crosshair, "Asing vs domestik, fase aliran dana, rotasi"),
+      L("s-sinyal", "Bandar & ritel", "/stocks?tab=sinyal", Eye, "Pola akumulasi, distribusi, dan ritel yang ramai"),
+      L("s-insider", "Insider Flow", "/stocks?tab=insider", Fish, "Siapa menambah dan melepas di antara pemegang besar"),
+    ],
+  },
+  {
+    id: "s-own",
+    label: "Pemilik & Grup Usaha",
+    icon: Network,
+    desc: "Siapa yang memiliki perusahaan, dan perusahaan mana saja yang saling terkait.",
+    entries: [
+      L("s-kepemilikan", "Struktur pemilik", "/stocks?tab=kepemilikan", Network, "Pemegang ≥1% KSEI: jaringan, treasuri, warkat, perubahan"),
+      L("s-pemilik", "Pemilik saham", "/stocks?tab=pemilik", Eye, "Pemegang >5% per saham dan per investor, plus perubahan"),
+      L("s-grup", "Peta grup", "/stocks?tab=grup", Grid3x3, "Anak usaha dan hubungan induk-anak antar emiten"),
+    ],
+  },
+  {
+    id: "s-ideas",
+    label: "Cari Peluang & AI",
+    icon: Telescope,
+    desc: "Belum punya kode saham? Biarkan sistem menyaring kandidat dan menjelaskan alasannya.",
+    entries: [
+      L("s-eagle", "Eagle Eye", "/stocks?tab=eagle", Eye, "Saham yang didukung banyak alat sekaligus"),
+      L("s-opp", "Opportunity", "/stocks?tab=peluang", Telescope, "Kandidat dengan skor transparan, alasan, dan risiko"),
+      L("s-ai-hub", "AI", "/stocks?tab=ai", Brain, "Brief, analis saham, tanya jawab, keterbukaan, aksi korporasi"),
+      L("s-narasi", "Narasi vs realitas", "/stocks?tab=narasi", Scale, "Tema yang ramai dibanding bisnis yang nyata"),
+      L("s-janji", "Janji manajemen", "/stocks?tab=janji", ClipboardList, "Target manajemen dibanding realisasi"),
+      L("s-intel", "Intel lanjutan", "/stocks?tab=intel", Network, "Simulasi skenario makro, lintas emiten, anomali laporan"),
+    ],
+  },
+  {
+    id: "s-lab",
+    label: "Lab Statistik",
+    icon: FlaskConical,
+    desc: "Uji apakah sebuah ide benar-benar pernah berhasil, dengan data masa lalu. Untuk yang ingin bukti, bukan firasat.",
+    entries: [
+      L("s-quant", "Quant", "/stocks?tab=quant", Sigma, "Skor gabungan yang diuji terhadap rata-rata pasar"),
+      L("s-faktor", "Riset faktor", "/stocks?tab=faktor", FlaskConical, "Ciri saham mana yang terbukti menang sebulan kemudian"),
+      L("s-event", "Event & analog", "/stocks?tab=event", History, "Apa yang biasanya terjadi setelah kejadian tertentu"),
+      L("s-winrate", "Win Rate Lab", "/stocks?tab=winrate", Percent, "Win rate asli setup teknikal, dengan vonis ada atau tidaknya edge"),
+    ],
+  },
+  {
+    id: "s-tools",
+    label: "Alat Trading",
+    icon: Wrench,
+    desc: "Hitung ukuran posisi, berlatih, dan hitung investasi sendiri.",
+    entries: [
+      L("s-meja", "Meja Trading", "/stocks?tab=meja", Wrench, "Hitung lot aman, latihan tanpa uang nyata, catat keputusan"),
+      L("s-calc", "Kalkulator", "/stocks?tab=kalkulator", Calculator, "Average, rights issue, recovery, dividen, alokasi dana"),
+    ],
+  },
 ];
+
+/** Daftar [id, label] semua tab halaman /stocks, urut sesuai menu. Satu-satunya sumber untuk bilah tab. */
+export const stocksTabs = (): [string, string][] =>
+  STOCKS_NAV.flatMap(links).flatMap((l) => {
+    const { path, tab } = hrefParts(l.href);
+    return path === "/stocks" && tab ? [[tab, l.label] as [string, string]] : [];
+  });
+
+/** Kelompok Stocks yang memuat tab tertentu. */
+export const stocksGroupOf = (tab: string): NavCategory | undefined =>
+  STOCKS_NAV.find((c) => links(c).some((l) => hrefParts(l.href).path === "/stocks" && hrefParts(l.href).tab === tab));
 
 /** Menu yang aktif mengikuti ekosistem dari alamat halaman. */
 export const navFor = (pathname: string): NavCategory[] => (pathname === "/stocks" || pathname.startsWith("/stocks/") ? STOCKS_NAV : NAV);
 
+/** Tab bawaan tiap halaman saat parameter ?tab tidak ada atau tidak dikenal. Harus sama dengan kode halamannya. */
 export const DEFAULT_TAB: Record<string, string> = {
   "/stocks": "ringkasan",
   "/markets": "screener",

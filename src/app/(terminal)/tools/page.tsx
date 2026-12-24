@@ -2,12 +2,15 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { Alerts } from "@/components/tools/Alerts";
-import { Backtest } from "@/components/tools/Backtest";
-import { Calculators } from "@/components/tools/Calculators";
-import { Journal } from "@/components/tools/Journal";
-import { Paper } from "@/components/tools/Paper";
 import { PageIntro, Tabs } from "@/components/ui";
+import dynamic from "next/dynamic";
+import { LazyFallback } from "@/components/LazyFallback";
+
+const Alerts = dynamic(() => import("@/components/tools/Alerts").then((m) => m.Alerts), { loading: LazyFallback });
+const Backtest = dynamic(() => import("@/components/tools/Backtest").then((m) => m.Backtest), { loading: LazyFallback });
+const Calculators = dynamic(() => import("@/components/tools/Calculators").then((m) => m.Calculators), { loading: LazyFallback });
+const Journal = dynamic(() => import("@/components/tools/Journal").then((m) => m.Journal), { loading: LazyFallback });
+const Paper = dynamic(() => import("@/components/tools/Paper").then((m) => m.Paper), { loading: LazyFallback });
 
 type Tab = "calc" | "journal" | "alerts" | "backtest" | "paper";
 const TABS: [Tab, string][] = [

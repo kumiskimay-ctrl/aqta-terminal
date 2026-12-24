@@ -5,12 +5,15 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import type { ExplorerData, TxView } from "@/app/api/explorer/route";
 import type { Holding, PortfolioData } from "@/app/api/portfolio/route";
 import { Icon } from "@/components/icons";
-import OnChainFlow from "@/components/wallet/OnChainFlow";
 import { PageIntro, CoinIcon, DataTable, Kpi, Notice, Panel, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
 import { isEvmAddress, shortAddress } from "@/lib/assets";
 import { amount, dateWib, price, usd } from "@/lib/format";
 import { ADDRESS_LABELS } from "@/lib/labels";
 import { useTerminal } from "@/lib/store";
+import dynamic from "next/dynamic";
+import { LazyFallback } from "@/components/LazyFallback";
+
+const OnChainFlow = dynamic(() => import("@/components/wallet/OnChainFlow"), { loading: LazyFallback });
 
 type Tab = "portfolio" | "explorer" | "watch" | "flow";
 const TABS: [Tab, string][] = [

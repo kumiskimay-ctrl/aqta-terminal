@@ -2,14 +2,20 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { DecisionTab } from "@/components/quant/DecisionTab";
 import { QuantStart, TabGuide, type QTab } from "@/components/quant/Guide";
-import { LabTab } from "@/components/quant/LabTab";
-import { EventsTab } from "@/components/quant/EventsView";
-import { CarryTab, DataTab, PairsTab, VolTab } from "@/components/quant/MarketTabs";
-import { MicroTab } from "@/components/quant/MicroView";
 import { Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
+import dynamic from "next/dynamic";
+import { LazyFallback } from "@/components/LazyFallback";
+
+const DecisionTab = dynamic(() => import("@/components/quant/DecisionTab").then((m) => m.DecisionTab), { loading: LazyFallback });
+const LabTab = dynamic(() => import("@/components/quant/LabTab").then((m) => m.LabTab), { loading: LazyFallback });
+const EventsTab = dynamic(() => import("@/components/quant/EventsView").then((m) => m.EventsTab), { loading: LazyFallback });
+const CarryTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.CarryTab), { loading: LazyFallback });
+const DataTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.DataTab), { loading: LazyFallback });
+const PairsTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.PairsTab), { loading: LazyFallback });
+const VolTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.VolTab), { loading: LazyFallback });
+const MicroTab = dynamic(() => import("@/components/quant/MicroView").then((m) => m.MicroTab), { loading: LazyFallback });
 
 type Tab = QTab;
 const TABS: [Tab, string][] = [

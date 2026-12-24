@@ -14,6 +14,7 @@ import { GroupView } from "./GroupView";
 import { NarrativeView } from "./NarrativeView";
 import { PromiseView } from "./PromiseView";
 import { StatementsView } from "./StatementsView";
+import { StockSearch } from "./StockSearch";
 import { ValuationView } from "./ValuationView";
 import { VerdictView } from "./VerdictView";
 import { rp, sign, toneCls, useIdx } from "./shared";
@@ -66,7 +67,14 @@ function Inner() {
     const u = new URLSearchParams({ tab: "saham", kode: code, v, ...(sektor ? { sektor } : {}), ...patch });
     router.replace(`/stocks?${u}`, { scroll: false });
   };
-  if (!/^[A-Z]{4}$/.test(code)) return <Notice>Pilih saham lewat tab Sektor: klik sektor, lalu klik sahamnya. Atau buka dari saham mana pun dengan kode 4 huruf.</Notice>;
+  // Saham baru: sektor lama tidak ikut terbawa.
+  const open = (kode: string) => router.replace(`/stocks?${new URLSearchParams({ tab: "saham", kode, v })}`, { scroll: false });
+  if (!/^[A-Z]{4}$/.test(code)) return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/60 p-4">
+      <h2 className="text-[16px] font-semibold">Pilih saham</h2>
+      <StockSearch onPick={open} popular />
+    </div>
+  );
   const vs = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);
   const rel = vs(row?.m1 ?? null, med.m1);
   return (
@@ -76,6 +84,8 @@ function Inner() {
         {sektor ? <button className="hover:text-fg" onClick={() => router.push(`/stocks?tab=sektor&sektor=${encodeURIComponent(sektor)}`)}>{sektor}</button> : <span>–</span>}<span>›</span>
         <span className="font-semibold text-fg">{code}</span>
       </nav>
+
+      <StockSearch onPick={open} />
 
       <div className="rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-4">
         <div className="flex flex-wrap items-baseline gap-3"><h2 className="text-[22px] font-semibold">{code}</h2><span className="text-[13px] text-fg-dim">{row?.name ?? ""}</span>{sektor && <span className="chip">{sektor}</span>}</div>

@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { Activity, BarChart3, Brain, ChartCandlestick, Crosshair, Fish, FlaskConical, Microscope, Network, ShieldCheck, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+
 /** Daftar lengkap alat AQUANT CORE untuk halaman login. Isinya mengikuti menu yang benar-benar ada di aplikasi. */
 type Item = [name: string, what: string];
 interface Group { title: string; lead: string; items: Item[] }
@@ -147,62 +152,77 @@ const ECOS: Eco[] = [
   },
 ];
 
-const PRINCIPLES: [string, string][] = [
+const ICON: Record<string, LucideIcon> = {
+  Pasar: ChartCandlestick, Derivatif: Activity, "On-chain & whale": Fish, Riset: FlaskConical, AI: Sparkles, "Trading desk": Wrench,
+  "Ide dan sinyal": Crosshair, "Riset dan penilaian": Microscope, Kepemilikan: Network, "AI, berita, dan alat": Brain,
+};
+
+export const TOOL_COUNT = ECOS.reduce((n, e) => n + e.groups.reduce((m, g) => m + g.items.length, 0), 0);
+
+export const PRINCIPLES: [string, string][] = [
   ["Data publik dan resmi", "Sumber ditampilkan. Tidak ada data tiruan yang dipasang sebagai data pasar."],
   ["Jujur soal batas", "Yang belum tersedia ditandai, dan angka perkiraan diberi label perkiraan."],
   ["AI menafsirkan, bukan mengarang", "AI hanya membaca angka yang sudah dihitung sistem."],
   ["Tanpa ketik dan impor manual", "Data terisi otomatis supaya Anda langsung membaca hasilnya."],
 ];
 
-export function ToolCatalog() {
+export function Principles() {
   return (
-    <div className="w-full max-w-3xl">
-      <div className="mb-8">
-        <h2 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[32px]">Satu terminal untuk kripto dan saham Indonesia</h2>
-        <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-fg-dim">
-          Dua ruang kerja dalam satu akun. Berikut semua alat di dalamnya dan apa yang bisa Anda lakukan dengannya.
-        </p>
-        <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-          {PRINCIPLES.map(([t, d]) => (
-            <li key={t} className="rounded-xl border border-line/40 bg-surface/50 px-3.5 py-3">
-              <p className="text-[13.5px] font-semibold">{t}</p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-fg-dim">{d}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {ECOS.map((eco) => (
-        <section key={eco.id} aria-labelledby={`eco-${eco.id}`} className="mb-10">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="rounded bg-tick px-2 py-1 text-[11px] font-extrabold uppercase tracking-[0.18em] text-canvas">{eco.id === "crypto" ? "Crypto" : "Stocks"}</span>
-            <div>
-              <h3 id={`eco-${eco.id}`} className="text-[18px] font-bold leading-tight">{eco.name}</h3>
-              <p className="text-[12.5px] text-fg-dim">{eco.tagline}</p>
-            </div>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {eco.groups.map((g) => (
-              <article key={g.title} className="rounded-2xl border border-line/40 bg-surface/50 p-4">
-                <h4 className="text-[15px] font-semibold">{g.title}</h4>
-                <p className="mt-0.5 text-[12.5px] text-fg-dim">{g.lead}</p>
-                <ul className="mt-3 flex flex-col gap-2.5">
-                  {g.items.map(([n, w]) => (
-                    <li key={n} className="flex gap-2.5">
-                      <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-tick" />
-                      <p className="text-[13px] leading-snug text-fg-dim"><span className="font-semibold text-fg">{n}.</span> {w}</p>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-        </section>
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {PRINCIPLES.map(([t, d]) => (
+        <li key={t} className="group relative overflow-hidden rounded-2xl border border-line/40 bg-surface/50 p-4 backdrop-blur transition duration-300 hover:-translate-y-0.5 hover:border-tick/50">
+          <ShieldCheck aria-hidden className="mb-2 h-5 w-5 text-tick" />
+          <p className="text-[14px] font-semibold">{t}</p>
+          <p className="mt-1 text-[12.5px] leading-snug text-fg-dim">{d}</p>
+        </li>
       ))}
+    </ul>
+  );
+}
 
-      <p className="pb-6 text-[12px] leading-relaxed text-fg-faint">
-        Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Periksa sumbernya sebelum mengambil keputusan.
-      </p>
+export function ToolCatalog() {
+  const [id, setId] = useState<string>("crypto");
+  const eco = ECOS.find((e) => e.id === id) ?? ECOS[0];
+  return (
+    <div>
+      <div role="tablist" aria-label="Pilih ruang kerja" className="mx-auto flex w-full max-w-md gap-1 rounded-2xl border border-line/40 bg-surface/60 p-1 backdrop-blur">
+        {ECOS.map((e) => {
+          const n = e.groups.reduce((m, g) => m + g.items.length, 0);
+          return (
+            <button key={e.id} role="tab" aria-selected={id === e.id} onClick={() => setId(e.id)}
+              className={`flex-1 rounded-xl px-4 py-2.5 text-[13.5px] font-bold transition ${id === e.id ? "bg-tick text-canvas shadow-[0_6px_24px_-6px_var(--color-tick)]" : "text-fg-dim hover:text-fg"}`}>
+              {e.name.replace("AQUANT ", "")} <span className={`ml-1 text-[11.5px] font-semibold ${id === e.id ? "text-canvas/70" : "text-fg-faint"}`}>{n} alat</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mx-auto mt-3 max-w-xl text-center text-[14px] text-fg-dim">{eco.tagline}</p>
+
+      <div key={eco.id} role="tabpanel" className="login-rise mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {eco.groups.map((g) => {
+          const Icon = ICON[g.title] ?? BarChart3;
+          return (
+            <article key={g.title} className="group relative overflow-hidden rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-tick/50 hover:shadow-[0_20px_50px_-20px_var(--color-tick)]">
+              <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-tick/10 blur-2xl transition duration-500 group-hover:bg-tick/25" />
+              <div className="relative flex items-center gap-3">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-tick/15 text-tick ring-1 ring-tick/30"><Icon className="h-5 w-5" aria-hidden /></span>
+                <div>
+                  <h4 className="text-[16px] font-bold leading-tight">{g.title}</h4>
+                  <p className="text-[12.5px] text-fg-dim">{g.lead}</p>
+                </div>
+              </div>
+              <ul className="relative mt-4 flex flex-col gap-3">
+                {g.items.map(([n, w]) => (
+                  <li key={n} className="border-l-2 border-line/60 pl-3 transition group-hover:border-tick/40">
+                    <p className="text-[13.5px] font-semibold">{n}</p>
+                    <p className="text-[12.5px] leading-snug text-fg-dim">{w}</p>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

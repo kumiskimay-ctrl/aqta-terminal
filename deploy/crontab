@@ -13,3 +13,6 @@
 40 1 * * 1-5 /opt/aqta/deploy/cron.sh ai-warm >> $HOME/aqta-cron.log 2>&1
 50 11 * * 1-5 /opt/aqta/deploy/cron.sh ai-warm >> $HOME/aqta-cron.log 2>&1
 20 12 * * 1-5 /opt/aqta/deploy/cron.sh ai-warm >> $HOME/aqta-cron.log 2>&1
+
+# Cadangan database: 01.15 WIB setiap hari
+15 18 * * * /opt/aqta/deploy/cadangan.sh >> $HOME/aqta-cadangan.log 2>&1

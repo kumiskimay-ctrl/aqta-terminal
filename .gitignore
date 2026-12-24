@@ -8,3 +8,6 @@ next-env.d.ts
 # SQLite lokal (Fase 4)
 /data/*.db
 /data/*.db-*
+
+# Cadangan database (berisi data pelanggan)
+/cadangan/

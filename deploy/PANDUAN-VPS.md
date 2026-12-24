@@ -25,3 +25,11 @@ Vercel tetap dibiarkan hidup sampai langkah 8 lolos.
 **Kembali ke keadaan lama:** pengguna tetap bisa memakai alamat Vercel.
 
 Catatan: pengembalian dana tidak otomatis mencabut akses; tangguhkan akunnya lewat /admin. Notifikasi push tidak ikut berhenti saat langganan habis.
+
+## Cadangan database
+Upstash tetap database utama; server menyimpan salinan harian di `/opt/aqta/cadangan` (30 hari terakhir).
+- Coba sekali setelah `.env` terisi: `./deploy/cadangan.sh` (harus muncul "cadangan OK").
+- Jadwal otomatis ikut terpasang lewat `crontab deploy/crontab`; periksa `~/aqta-cadangan.log`.
+- Pulihkan data yang hilang: `./deploy/cadangan.sh pulihkan cadangan/aqta-YYYY-MM-DD.json.gz`. Hanya mengisi yang hilang, tidak menimpa. Anggota daftar yang sudah dihapus sebelum daftarnya hilang bisa muncul lagi.
+- `--env-file` Docker membaca tanda kutip apa adanya; skrip sudah membuangnya.
+- Berkas cadangan berisi data pelanggan: jangan dibagikan atau dimasukkan ke Git.

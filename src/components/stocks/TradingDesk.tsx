@@ -4,8 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Kpi, Notice, Panel, Pills, useApi } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
-import { STOCK_ALERTS_KEY, type PriceAlert } from "@/components/tools/Alerts";
-import { PushPanel } from "@/components/alerts/PushPanel";
 import { Field, Row, fmt, num, toneOf } from "@/components/tools/shared";
 
 const rp = (n: number) => `${n < 0 ? "−" : ""}Rp${Math.abs(Math.round(n)).toLocaleString("id-ID")}`;
@@ -162,39 +160,7 @@ function Journal() {
   );
 }
 
-function StockAlerts() {
-  const [alerts, setAlerts] = useLocal<PriceAlert[]>(STOCK_ALERTS_KEY, []);
-  const [f, setF] = useState({ code: "", dir: "above" as "above" | "below", price: "" });
-  const codes = [...new Set(alerts.filter((a) => !a.hit).map((a) => a.coin))].join(",");
-  const { data } = useApi<{ prices: Record<string, number | null> }>(codes ? `/api/stocks/prices?codes=${codes}` : null, 60_000);
-  const add = async () => {
-    const p = num(f.price), c = f.code.trim().toUpperCase();
-    if (!/^[A-Z]{4}$/.test(c) || !(p > 0)) return;
-    if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
-    setAlerts((a) => [{ id: Date.now(), coin: c, dir: f.dir, price: p, created: Date.now() }, ...a].slice(0, 30));
-    setF({ ...f, price: "" });
-  };
-  return (
-    <div className="flex flex-col gap-3">
-      <Panel title="Buat alert harga saham" meta="harga tertunda ±10 menit">
-        <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-          <label className="text-[11.5px] text-fg-dim">Kode<input className="input mt-1 block h-9 w-full text-center font-mono font-semibold uppercase" value={f.code} maxLength={4} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></label>
-          <label className="text-[11.5px] text-fg-dim">Kondisi<select className="input mt-1 block h-9 w-full" value={f.dir} onChange={(e) => setF({ ...f, dir: e.target.value as "above" | "below" })}><option value="above">Naik ke ≥</option><option value="below">Turun ke ≤</option></select></label>
-          <Field label="Harga target" value={f.price} onChange={(v) => setF({ ...f, price: v })} suffix="Rp" />
-          <div className="flex items-end"><button type="button" className="btn btn-primary h-9 w-full" onClick={add}>Buat alert</button></div>
-        </div>
-        <p className="border-t border-line/40 px-4 py-2.5 text-[11.5px] leading-relaxed text-fg-dim">Alert dipantau selama terminal terbuka. Nyalakan notifikasi latar belakang di bawah supaya tetap masuk saat browser tertutup. Alert hanya dikirim sekali, lalu selesai.</p>
-      </Panel>
-      <Panel title="Daftar alert">
-        {alerts.length === 0 ? <div className="p-4"><Notice>Belum ada alert saham.</Notice></div> : (
-          <ul className="divide-y divide-line/40">{alerts.map((a) => <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-[13px]"><span className="w-14 font-semibold">{a.coin}</span><span className="text-fg-dim">{a.dir === "above" ? "naik ke ≥" : "turun ke ≤"} Rp{fmt(a.price, 0)}</span>{data?.prices[a.coin] != null && <span className="text-fg-faint">kini Rp{fmt(data.prices[a.coin]!, 0)}</span>}<span className={`ml-auto ${a.hit ? "text-tick" : "text-fg-faint"}`}>{a.hit ? `tercapai ${new Date(a.hit).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}` : "aktif"}</span><button className="btn" aria-label={`Hapus alert ${a.coin}`} onClick={() => setAlerts((o) => o.filter((x) => x.id !== a.id))}>Hapus</button></li>)}</ul>)}
-      </Panel>
-      <PushPanel />
-    </div>
-  );
-}
-
-const TABS: [string, string][] = [["calc", "Kalkulator & Risiko"], ["paper", "Paper Trading"], ["jurnal", "Jurnal"], ["alert", "Alert Harga"], ["backtest", "Backtest"]];
+const TABS: [string, string][] = [["calc", "Kalkulator & Risiko"], ["paper", "Paper Trading"], ["jurnal", "Jurnal"], ["backtest", "Backtest"]];
 
 /** Meja Trading saham: hitung ukuran posisi, berlatih tanpa uang nyata, dan catat keputusan. Tanpa order sungguhan. */
 export function TradingDesk() {
@@ -205,7 +171,6 @@ export function TradingDesk() {
       {t === "calc" && <Calc />}
       {t === "paper" && <Paper />}
       {t === "jurnal" && <Journal />}
-      {t === "alert" && <StockAlerts />}
       {t === "backtest" && (
         <Panel title="Backtest sinyal saham">
           <div className="flex flex-col items-start gap-3 p-4 text-[13px] text-fg-dim">

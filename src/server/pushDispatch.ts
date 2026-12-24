@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import { ensureWhaleWatcher, whaleSnapshot } from "@/server/whales";
-import { loadIdx } from "@/server/idxData";
 import { GET as pricesGET } from "@/app/api/analyst/prices/route";
 import { GET as buzzGET } from "@/app/api/buzz/route";
 import type { BuzzData } from "@/app/api/buzz/route";
@@ -22,18 +21,12 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
   let buzz: BuzzData["items"] = [];
   if (needBuzz) { try { buzz = ((await (await buzzGET()).json()) as BuzzData).items ?? []; } catch { /* lewati */ } }
   let prices: Record<string, number | null> = {};
-  const stockPx: Record<string, number | null> = {};
   if (needPrice) {
     try {
-      const coins = [...new Set(subs.flatMap(([, s]) => s.alerts.filter((a) => a.kind !== "saham").map((a) => a.coin)))].slice(0, 50).join(",");
-      if (coins) prices = ((await (await pricesGET(new NextRequest(`https://x.local/api/analyst/prices?coins=${coins}`))).json()) as { prices: Record<string, number | null> }).prices ?? {};
-    } catch { /* lewati */ }
-    try {
-      const want = new Set(subs.flatMap(([, s]) => s.alerts.filter((a) => a.kind === "saham").map((a) => a.coin)));
-      if (want.size) for (const r of (await loadIdx()).value) if (want.has(r.code)) stockPx[r.code] = r.price;
+      const coins = [...new Set(subs.flatMap(([, s]) => s.alerts.map((a) => a.coin)))].slice(0, 50).join(",");
+      prices = ((await (await pricesGET(new NextRequest(`https://x.local/api/analyst/prices?coins=${coins}`))).json()) as { prices: Record<string, number | null> }).prices ?? {};
     } catch { /* lewati */ }
   }
-  const priceOf = (a: { coin: string; kind?: string }) => (a.kind === "saham" ? stockPx[a.coin] : prices[a.coin]);
 
   // Ambang "janggal": hanya transaksi/posisi yang masuk 5% terbesar di antara kejadian terbaru (dan di atas lantai nominal).
   const tradeUsd = events.filter((e) => e.kind !== "position").map((e) => e.usd);
@@ -64,11 +57,11 @@ export async function dispatchPush(subs: [string, PushSub][]): Promise<number> {
     };
 
     // Alert harga: kirim segera (jeda pendek), lalu hapus alert yang sudah tercapai.
-    const fired = s.alerts.filter((a) => { const p = priceOf(a); return p != null && (a.dir === "above" ? p >= a.price : p <= a.price); });
+    const fired = s.alerts.filter((a) => { const p = prices[a.coin]; return p != null && (a.dir === "above" ? p >= a.price : p <= a.price); });
     if (fired.length) {
       const a = fired[0];
-      const body = fired.length > 1 ? `${fired.length} alert tercapai: ${fired.map((x) => x.coin).join(", ")}` : `${a.coin} ${a.dir === "above" ? "naik ke ≥" : "turun ke ≤"} ${a.price} (harga ${priceOf(a)})`;
-      if (await push("price", "Alert harga tercapai", body, fired.every((x) => x.kind === "saham") ? "/stocks?tab=meja" : "/tools?tab=alerts", 30_000)) { s.alerts = s.alerts.filter((x) => !fired.includes(x)); dirty = true; }
+      const body = fired.length > 1 ? `${fired.length} alert tercapai: ${fired.map((x) => x.coin).join(", ")}` : `${a.coin} ${a.dir === "above" ? "naik ke ≥" : "turun ke ≤"} ${a.price} (harga ${prices[a.coin]})`;
+      if (await push("price", "Alert harga tercapai", body, "/tools?tab=alerts", 30_000)) { s.alerts = s.alerts.filter((x) => !fired.includes(x)); dirty = true; }
     }
 
     if (s.prefs.whale.on) {

@@ -142,7 +142,6 @@ const ECOS: Eco[] = [
           ["Kalkulator & Risiko", "Hitung jumlah lot dari modal, harga beli, stop loss, dan fee, lengkap dengan rasio untung : rugi."],
           ["Paper Trading", "Akun simulasi Rp100 juta untuk berlatih beli dan jual saham tanpa uang nyata."],
           ["Jurnal", "Catat transaksi dan alasannya supaya bisa belajar dari keputusan sendiri."],
-          ["Alert Harga", "Notifikasi saat saham menyentuh harga target, juga saat browser tertutup."],
           ["Backtest", "Uji sinyal pada riwayat harga lewat Win Rate Lab, tanpa janji hasil."],
         ],
       },

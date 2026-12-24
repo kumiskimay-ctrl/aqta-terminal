@@ -33,15 +33,20 @@ Yang tetap diperbarui: sinyal hari ini di Win Rate Lab (dihitung dari harga terb
 - Komposit: kuantil teratas 20%, target volatilitas 15%, bobot berbasis IC historis (minimal 6 pengamatan), likuiditas minimal Rp2 miliar/hari.
 - 1.000 pengacakan pembanding pada komposit.
 
-## Status "10.000 percobaan"
-**Belum dijalankan.** Yang ada sekarang memakai 500 sampai 2.000 pengacakan per uji. Rencana pencarian 10.000 kombinasi:
-1. Pisahkan data: pencarian dan data simpanan yang tidak boleh disentuh.
-2. Jalankan 10.000 percobaan sekali pada data pencarian.
-3. Koreksi untuk banyaknya percobaan (deflated Sharpe atau reality check).
-4. Uji sisa kandidat sekali pada data simpanan, setelah biaya.
-5. Bekukan hanya yang lolos. Bila tidak ada, catat "tidak ada" sebagai hasilnya.
+## Hasil pencarian 10.000 percobaan (dijalankan 24 Des 2026)
+Skrip `scripts/strategy-search.mjs`, workflow `strategy-search` (manual), data Yahoo 67 saham besar IDX, biaya 0,5%, eksekusi di penutupan hari berikutnya.
+- Data dibagi: pencarian 10 Okt 2017 sampai 18 Apr 2023, jeda 10 hari, simpanan 28 Apr 2023 sampai 23 Des 2026 (disentuh satu kali).
+- 10.000 kombinasi unik (momentum, RSI, SMA, volume, lama tahan, stop). 6.799 punya transaksi cukup (minimal 150).
+- Di data pencarian, 4.994 lolos koreksi FDR 5%, tetapi hanya 54 lolos Bonferroni murni. Angka sebesar ini mencurigakan, bukan kabar baik (lihat bias di bawah).
+- 20 kandidat terbaik diuji sekali di simpanan dengan ambang Bonferroni 0,0025. **Pemenang: 0.**
+  - 17 dari 20 masih positif di simpanan, tetapi hanya 3 yang p di bawah 0,05 biasa, dan tidak satu pun melewati koreksi.
+  - Terdekat: "naik >20% dalam 20 hari, tahan 20 hari" (excess +2,6%, p 0,011) dan "naik >30% dalam 20 hari, di atas SMA50, tahan 20 hari" (excess +3,4%, p 0,009). Keduanya belum bisa disebut terbukti.
+  - Semua aturan momentum 126 hari dan RSI>60 berbalik ke sekitar nol atau negatif di simpanan.
+- **Kesimpulan jujur: tidak ada strategi yang terbukti.** Tidak ada yang dibekukan atau ditampilkan sebagai "edge".
 
-Menjalankan ini butuh harga pasar asli lewat GitHub Actions dan persetujuan pemilik untuk menambah workflow. Hasil dari pencarian ini tidak boleh dikutip sebagai "profit pasti"; hasil backtest bukan jaminan hasil nyata.
+Bias yang membuat hasil pencarian terlihat terlalu bagus: daftar saham adalah yang besar sekarang, jadi saham yang pernah melonjak dan akhirnya jadi besar ikut, sedangkan yang gagal tidak. Momentum jadi tampak lebih untung dari kenyataan.
+
+Langkah berikutnya yang masuk akal: ambil daftar emiten historis (termasuk yang delisting), atau forward test dua kandidat di atas dengan data baru beberapa bulan sebelum dipercaya.
 
 ## Batasan yang diketahui
 - Data harga saham dari sumber publik gratis (Yahoo), bisa ada celah atau penyesuaian korporasi yang tidak sempurna.

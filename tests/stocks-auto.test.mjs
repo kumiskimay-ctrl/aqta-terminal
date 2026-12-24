@@ -42,10 +42,10 @@ test("autoValuation: DCF, multiple, PBV wajar, ringkasan", () => {
   near(v.inputs.growth, 0.08); // rata-rata 10% dan 6%
   near(v.inputs.coe, 0.125);
   assert.ok(v.dcf && v.dcf.perShare > 0);
-  const per = v.methods.find((m) => m.name === "PER sektor");
+  const per = v.methods.find((m) => m.name === "PER peer");
   near(per.fair, 120);
   near(per.upside, 0.2);
-  const pbv = v.methods.find((m) => m.name === "PBV sektor");
+  const pbv = v.methods.find((m) => m.name === "PBV peer");
   near(pbv.fair, 120);
   const roe = v.methods.find((m) => m.name === "PBV wajar (ROE)");
   near(roe.fair, 80 * (0.14 - 0.04) / (0.125 - 0.04), 1e-6);
@@ -110,4 +110,19 @@ test("peerRanks: PER termurah = persentil 100, negatif dikecualikan, sektor < 3 
   assert.equal(r.ranks.find((x) => x.metric === "Return 3 bulan").pctile, 0);
   assert.equal(peerRanks("EEEE", rows).ranks[0].pctile, null);
   assert.equal(peerRanks("ZZZZ", rows).n, 0);
+});
+
+test("autoValuation: bank besar (BBCA) tidak diseret median PBV sektor kecil", () => {
+  const bbca = { eps: 482.8, bvps: 2307, roe: 21.2, shares: 122.8e9, netIncome: 59.4e12, epsGrowth: 4, revGrowth: 2.5, debt: 6e12 };
+  const v = autoValuation({ price: 5950, mcap: 736.6e12, pe: 12.3, pb: 2.58, sector: "Finance", sectorPe: 6.5, sectorPb: 1.25, peerN: 8, peerCodes: ["BBRI", "BMRI"], beta: 0.9, fund: bbca });
+  assert.equal(v.isFinancial, true);
+  assert.equal(v.methods.find((m) => m.name === "DCF").fair, null);
+  const pbvw = v.methods.find((m) => m.name === "PBV wajar (ROE)");
+  assert.ok(pbvw.fair > 4000 && pbvw.fair < 6500, `PBV wajar ${pbvw.fair}`);
+  assert.equal(pbvw.weight, 2);
+  assert.equal(v.methods.find((m) => m.name === "PBV peer").weight, 0.5);
+  assert.ok(v.methods.find((m) => m.name === "PER peer").how.includes("emiten sepadan"));
+  // nilai tengah berbobot jatuh pada salah satu metode dan berada di dalam kisaran
+  assert.ok(v.summary.low <= v.summary.mid && v.summary.mid <= v.summary.high);
+  assert.ok(v.summary.mid > 3000);
 });

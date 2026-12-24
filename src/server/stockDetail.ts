@@ -1,6 +1,6 @@
 import type { IdxRow } from "@/app/api/idx/route";
 import { autoForensics, autoValuation, DEFAULT_ASSUMPTIONS, peerRanks, type Assumptions } from "@/lib/stocks/auto";
-import { sectorStats } from "@/lib/stocks/market";
+import { peerMultiples, sectorStats } from "@/lib/stocks/market";
 import { computeQuant, sma } from "@/lib/stocks/quant";
 import { loadFundamentals, FUND_DIAG } from "./idxFundamentals";
 import { loadIdx } from "./idxData";
@@ -44,8 +44,9 @@ export async function loadDetail(codeIn: string, opts: { series?: boolean } = {}
   if (fund.status === "fulfilled") { fundRes = fund.value.value; fundAt = fund.value.at; } else errors.fund = `Fundamental tidak bisa dimuat (${msg(fund.reason)}).`;
 
   const st = sectorStats(rows).find((s) => s.sector === row.sector) ?? null;
+  const peer = peerMultiples(rows, code);
   const usable = fundRes?.result.usable ? fundRes.result.values : null;
-  const valuation = row.price && row.price > 0 ? autoValuation({ price: row.price, mcap: row.mcap, pe: row.pe, pb: row.pb, sector: row.sector, sectorPe: st?.pe ?? null, sectorPb: st?.pb ?? null, beta: quant?.beta ?? null, fund: usable ?? {} }, assumptions()) : null;
+  const valuation = row.price && row.price > 0 ? autoValuation({ price: row.price, mcap: row.mcap, pe: row.pe, pb: row.pb, sector: row.sector, sectorPe: peer.pe ?? st?.pe ?? null, sectorPb: peer.pb ?? st?.pb ?? null, peerN: peer.pe != null || peer.pb != null ? peer.n : 0, peerCodes: peer.codes, beta: quant?.beta ?? null, fund: usable ?? {} }, assumptions()) : null;
   const forensics = autoForensics(usable ?? {}, row.mcap, row.sector);
   return {
     code,

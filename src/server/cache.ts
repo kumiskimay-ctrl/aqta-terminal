@@ -40,6 +40,12 @@ async function loadLastGood<T>(key: string): Promise<{ at: number; value: T } | 
   } catch { return null; }
 }
 
+/** Baca salinan bersama di Redis (hasil penyegar terjadwal) bila umurnya belum lewat batas; null bila tidak ada atau terlalu lama. */
+export async function peekFresh<T>(key: string, maxAgeMs: number): Promise<{ value: T; at: number } | null> {
+  const lg = await loadLastGood<T>(key);
+  return lg && Date.now() - lg.at < maxAgeMs ? lg : null;
+}
+
 export async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<Cached<T>> {
   const hit = store.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return { value: hit.value as T, at: hit.at, stale: false };

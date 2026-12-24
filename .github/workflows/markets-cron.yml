@@ -20,3 +20,14 @@ jobs:
             "${APP_URL:-https://aquant-core.vercel.app}/api/cron/markets") || code=000
           echo "HTTP ${code}: $(head -c 400 body.txt | tr '\n\r' '  ')"
           [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
+      - name: Segarkan daftar pool DEX (dipakai bersama semua pengguna)
+        if: always()
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          code=$(curl -sS -o body.txt -w "%{http_code}" --max-time 90 --retry 1 --retry-delay 10 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL:-https://aquant-core.vercel.app}/api/cron/dex") || code=000
+          echo "HTTP ${code}: $(head -c 400 body.txt | tr '\n\r' '  ')"
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ]

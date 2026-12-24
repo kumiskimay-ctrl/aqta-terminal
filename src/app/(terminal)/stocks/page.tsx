@@ -21,6 +21,7 @@ import { VerdictView } from "@/components/stocks/VerdictView";
 import { SignalView } from "@/components/stocks/SignalView";
 import { IntelView } from "@/components/stocks/IntelView";
 import { OwnershipView } from "@/components/stocks/OwnershipView";
+import { TradingDesk } from "@/components/stocks/TradingDesk";
 import { HowTo } from "@/components/stocks/HowTo";
 import { QuantHub } from "@/components/stocks/QuantHub";
 import { ChartView } from "@/components/stocks/ChartView";
@@ -42,7 +43,7 @@ import { StockHub } from "@/components/stocks/StockHub";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "saham" | "ai" | "grafik" | "eagle" | "aliran" | "barang" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
+type Tab = "meja" | "saham" | "ai" | "grafik" | "eagle" | "aliran" | "barang" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
 const TABS: [Tab, string][] = [
   ["ringkasan", "Ringkasan"],
   ["eagle", "Eagle Eye"],
@@ -55,6 +56,7 @@ const TABS: [Tab, string][] = [
   ["nilai", "Penilaian"],
   ["insider", "Insider Flow"],
   ["winrate", "Win Rate Lab"],
+  ["meja", "Meja Trading"],
   ["quant", "Quant"],
   ["faktor", "Riset faktor"],
   ["event", "Event & analog"],
@@ -121,6 +123,7 @@ function StocksInner() {
       {tab === "ai" && <AiView />}
       {tab === "grafik" && <ChartView />}
       <HowTo tab={tab} title={TABS.find(([id]) => id === tab)?.[1]} />
+      {tab === "meja" && <TradingDesk />}
       {tab === "eagle" && <EagleView />}
       {tab === "aliran" && <AliranView />}
       {tab === "barang" && <BarangView />}

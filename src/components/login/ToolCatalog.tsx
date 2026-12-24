@@ -1,6 +1,3 @@
-"use client";
-
-import { useState } from "react";
 import { Activity, BarChart3, Brain, ChartCandlestick, Crosshair, Fish, FlaskConical, Microscope, Network, ShieldCheck, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 
 /** Daftar lengkap alat AQUANT CORE untuk halaman login. Isinya mengikuti menu yang benar-benar ada di aplikasi. */
@@ -139,6 +136,16 @@ const ECOS: Eco[] = [
         ],
       },
       {
+        title: "Trading desk",
+        lead: "Berlatih dan berdisiplin sebelum memakai uang sungguhan.",
+        items: [
+          ["Kalkulator & Risiko", "Hitung jumlah lot dari modal, harga beli, stop loss, dan fee, lengkap dengan rasio untung : rugi."],
+          ["Paper Trading", "Akun simulasi Rp100 juta untuk berlatih beli dan jual saham tanpa uang nyata."],
+          ["Jurnal", "Catat transaksi dan alasannya supaya bisa belajar dari keputusan sendiri."],
+          ["Backtest", "Uji sinyal pada riwayat harga lewat Win Rate Lab, tanpa janji hasil."],
+        ],
+      },
+      {
         title: "AI, berita, dan alat",
         lead: "Pendamping yang menjelaskan, bukan memutuskan.",
         items: [
@@ -181,48 +188,52 @@ export function Principles() {
 }
 
 export function ToolCatalog() {
-  const [id, setId] = useState<string>("crypto");
-  const eco = ECOS.find((e) => e.id === id) ?? ECOS[0];
   return (
-    <div>
-      <div role="tablist" aria-label="Pilih ruang kerja" className="mx-auto flex w-full max-w-md gap-1 rounded-2xl border border-line/40 bg-surface/60 p-1 backdrop-blur">
-        {ECOS.map((e) => {
-          const n = e.groups.reduce((m, g) => m + g.items.length, 0);
-          return (
-            <button key={e.id} role="tab" aria-selected={id === e.id} onClick={() => setId(e.id)}
-              className={`flex-1 rounded-xl px-4 py-2.5 text-[13.5px] font-bold transition ${id === e.id ? "bg-tick text-canvas shadow-[0_6px_24px_-6px_var(--color-tick)]" : "text-fg-dim hover:text-fg"}`}>
-              {e.name.replace("AQUANT ", "")} <span className={`ml-1 text-[11.5px] font-semibold ${id === e.id ? "text-canvas/70" : "text-fg-faint"}`}>{n} alat</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mx-auto mt-3 max-w-xl text-center text-[14px] text-fg-dim">{eco.tagline}</p>
-
-      <div key={eco.id} role="tabpanel" className="login-rise mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {eco.groups.map((g) => {
-          const Icon = ICON[g.title] ?? BarChart3;
-          return (
-            <article key={g.title} className="group relative overflow-hidden rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-tick/50 hover:shadow-[0_20px_50px_-20px_var(--color-tick)]">
-              <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-tick/10 blur-2xl transition duration-500 group-hover:bg-tick/25" />
-              <div className="relative flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-tick/15 text-tick ring-1 ring-tick/30"><Icon className="h-5 w-5" aria-hidden /></span>
+    <div className="flex flex-col gap-14">
+      {ECOS.map((eco) => {
+        const n = eco.groups.reduce((m, g) => m + g.items.length, 0);
+        return (
+          <section key={eco.id} id={`alat-${eco.id}`} aria-labelledby={`eco-${eco.id}`} className="scroll-mt-20">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="rounded bg-tick px-2.5 py-1.5 text-[12px] font-extrabold uppercase tracking-[0.18em] text-canvas">{eco.id === "crypto" ? "Crypto" : "Stocks"}</span>
                 <div>
-                  <h4 className="text-[16px] font-bold leading-tight">{g.title}</h4>
-                  <p className="text-[12.5px] text-fg-dim">{g.lead}</p>
+                  <h3 id={`eco-${eco.id}`} className="text-[22px] font-extrabold leading-tight tracking-tight">{eco.name}</h3>
+                  <p className="text-[13px] text-fg-dim">{eco.tagline}</p>
                 </div>
               </div>
-              <ul className="relative mt-4 flex flex-col gap-3">
-                {g.items.map(([n, w]) => (
-                  <li key={n} className="border-l-2 border-line/60 pl-3 transition group-hover:border-tick/40">
-                    <p className="text-[13.5px] font-semibold">{n}</p>
-                    <p className="text-[12.5px] leading-snug text-fg-dim">{w}</p>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          );
-        })}
-      </div>
+              <p className="text-[13px] font-semibold text-tick">{n} alat dalam {eco.groups.length} kelompok</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {eco.groups.map((g) => {
+                const Icon = ICON[g.title] ?? BarChart3;
+                return (
+                  <article key={g.title} className="group relative overflow-hidden rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-tick/50 hover:shadow-[0_20px_50px_-20px_var(--color-tick)]">
+                    <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-tick/10 blur-2xl transition duration-500 group-hover:bg-tick/25" />
+                    <div className="relative flex items-center gap-3">
+                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-tick/15 text-tick ring-1 ring-tick/30"><Icon className="h-5 w-5" aria-hidden /></span>
+                      <div>
+                        <h4 className="text-[16px] font-bold leading-tight">{g.title}</h4>
+                        <p className="text-[12.5px] text-fg-dim">{g.lead}</p>
+                      </div>
+                    </div>
+                    <ul className="relative mt-4 flex flex-col gap-3">
+                      {g.items.map(([name, what]) => (
+                        <li key={name} className="border-l-2 border-line/60 pl-3 transition group-hover:border-tick/40">
+                          <p className="text-[13.5px] font-semibold">{name}</p>
+                          <p className="text-[12.5px] leading-snug text-fg-dim">{what}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
+
+export const ECO_COUNTS = ECOS.map((e) => ({ id: e.id, name: e.name, n: e.groups.reduce((m, g) => m + g.items.length, 0) }));

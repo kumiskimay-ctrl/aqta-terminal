@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { Principles, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
+import { About, Sources } from "@/components/login/About";
+import { ECO_COUNTS, Principles, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = { title: "Masuk · AQUANT CORE" };
 
@@ -58,8 +59,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         </section>
 
+        <nav aria-label="Lompat ke bagian" className="mx-auto mt-8 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">
+          <a href="#apa" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Apa ini</a>
+          <a href="#cocok" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Cocok untuk siapa</a>
+          {ECO_COUNTS.map((e) => <a key={e.id} href={`#alat-${e.id}`} className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">{e.name.replace("AQUANT ", "")} · {e.n} alat</a>)}
+          <a href="#sumber" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Sumber data</a>
+        </nav>
+
         <section className="mt-12" aria-label="Prinsip AQUANT CORE"><Principles /></section>
-        <section className="mt-16" aria-label="Daftar alat"><ToolCatalog /></section>
+        <div className="mt-20"><About /></div>
+        <div className="mt-20"><ToolCatalog /></div>
+        <div className="mt-20"><Sources /></div>
 
         <footer className="mt-16 border-t border-line/30 pt-6 text-center text-[12px] leading-relaxed text-fg-faint">
           <p>Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Periksa sumbernya sebelum mengambil keputusan.</p>

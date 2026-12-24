@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { IdxScreener } from "@/components/markets/IdxScreener";
 import { Panel, Tabs } from "@/components/ui";
+import { STOCKS_NAV, links, stocksGroupOf, stocksTabs, hrefParts } from "@/lib/nav";
 import { MacroView } from "@/components/macro/MacroView";
 import { AiView } from "@/components/stocks/AiView";
 import { BrokerView } from "@/components/stocks/BrokerView";
@@ -43,47 +44,9 @@ import { StockHub } from "@/components/stocks/StockHub";
 import { ValuationView } from "@/components/stocks/ValuationView";
 import { VolumeView } from "@/components/stocks/VolumeView";
 
-type Tab = "meja" | "saham" | "ai" | "grafik" | "eagle" | "aliran" | "barang" | "lapkeu" | "nilai" | "winrate" | "insider" | "quant" | "bflow" | "sinyal" | "faktor" | "event" | "dossier" | "broker" | "ringkasan" | "detail" | "screener" | "sektor" | "volume" | "peluang" | "valuasi" | "forensik" | "berita" | "janji" | "narasi" | "grup" | "pemilik" | "kepemilikan" | "intel" | "arus" | "makro" | "movers" | "kalkulator" | "modul";
-const TABS: [Tab, string][] = [
-  ["ringkasan", "Ringkasan"],
-  ["eagle", "Eagle Eye"],
-  ["aliran", "Aliran Dana"],
-  ["barang", "Hitung Barang"],
-  ["lapkeu", "Laporan Keuangan"],
-  ["ai", "AI"],
-  ["screener", "Screener IDX"],
-  ["grafik", "Grafik"],
-  ["nilai", "Penilaian"],
-  ["insider", "Insider Flow"],
-  ["winrate", "Win Rate Lab"],
-  ["meja", "Meja Trading"],
-  ["quant", "Quant"],
-  ["faktor", "Riset faktor"],
-  ["event", "Event & analog"],
-  ["dossier", "Dossier"],
-  ["detail", "Detail saham"],
-  ["sektor", "Sektor"],
-  ["saham", "Analisis saham"],
-  ["volume", "Aktivitas volume"],
-  ["arus", "Arus asing"],
-  ["broker", "Broker"],
-  ["sinyal", "Bandar & ritel"],
-  ["bflow", "Broker Flow"],
-  ["peluang", "Opportunity"],
-  ["valuasi", "Valuasi"],
-  ["forensik", "Forensik"],
-  ["makro", "Makroekonomi"],
-  ["movers", "Top Movers"],
-  ["kalkulator", "Kalkulator"],
-  ["berita", "Berita"],
-  ["janji", "Janji manajemen"],
-  ["narasi", "Narasi vs realitas"],
-  ["pemilik", "Pemilik saham"],
-  ["kepemilikan", "Struktur pemilik"],
-  ["intel", "Intel lanjutan"],
-  ["grup", "Peta grup"],
-  ["modul", "Status modul"],
-];
+/** Daftar tab dan kelompoknya dibaca dari menu (src/lib/nav.ts), jadi menu dan halaman tidak bisa berbeda. */
+const TABS = stocksTabs();
+type Tab = string;
 
 type Status = "Tersedia" | "Sebagian" | "Belum tersedia";
 /** Status jujur tiap modul. "Tersedia" hanya untuk yang sudah dibangun dan diuji; batasannya ditulis di kolom catatan. */
@@ -112,13 +75,38 @@ const STATUS_CLS: Record<Status, string> = { Tersedia: "text-up", Sebagian: "tex
 function StocksInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const tab = (TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "ringkasan") as Tab;
+  const tab: Tab = TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "ringkasan";
+  const group = stocksGroupOf(tab) ?? STOCKS_NAV[0];
+  const groupTabs = TABS.filter(([id]) => links(group).some((l) => hrefParts(l.href).tab === id));
+  const groups = STOCKS_NAV.map((c) => {
+    const first = links(c).find((l) => hrefParts(l.href).path === "/stocks");
+    return first ? { c, tab: hrefParts(first.href).tab as string } : null;
+  }).filter((g): g is { c: (typeof STOCKS_NAV)[number]; tab: string } => !!g);
   const setTab = (t: Tab) => router.replace(`/stocks?tab=${t}`, { scroll: false });
   const done = MODULES.filter((m) => m.status === "Tersedia").length;
 
   return (
     <div className="flex min-h-full flex-col gap-3 p-3 sm:p-4">
-      <Tabs tabs={TABS} value={tab} onChange={setTab} className="max-w-full self-start" />
+      <nav aria-label="Kelompok fitur saham" className="no-scrollbar flex gap-1.5 overflow-x-auto">
+        {groups.map(({ c, tab: first }) => {
+          const Icon = c.icon;
+          const on = c.id === group.id;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setTab(on ? tab : first)}
+              aria-current={on}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition ${on ? "border-tick/50 bg-tick/15 text-tick" : "border-line bg-panel/70 text-fg-dim hover:text-fg"}`}
+            >
+              <Icon size={14} aria-hidden />
+              {c.label}
+            </button>
+          );
+        })}
+      </nav>
+      {group.desc && <p className="-mt-1 px-1 text-[12.5px] text-fg-dim">{group.desc}</p>}
+      {groupTabs.length > 1 && <Tabs tabs={groupTabs} value={tab} onChange={setTab} className="max-w-full self-start" />}
       {tab === "screener" && <IdxScreener />}
       {tab === "ai" && <AiView />}
       {tab === "grafik" && <ChartView />}

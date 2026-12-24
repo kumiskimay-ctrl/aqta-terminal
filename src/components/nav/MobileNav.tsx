@@ -21,10 +21,10 @@ const BAR: { cat: string; href: string; label: string }[] = [
   { cat: "ai", href: "/analyst?tab=analyst", label: "AI" },
 ];
 const BAR_STOCKS: { cat: string; href: string; label: string }[] = [
-  { cat: "s-overview", href: "/stocks?tab=ringkasan", label: "Home" },
-  { cat: "s-markets", href: "/stocks?tab=screener", label: "Pasar" },
-  { cat: "s-research", href: "/stocks?tab=peluang", label: "Riset" },
-  { cat: "s-roadmap", href: "/stocks?tab=modul", label: "Modul" },
+  { cat: "s-start", href: "/stocks?tab=ringkasan", label: "Home" },
+  { cat: "s-market", href: "/stocks?tab=screener", label: "Pasar" },
+  { cat: "s-one", href: "/stocks?tab=saham", label: "Bedah" },
+  { cat: "s-flow", href: "/stocks?tab=aliran", label: "Arus" },
 ];
 
 /** Navigasi HP: bar bawah dengan empat pintasan, dan drawer berisi seluruh menu, pencarian, serta akun. */

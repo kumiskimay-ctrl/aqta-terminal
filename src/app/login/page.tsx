@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LogoMark } from "@/components/Logo";
+import { ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = { title: "Masuk · AQUANT CORE" };
 
@@ -17,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const message = error ? (ERRORS[error] ?? "Login gagal. Coba lagi.") : null;
 
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden px-5 py-10">
+    <main className="relative min-h-dvh overflow-x-hidden px-5 py-10 lg:px-10">
       {/* Latar: kisi halus dan cahaya */}
       <div
         aria-hidden
@@ -25,7 +26,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       />
       <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[40rem] -translate-x-1/2 rounded-full bg-tick/10 blur-3xl" />
 
-      <div className="panel relative w-full max-w-sm p-7 sm:p-8">
+      <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-10 lg:flex-row lg:items-start lg:gap-14">
+      <div className="panel relative w-full max-w-sm shrink-0 self-center p-7 sm:p-8 lg:sticky lg:top-10 lg:self-start">
         <div className="flex items-center gap-3">
           <LogoMark size={44} className="drop-shadow-[0_8px_24px_rgba(0,230,138,0.35)]" />
           <div>
@@ -71,6 +73,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Harga langganan dan kontak
           </a>
         </p>
+      </div>
+      <ToolCatalog />
       </div>
     </main>
   );

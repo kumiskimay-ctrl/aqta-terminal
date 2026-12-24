@@ -24,7 +24,8 @@ async function reg() {
   return (await navigator.serviceWorker.getRegistration("/")) ?? (await navigator.serviceWorker.register("/sw.js"));
 }
 function activeAlerts() {
-  try { return JSON.parse(localStorage.getItem("aqta:price-alerts:v1") ?? "[]"); } catch { return []; }
+  const read = (k: string) => { try { const v = JSON.parse(localStorage.getItem(k) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+  return [...read("aqta:price-alerts:v1"), ...read("aqta:price-alerts-saham:v1").map((a) => ({ ...a, kind: "saham" }))];
 }
 
 /** Aktifkan atau perbarui. Mengembalikan pesan galat bila gagal. */

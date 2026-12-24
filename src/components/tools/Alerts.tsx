@@ -14,6 +14,7 @@ export interface PriceAlert {
   hit?: number;
   hitPrice?: number;
 }
+export const STOCK_ALERTS_KEY = "aqta:price-alerts-saham:v1";
 export const ALERTS_KEY = "aqta:price-alerts:v1"; // JANGAN "aqta:alerts:v1": dipakai LiveFeed untuk pengaturan feed whale (objek)
 
 /** Price alert: dipantau oleh AlertWatcher selama terminal terbuka di browser Anda. */

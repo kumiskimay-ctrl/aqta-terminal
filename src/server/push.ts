@@ -8,7 +8,7 @@ export interface PushPrefs {
   positions: { on: boolean; minUsd: number };
   buzz: { on: boolean };
 }
-export interface PushAlert { id: number; coin: string; dir: "above" | "below"; price: number }
+export interface PushAlert { id: number; coin: string; dir: "above" | "below"; price: number; kind?: "saham" }
 export interface PushSub {
   sub: { endpoint: string; keys: { p256dh: string; auth: string } };
   prefs: PushPrefs;
@@ -43,8 +43,9 @@ export function cleanAlerts(a: unknown): PushAlert[] {
   return a.slice(0, 50).flatMap((x) => {
     const r = x as Partial<PushAlert> & { hit?: number };
     const coin = String(r.coin ?? "").toUpperCase();
-    if (r.hit || !/^[A-Z0-9]{1,15}$/.test(coin) || (r.dir !== "above" && r.dir !== "below") || !Number.isFinite(Number(r.price))) return [];
-    return [{ id: Number(r.id) || Date.now(), coin, dir: r.dir, price: Number(r.price) }];
+    const saham = (r as { kind?: string }).kind === "saham";
+    if (r.hit || !(saham ? /^[A-Z]{4}$/ : /^[A-Z0-9]{1,15}$/).test(coin) || (r.dir !== "above" && r.dir !== "below") || !Number.isFinite(Number(r.price))) return [];
+    return [{ id: Number(r.id) || Date.now(), coin, dir: r.dir, price: Number(r.price), ...(saham ? { kind: "saham" as const } : {}) }];
   });
 }
 

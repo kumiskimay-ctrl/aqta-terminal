@@ -10,13 +10,14 @@ export const SETUPS: Setup[] = [
   { id: "oversold", name: "Pantulan jenuh jual", rule: "RSI14 < 30 dan harga di atas SMA200" },
   { id: "breakout", name: "Tembus 55 hari", rule: "Harga tertinggi 55 hari dengan volume > 1,5× rata-rata 20 hari" },
   { id: "pullback", name: "Koreksi dalam tren naik", rule: "SMA50 > SMA200, harga di atas SMA200, RSI14 < 40" },
+  { id: "momentum", name: "Momentum 6 bulan", rule: "Naik > 25% dalam 126 hari, harga di atas SMA50 dan SMA200" },
   { id: "cross", name: "Golden cross 20/50", rule: "SMA20 memotong ke atas SMA50 dan harga di atas SMA200" },
 ];
 export interface WrCfg { hold: number; stop: number; cost: number; oosFraction: number; minTrades: number }
 export const WR_CFG: WrCfg = { hold: 10, stop: 0.07, cost: 0.005, oosFraction: 0.4, minTrades: 40 };
 export interface Trade { k: number; i: number; ret: number }
 export interface Stats { n: number; win: number; winRate: number; wilsonLo: number; wilsonHi: number; avgWin: number; avgLoss: number; breakEven: number; expectancy: number; profitFactor: number | null; maxLossStreak: number; tStat: number | null }
-export interface SetupResult { id: string; name: string; rule: string; all: Stats; ins: Stats; oos: Stats; pBoot: number | null; verdict: "edge terbukti" | "indikasi lemah" | "tidak ada edge" | "sampel kurang"; reason: string; ruin: { risk: number; pDD20: number; pDD30: number; medianEnd: number } | null; triggersNow: string[] }
+export interface SetupResult { id: string; name: string; rule: string; all: Stats; ins: Stats; oos: Stats; /** pembanding: masuk di hari mana pun (tanpa sinyal) dengan aturan keluar sama, periode uji sama */ base: Stats; /** ekspektasi setup dikurangi pembanding = keunggulan sebenarnya di atas tren pasar */ excess: number; /** jumlah gugus waktu independen pada uji bootstrap */ clusters: number; pBoot: number | null; verdict: "edge terbukti" | "indikasi lemah" | "tidak ada edge" | "sampel kurang"; reason: string; ruin: { risk: number; pDD20: number; pDD30: number; medianEnd: number } | null; triggersNow: string[] }
 const mean = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
 const sd = (a: number[]) => { if (a.length < 2) return NaN; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
 
@@ -40,6 +41,8 @@ export function trigger(id: string, c: number[], v: number[], i: number): boolea
   if (id === "oversold") return rsi(c, i) < 30 && c[i] > s200;
   if (id === "breakout") { let hi = -Infinity; for (let j = i - 55; j < i; j++) hi = Math.max(hi, c[j]); return c[i] > hi && v[i] > 1.5 * sma(v, 20, i - 1); }
   if (id === "pullback") return sma(c, 50, i) > s200 && c[i] > s200 && rsi(c, i) < 40;
+  if (id === "base") return true;
+  if (id === "momentum") return c[i - 126] > 0 && c[i] / c[i - 126] - 1 > 0.25 && c[i] > sma(c, 50, i) && c[i] > s200;
   if (id === "cross") return sma(c, 20, i) > sma(c, 50, i) && sma(c, 20, i - 1) <= sma(c, 50, i - 1) && c[i] > s200;
   return false;
 }
@@ -66,19 +69,29 @@ export function ruin(rets: number[], risk: number, stop: number, paths = 2000, s
 }
 export function runWinRateLab(P: Panel, cfg: WrCfg = WR_CFG, risk = 0.01): { asOf: number; cfg: WrCfg; stocks: number; results: SetupResult[]; honesty: string[] } {
   const n = P.dates.length; const split = Math.floor(n * (1 - cfg.oosFraction)); const tests = SETUPS.length;
+  const baseT = runSetup(P, "base", cfg);
   const results: SetupResult[] = SETUPS.map((s) => {
     const T = runSetup(P, s.id, cfg); const ins = stats(T.filter((t) => t.i < split).map((t) => t.ret)), oos = stats(T.filter((t) => t.i >= split).map((t) => t.ret)), all = stats(T.map((t) => t.ret));
-    const o = T.filter((t) => t.i >= split).map((t) => t.ret); let pBoot: number | null = null;
-    if (o.length >= cfg.minTrades) { const r = rng(5); let le = 0; const m = mean(o), c0 = o.map((x) => x - m); const B = 1000; for (let b = 0; b < B; b++) { let sum = 0; for (let q = 0; q < o.length; q++) sum += c0[Math.floor(r() * o.length)]; if (sum / o.length >= m) le++; } pBoot = le / B; }
-    const alpha = 0.05 / tests; let verdict: SetupResult["verdict"], reason: string;
-    if (oos.n < cfg.minTrades) { verdict = "sampel kurang"; reason = `Hanya ${oos.n} transaksi luar-sampel (butuh ≥ ${cfg.minTrades}).`; }
-    else if (oos.expectancy > 0 && pBoot != null && pBoot < alpha && oos.wilsonLo > oos.breakEven) { verdict = "edge terbukti"; reason = `Luar-sampel untung ${(oos.expectancy * 100).toFixed(2)}% per transaksi, lolos uji bootstrap (p ${pBoot.toFixed(3)} < ${alpha.toFixed(3)} setelah koreksi ${tests} setup) dan batas bawah win rate di atas titik impas.`; }
-    else if (oos.expectancy > 0 && pBoot != null && pBoot < 0.1) { verdict = "indikasi lemah"; reason = `Untung ${(oos.expectancy * 100).toFixed(2)}% per transaksi luar-sampel tetapi belum lolos uji ketat (p ${pBoot.toFixed(3)}).`; }
-    else { verdict = "tidak ada edge"; reason = `Luar-sampel ${oos.expectancy >= 0 ? "untung tipis" : "rugi"} ${(oos.expectancy * 100).toFixed(2)}% per transaksi; tidak bisa dibedakan dari kebetulan.`; }
+    const oT = T.filter((t) => t.i >= split); const o = oT.map((t) => t.ret); let pBoot: number | null = null;
+    // Pembanding: masuk tanpa sinyal pada periode uji yang sama. Selisihnya adalah keunggulan di atas tren pasar.
+    const base = stats(baseT.filter((t) => t.i >= split).map((t) => t.ret)); const excess = oos.expectancy - base.expectancy;
+    // Bootstrap berkelompok: transaksi yang jatuh pada pekan masuk yang sama tidak independen (saham bergerak bersama), jadi yang diacak adalah kelompok waktu, bukan transaksi.
+    const groups = new Map<number, number[]>(); for (const t of oT) { const g = Math.floor(t.i / cfg.hold); (groups.get(g) ?? groups.set(g, []).get(g)!).push(t.ret); }
+    const G = [...groups.values()]; const clusters = G.length;
+    if (o.length >= cfg.minTrades && clusters >= 8) {
+      const r = rng(5); const m = mean(o); const B = 2000; let ge = 0;
+      for (let b = 0; b < B; b++) { let sum = 0, cnt = 0; for (let q = 0; q < clusters; q++) { const g = G[Math.floor(r() * clusters)]; for (const x of g) { sum += x - m; cnt++; } } if (cnt && sum / cnt >= excess) ge++; }
+      pBoot = (ge + 1) / (B + 1);
+    }
+    const alpha = 0.05 / tests; let verdict: SetupResult["verdict"], reason: string; const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
+    if (oos.n < cfg.minTrades || clusters < 8) { verdict = "sampel kurang"; reason = `Hanya ${oos.n} transaksi (${clusters} kelompok waktu) di data uji; butuh ≥ ${cfg.minTrades} transaksi dan ≥ 8 kelompok.`; }
+    else if (excess > 0 && oos.expectancy > 0 && pBoot != null && pBoot < alpha && oos.wilsonLo > oos.breakEven) { verdict = "edge terbukti"; reason = `Di data uji untung ${pct(oos.expectancy)} per transaksi, ${pct(excess)} lebih baik daripada masuk sembarang hari (${pct(base.expectancy)}). Lolos uji bootstrap berkelompok (p ${pBoot.toFixed(3)} < ${alpha.toFixed(3)} setelah koreksi ${tests} setup) dan batas bawah win rate di atas titik impas.`; }
+    else if (excess > 0 && oos.expectancy > 0 && pBoot != null && pBoot < 0.1) { verdict = "indikasi lemah"; reason = `Untung ${pct(oos.expectancy)} per transaksi, ${pct(excess)} di atas masuk sembarang hari, tetapi belum lolos uji ketat (p ${pBoot.toFixed(3)}).`; }
+    else { verdict = "tidak ada edge"; reason = excess > 0 ? `Untung ${pct(oos.expectancy)} per transaksi, tetapi masuk sembarang hari saja menghasilkan ${pct(base.expectancy)}; selisihnya ${pct(excess)} tidak bisa dibedakan dari kebetulan.` : `Hasil ${pct(oos.expectancy)} per transaksi tidak lebih baik daripada masuk sembarang hari (${pct(base.expectancy)}).`; }
     const triggersNow: string[] = []; for (let k = 0; k < P.codes.length; k++) if (trigger(s.id, P.adj[k], P.vol[k], n - 1)) triggersNow.push(P.codes[k]);
-    return { ...s, all, ins, oos, pBoot, verdict, reason, ruin: ruin(o, risk, cfg.stop), triggersNow };
+    return { ...s, all, ins, oos, base, excess, clusters, pBoot, verdict, reason, ruin: ruin(o, risk, cfg.stop), triggersNow };
   });
-  return { asOf: Date.now(), cfg, stocks: P.codes.length, results, honesty: ["Win rate 100% tidak ada. Win rate tinggi pun bisa rugi bila rata-rata rugi lebih besar dari rata-rata untung; yang menentukan adalah ekspektasi per transaksi.", `Aturan dibuat tetap sebelum diuji (tahan ${cfg.hold} hari, stop ${(cfg.stop * 100).toFixed(0)}%, biaya ${(cfg.cost * 100).toFixed(1)}%), tidak dioptimasi agar tidak overfitting.`, "Universe = 150 emiten terbesar saat ini (bias survivorship, cenderung terlalu optimistis). Stop dihitung pada harga penutupan, gap turun bisa lebih buruk."] };
+  return { asOf: Date.now(), cfg, stocks: P.codes.length, results, honesty: ["Win rate 100% tidak ada. Win rate tinggi pun bisa rugi bila rata-rata rugi lebih besar dari rata-rata untung; yang menentukan adalah ekspektasi per transaksi.", `Aturan dibuat tetap sebelum diuji (tahan ${cfg.hold} hari, stop ${(cfg.stop * 100).toFixed(0)}%, biaya ${(cfg.cost * 100).toFixed(1)}%), tidak dioptimasi agar tidak overfitting.`, "Keunggulan dihitung terhadap pembanding: masuk di hari mana pun dengan aturan keluar yang sama pada periode uji yang sama. Tanpa pembanding, pasar yang sedang naik membuat hampir semua setup tampak untung.", "Signifikansi diuji dengan bootstrap berkelompok per pekan masuk, karena saham sering bergerak bersamaan dan transaksi di pekan yang sama tidak independen. Ini lebih ketat daripada mengacak transaksi satu per satu.", "Setup Momentum 6 bulan ditambahkan dengan aturan yang ditetapkan sebelum melihat hasil apa pun; jumlah setup masuk koreksi banyak uji.", "Universe = 150 emiten terbesar saat ini (bias survivorship, cenderung terlalu optimistis). Stop dihitung pada harga penutupan, gap turun bisa lebih buruk."] };
 }
 /** Kalkulator ukuran posisi: lot dari modal, risiko per transaksi, harga masuk, dan stop. */
 export function positionSize(capital: number, riskPct: number, entry: number, stop: number, feeRoundTrip = 0.005) {

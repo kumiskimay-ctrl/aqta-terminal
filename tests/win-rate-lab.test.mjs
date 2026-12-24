@@ -5,12 +5,12 @@ import { wilson, stats, ruin, positionSize, breakEvenWinRate, runWinRateLab, tri
 
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
-function make(n, days, plant) {
+function make(n, days, plant, drift = 0.0004) {
   const r = rng(77), t0 = 1_600_000_000;
   return Array.from({ length: n }, (_, k) => {
     const c = [1000], vol = [1e7]; const t = [t0];
     for (let i = 1; i < days; i++) {
-      let ret = 0.0004 + gauss(r) * 0.018;
+      let ret = drift + gauss(r) * 0.018;
       if (plant && i > 215 && trigger("oversold", c, vol, i - 1) ) ret = 0.05;
       c.push(c[i - 1] * (1 + ret)); vol.push(1e7 * (1 + r())); t.push(t0 + i * 86400);
     }
@@ -33,4 +33,14 @@ test("jalan acak: tidak ada setup yang dinyatakan edge terbukti", () => {
 test("edge yang ditanam pada setup jenuh jual terdeteksi", () => {
   const r = runWinRateLab(buildPanel(make(60, 1500, true))); const o = r.results.find((x) => x.id === "oversold");
   assert.ok(o.oos.n >= 40, `n=${o.oos.n}`); assert.ok(o.oos.winRate > 0.8, `wr=${o.oos.winRate}`); assert.equal(o.verdict, "edge terbukti", o.reason);
+});
+
+test("pasar naik kuat tanpa keunggulan sinyal: tidak ada setup dinyatakan edge (pembanding menyerap tren)", () => {
+  const r = runWinRateLab(buildPanel(make(60, 1500, false, 0.002)));
+  assert.ok(r.results.every((x) => x.verdict !== "edge terbukti"), r.results.map((x) => `${x.id}:${x.verdict}:${x.excess}`).join());
+  assert.ok(r.results.every((x) => Number.isFinite(x.base.expectancy) && x.base.expectancy > 0.005));
+});
+test("edge yang ditanam: keunggulan di atas pembanding positif dan ada kelompok waktu", () => {
+  const o = runWinRateLab(buildPanel(make(60, 1500, true))).results.find((x) => x.id === "oversold");
+  assert.ok(o.excess > 0.02 && o.clusters >= 8, `excess=${o.excess} clusters=${o.clusters}`);
 });

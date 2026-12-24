@@ -66,6 +66,8 @@ export function CommandBar({ inputRef, mod }: Props) {
   }, [query]);
 
   const results = useMemo(() => {
+    // Sebelum mengetik tidak ada saran apa pun.
+    if (!query.trim()) return [];
     // Tautan ke situs luar tidak ditampilkan; pencarian hanya untuk isi aplikasi.
     const local = search(query, { asset, wallet: state.wallet, pinned: state.pinned, recents: state.recents }).filter((r) => r.kind !== "tool");
     const q = query.trim().toLowerCase();
@@ -87,7 +89,10 @@ export function CommandBar({ inputRef, mod }: Props) {
       hint: "detail",
       action: { type: "navigate" as const, href: `/coin/${c.id}`, symbol: c.symbol, coin: { id: c.id, symbol: c.symbol, name: c.name } },
     }));
-    return [...local, ...pages, ...coinsFound];
+    const found = [...local, ...pages, ...coinsFound];
+    // Tebakan "ticker manual" hanya muncul kalau tidak ada hasil lain.
+    const real = found.filter((r) => !r.detail.startsWith("Ticker manual"));
+    return real.length ? real : found;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `coins` menandai katalog bertambah
   }, [query, asset, coins, state.wallet, state.pinned, state.recents, remote]);
   const optionId = (i: number) => `${listId}-opt-${i}`;
@@ -157,7 +162,7 @@ export function CommandBar({ inputRef, mod }: Props) {
           onKeyDown={onKeyDown}
           role="combobox"
           aria-label="Command bar"
-          aria-expanded={open}
+          aria-expanded={open && query.trim().length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && results.length ? optionId(active) : undefined}
@@ -178,7 +183,8 @@ export function CommandBar({ inputRef, mod }: Props) {
           {/* Meredupkan area kerja; klik di sini menutup hasil karena input kehilangan fokus. */}
           <div aria-hidden className="fixed inset-x-0 bottom-0 top-14 z-20 bg-canvas/75 backdrop-blur-sm" />
 
-          {/* Layar sempit: hasil memakai lebar penuh; layar lebar: menempel di bawah input. */}
+          {query.trim() && (
+          /* Layar sempit: hasil memakai lebar penuh; layar lebar: menempel di bawah input. */
           <div className="fixed inset-x-2 top-16 z-40 overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-[0_20px_48px_rgb(3_8_14/0.65)] sm:absolute sm:inset-x-0 sm:top-full sm:mt-2">
             <ul
               id={listId}
@@ -216,6 +222,7 @@ export function CommandBar({ inputRef, mod }: Props) {
             </ul>
 
           </div>
+          )}
         </>
       )}
     </div>

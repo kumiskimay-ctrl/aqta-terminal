@@ -72,7 +72,7 @@ function Inner() {
   if (!/^[A-Z]{4}$/.test(code)) return (
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/60 p-4">
       <h2 className="text-[16px] font-semibold">Pilih saham</h2>
-      <StockSearch onPick={open} popular />
+      <StockSearch onPick={open} />
     </div>
   );
   const vs = (a: number | null, b: number | null) => (a == null || b == null ? null : a - b);

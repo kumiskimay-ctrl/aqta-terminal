@@ -74,11 +74,8 @@ export async function registerAndRun(px: Px[], asOf = Date.now()): Promise<LabRe
   return res;
 }
 
-export async function loadFactorState(o: { deadline: number }): Promise<FactorState> {
-  const cached = await rGet(K.result);
-  if (cached) {
-    try { return { status: "ready", result: JSON.parse(cached) as LabResult, progress: { have: UNIVERSE_N, need: UNIVERSE_N, failed: 0, building: false } }; } catch { /* hitung ulang */ }
-  }
+/** Menyiapkan panel harga (mengambil yang kurang). Tidak menyentuh hasil lab yang sudah dibekukan. */
+async function buildPanelPx(o: { deadline: number }): Promise<{ status: "ready"; px: Px[]; progress: Progress } | { status: "building"; progress: Progress } | { status: "error"; error: string }> {
   let u: { code: string; sector: string | null }[];
   try { u = await universe(); } catch (e) { return { status: "error", error: `Daftar emiten gagal dimuat: ${e instanceof Error ? e.message : "gagal"}` }; }
   const failed = new Set(await rSmembers(K.fail));
@@ -104,7 +101,18 @@ export async function loadFactorState(o: { deadline: number }): Promise<FactorSt
   const progress: Progress = { have: px.length, need: u.length - [...failedNow].filter((c) => u.some((x) => x.code === c)).length, failed: failedNow.size, building: stillTodo.length > 0 };
   if (stillTodo.length > 0) return { status: "building", progress };
   if (px.length < 40) return { status: "error", error: `Hanya ${px.length} saham yang riwayatnya berhasil diambil (butuh minimal 40).` };
-  return { status: "ready", result: await registerAndRun(px), progress };
+  return { status: "ready", px, progress };
+}
+
+
+export async function loadFactorState(o: { deadline: number }): Promise<FactorState> {
+  const cached = await rGet(K.result);
+  if (cached) {
+    try { return { status: "ready", result: JSON.parse(cached) as LabResult, progress: { have: UNIVERSE_N, need: UNIVERSE_N, failed: 0, building: false } }; } catch { /* hitung ulang */ }
+  }
+  const r = await buildPanelPx(o);
+  if (r.status !== "ready") return r;
+  return { status: "ready", result: await registerAndRun(r.px), progress: r.progress };
 }
 
 export interface RunPoint { date: string; ic: number; oosIc: number; t: number; status: string }
@@ -122,11 +130,8 @@ export async function experimentCount(): Promise<number> { return (await rSmembe
 
 /** Panel harga dari cache; hanya valid setelah loadFactorState() berstatus ready. */
 export async function readyPanel(deadline: number): Promise<{ status: "ready"; px: Px[]; progress: Progress } | { status: "building"; progress: Progress } | { status: "error"; error: string }> {
-  const st = await loadFactorState({ deadline });
-  if (st.status !== "ready") return st;
-  const u = await universe();
-  const { px } = await loadPanelPx(u);
-  return { status: "ready", px, progress: st.progress };
+  // Selalu memastikan harga segar tersedia; hasil lab yang beku tidak menggantikan panel harga.
+  return buildPanelPx({ deadline });
 }
 export const archiveEvents = (dataVersion: string, body: unknown) => rSet(`aqta:exp:events:v1:${dataVersion}`, JSON.stringify(body));
 export const EVENT_CACHE = "aqta:event:result:v1";

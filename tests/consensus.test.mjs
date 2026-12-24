@@ -68,3 +68,13 @@ test("konteks: WAIT tanpa condongan tidak dinilai; data kurang tidak mengubah ti
   assert.equal(few.context.stance, "data kurang"); assert.equal(few.grade, "kuat");
   assert.equal(buildConsensus(tech("LONG"), quant("LONG")).context, null);
 });
+
+test("konteks: whale searah mendukung, berlawanan menentang, bukti <2 diabaikan", () => {
+  const w = (lean) => ({ lean, score: lean === "LONG" ? 0.5 : -0.5, evidence: 3, confidence: "sedang", summary: "x" });
+  const sup = buildConsensus(tech("LONG"), quant("LONG"), { ...ctxBase, whale: w("LONG") });
+  assert.ok(sup.context.factors.find((f) => f.name === "Perilaku whale").stance === "mendukung");
+  const opp = buildConsensus(tech("LONG"), quant("LONG"), { ...ctxBase, whale: w("SHORT") });
+  assert.equal(opp.context.factors.find((f) => f.name === "Perilaku whale").stance, "menentang");
+  const weak = buildConsensus(tech("LONG"), quant("LONG"), { ...ctxBase, whale: { ...w("SHORT"), evidence: 1 } });
+  assert.ok(!weak.context.factors.some((f) => f.name === "Perilaku whale"));
+});

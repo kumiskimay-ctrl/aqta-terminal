@@ -28,6 +28,8 @@ export interface CtxInput {
   btcCh30d: number | null;
   /** persen koin top-100 yang naik 7 hari (0–1) */
   breadth7d: number | null;
+  /** verdict whale (posisi perp, akumulasi/distribusi, trade besar, arus bursa); null bila tidak tersedia */
+  whale?: { lean: "LONG" | "SHORT" | "WAIT"; score: number; evidence: number; confidence: string; summary: string } | null;
 }
 
 export function buildMarketContext(i: CtxInput): MarketContext {
@@ -57,6 +59,10 @@ export function buildMarketContext(i: CtxInput): MarketContext {
   if (i.coinCh30d != null) {
     const against = L ? i.coinCh30d < -20 : i.coinCh30d > 25;
     if (against) f("Melawan momentum 30 hari", "menentang", `${i.coin} ${i.coinCh30d >= 0 ? "+" : ""}${i.coinCh30d.toFixed(1)}% dalam 30 hari: ${L ? "membeli di tengah penurunan tajam" : "melawan kenaikan kuat"}`, "CoinGecko");
+  }
+  if (i.whale && i.whale.evidence >= 2) {
+    const w = i.whale;
+    f("Perilaku whale", w.lean === i.dir ? "mendukung" : w.lean === "WAIT" ? "netral" : "menentang", `${w.lean === "WAIT" ? "Whale netral" : `Whale condong ${w.lean}`} (skor ${w.score.toFixed(2)}, ${w.evidence} bukti, keyakinan ${w.confidence}): ${w.summary}`, "Pelacak whale (Hyperliquid, OKX, Coinbase, on-chain)");
   }
   if (i.fng && (i.fng.value <= 20 || i.fng.value >= 80)) {
     const contra = i.fng.value <= 20 ? "LONG" : "SHORT";

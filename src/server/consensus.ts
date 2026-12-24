@@ -2,6 +2,7 @@ import { buildConsensus, type Consensus, type QuantIn, type TechIn } from "@/lib
 import { analyzeCoin, type Analysis } from "./analysis";
 import { cached } from "./cache";
 import { loadIntel } from "./intel";
+import { whaleVerdict } from "./whaleIntel";
 import { loadMarkets } from "./markets";
 import { fearGreedLatest } from "./fearGreed";
 import { quantDecision, type QuantDecision } from "./quant/decision";
@@ -23,7 +24,8 @@ export async function coinConsensus(coinIn: string): Promise<ConsensusPayload> {
   const coin = coinIn.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/USDT$/, "");
   if (!/^[A-Z0-9]{1,15}$/.test(coin)) throw new Error("Koin tidak valid");
   const [ta, qd] = await Promise.allSettled([cached(`analyst:analyze:${coin}`, 45_000, () => analyzeCoin(coin)), quantDecision(coin)]);
-  const [intel, mk, fng] = await Promise.allSettled([loadIntel(), cached("markets-ctx", 90_000, () => loadMarkets()), fearGreedLatest()]);
+  const timeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+  const [intel, mk, fng, wv] = await Promise.allSettled([loadIntel(), cached("markets-ctx", 90_000, () => loadMarkets()), fearGreedLatest(), timeout(whaleVerdict(coin, null), 7_000)]);
   const a = ta.status === "fulfilled" ? ta.value.value : null;
   const q = qd.status === "fulfilled" ? qd.value : null;
   const techIn: TechIn | null = a ? { decision: a.decision, confidence: a.confidence, validity: a.validity, warnings: a.warnings, levels: a.levels } : null;
@@ -43,6 +45,7 @@ export async function coinConsensus(coinIn: string): Promise<ConsensusPayload> {
     coinCh7d: me?.ch7d ?? null,
     coinCh30d: me?.ch30d ?? null,
     btcCh30d: btc?.ch30d ?? null,
+    whale: wv.status === "fulfilled" ? { lean: wv.value.lean, score: wv.value.score, evidence: wv.value.evidence.length, confidence: wv.value.confidence, summary: wv.value.evidence.slice(0, 2).map((e) => `${e.label}: ${e.value}`).join("; ") } : null,
     breadth7d: top.length >= 30 ? top.filter((r) => r.ch7d! > 0).length / top.length : null,
   };
   return {

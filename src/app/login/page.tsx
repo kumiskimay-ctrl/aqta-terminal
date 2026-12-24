@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { About, Faq } from "@/components/login/About";
+import { Proof, VerdictFlow } from "@/components/login/Proof";
 import { ECO_COUNTS, Principles, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = { title: "Masuk · AQUANT CORE" };
@@ -55,19 +56,22 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-fg-dim">
-            Pasar, aliran dana, kepemilikan, valuasi, dan analisis AI dari data publik dan resmi. Semua terisi otomatis, mudah dibaca, dan jujur soal batasnya.
+            Pasar, aliran dana, kepemilikan, valuasi, dan verdict yang menghubungkan banyak sudut, dari data publik dan resmi. Terisi otomatis, diuji dengan data terpisah, dan jujur soal batasnya.
           </p>
         </section>
 
         <nav aria-label="Lompat ke bagian" className="mx-auto mt-8 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">
           <a href="#apa" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Apa ini</a>
+          <a href="#verdict" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Cara menilai</a>
           <a href="#cocok" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Cocok untuk siapa</a>
           {ECO_COUNTS.map((e) => <a key={e.id} href={`#alat-${e.id}`} className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">{e.name.replace("AQUANT ", "")} · {e.n} alat</a>)}
         </nav>
 
         <section className="mt-12" aria-label="Prinsip AQUANT CORE"><Principles /></section>
         <div className="mt-20"><About /></div>
+        <div className="mt-20"><VerdictFlow /></div>
         <div className="mt-20"><ToolCatalog /></div>
+        <div className="mt-20"><Proof /></div>
         <div className="mt-20"><Faq /></div>
 
         <footer className="mt-16 border-t border-line/30 pt-6 text-center text-[12px] leading-relaxed text-fg-faint">

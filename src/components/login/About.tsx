@@ -29,6 +29,8 @@ const FAQ: [string, string][] = [
   ["Apakah saya harus mengisi data sendiri?", "Tidak. Data pasar terisi otomatis. Satu-satunya yang Anda isi adalah hal pribadi, seperti catatan jurnal atau rencana trading."],
   ["Seberapa baru datanya?", "Tiap halaman menampilkan waktu datanya. Harga saham tertunda sekitar 10 menit. Data resmi bursa diperbarui tiap sore hari bursa."],
   ["Apakah bisa dipakai di HP?", "Bisa. Tampilan menyesuaikan layar, dan notifikasi bisa masuk saat browser tertutup (di iPhone, tambahkan ke Layar Utama dulu)."],
+  ["Apakah ada strategi yang terbukti untung?", "Belum. Dari 10.000 aturan yang dicoba pada saham, tidak satu pun lolos uji akhir setelah biaya dan koreksi banyak uji. Hasil itu ditampilkan apa adanya, bukan disembunyikan."],
+  ["Bagaimana verdict LONG/SHORT ditentukan?", "Aturan tetap, bukan AI: arah diberikan bila teknikal dan quant searah, lalu konteks pasar (makro, whale, posisi padat) bisa menurunkan tingkatnya. AI hanya menjelaskan."],
   ["Apakah sinyalnya pasti benar?", "Tidak ada sinyal yang pasti benar. Alat seperti Win Rate Lab justru menunjukkan seberapa sering sebuah pola berhasil dan kapan ia gagal."],
 ];
 

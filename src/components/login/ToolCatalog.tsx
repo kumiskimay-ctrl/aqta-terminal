@@ -51,7 +51,7 @@ const ECOS: Eco[] = [
         lead: "Dasar untuk menilai, bukan menebak.",
         items: [
           ["Bitcoin Analytics", "Model harga, valuasi siklus, kondisi jaringan, dan hitung mundur halving."],
-          ["Makro", "Pasar global, indikator ekonomi, kurva yield, dan kalender ekonomi dengan inti tiap event."],
+          ["Makro & Intelijen lintas pasar", "Pasar global, kurva yield, kalender, dan rezim yang menghubungkan makro, kripto, dan IHSG lengkap dengan korelasi yang diuji."],
           ["Quant Lab", "Momentum, pair trading, funding dan basis, volatilitas, order book, studi peristiwa, dan uji strategi."],
           ["Fundamental", "Fee, pendapatan, dan valuasi protokol."],
         ],
@@ -60,7 +60,7 @@ const ECOS: Eco[] = [
         title: "AI",
         lead: "AI hanya menafsirkan data yang sudah diverifikasi.",
         items: [
-          ["AI Analyst", "Analisis LONG/SHORT per koin beserta alasannya."],
+          ["AI Analyst", "Verdict LONG/SHORT/WAIT per koin dari teknikal, quant, dan konteks pasar (makro, whale, posisi padat), lengkap dengan alasannya."],
           ["Signal Scanner", "Memindai semua pair untuk setup yang menonjol."],
           ["Ringkasan AI", "Rangkuman kondisi pasar yang siap dibaca."],
           ["Buzz & berita influencer", "Pergerakan perhatian dan berita yang bisa menggerakkan harga."],
@@ -96,7 +96,7 @@ const ECOS: Eco[] = [
           ["Bandar & ritel", "Pola akumulasi, distribusi, dan dominasi ritel per saham."],
           ["Broker & Broker Flow", "Ringkasan broker harian resmi dan arah aliran antar kelompok pelaku."],
           ["Insider Flow", "Gerak pemegang besar dan orang dalam dari data kepemilikan resmi."],
-          ["Win Rate Lab", "Statistik sinyal yang jujur, tanpa janji hasil pasti."],
+          ["Win Rate Lab", "Statistik sinyal dengan data uji terpisah, biaya, dan koreksi banyak uji. Yang tidak terbukti ditampilkan apa adanya."],
         ],
       },
       {
@@ -118,7 +118,7 @@ const ECOS: Eco[] = [
         items: [
           ["Detail saham & Dossier", "Semua tentang satu emiten: kuantitatif, fundamental, valuasi, dan forensik."],
           ["Penilaian", "Skor terpadu dari mesin teknikal dan kuantitatif, dengan cakupan data yang ditampilkan."],
-          ["Valuasi", "DCF, reverse DCF, multiple, dan skenario."],
+          ["Valuasi", "DCF, reverse DCF, pembanding emiten sepadan, dan skenario. Bank dinilai dengan PBV wajar."],
           ["Laporan Keuangan", "Laporan keuangan resmi per kuartal, ditarik otomatis, tanpa input manual."],
           ["Forensik", "Beneish, Altman, dan Piotroski untuk mendeteksi laporan yang janggal."],
           ["Riset faktor, Quant, Event & analog", "Faktor, volatilitas dan rezim, serta kejadian serupa di masa lalu."],
@@ -168,7 +168,7 @@ export const TOOL_COUNT = ECOS.reduce((n, e) => n + e.groups.reduce((m, g) => m 
 
 export const PRINCIPLES: [string, string][] = [
   ["Data publik dan resmi", "Tidak ada data tiruan yang dipasang sebagai data pasar."],
-  ["Jujur soal batas", "Yang belum tersedia ditandai, dan angka perkiraan diberi label perkiraan."],
+  ["Teruji dan jujur soal batas", "Hasil uji memakai data terpisah dan biaya. Yang belum terbukti atau belum tersedia ditandai."],
   ["AI menafsirkan, bukan mengarang", "AI hanya membaca angka yang sudah dihitung sistem."],
   ["Tanpa ketik dan impor manual", "Data terisi otomatis supaya Anda langsung membaca hasilnya."],
 ];

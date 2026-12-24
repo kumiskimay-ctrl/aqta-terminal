@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { SearchCoin } from "@/app/api/search/route";
-import { coinsToAssets, registerAssets } from "@/lib/assets";
+import { coinsToAssets, registerAssets, resolveAsset } from "@/lib/assets";
 import { MODULES } from "@/lib/modules";
 import { search, type Result, type ResultKind } from "@/lib/commands";
 import { useTerminal } from "@/lib/store";
@@ -107,6 +107,12 @@ export function CommandBar({ inputRef, mod }: Props) {
     inputRef.current?.blur();
   };
 
+  const go = (href: string, result: Result) => {
+    run(result.action);
+    router.push(href);
+    close();
+  };
+
   const execute = (result: Result | undefined) => {
     if (!result) return;
     const action = result.action;
@@ -114,7 +120,32 @@ export function CommandBar({ inputRef, mod }: Props) {
       if (action.coin) registerAssets(coinsToAssets([action.coin]));
       run(action);
       router.push(action.href);
-    } else run(action);
+      close();
+      return;
+    }
+    // Ticker yang dikenal membuka halamannya, bukan hanya mengganti ticker aktif.
+    if (action.type === "setTicker") {
+      const a = resolveAsset(action.symbol);
+      if (a.cls === "equity" && a.symbol.endsWith(".JK")) return go(`/stocks?tab=detail&kode=${a.base}`, result);
+      if (a.cls === "crypto" && a.gecko) return go(`/coin/${a.gecko}`, result);
+      if (a.cls === "crypto" && !a.base.includes(":")) {
+        // Koin di luar katalog lokal: cari id CoinGecko-nya lalu buka.
+        run(action);
+        fetch(`/api/search?q=${encodeURIComponent(a.base)}`)
+          .then((r) => r.json() as Promise<{ coins?: SearchCoin[] }>)
+          .then((d) => {
+            const hit = d.coins?.find((c) => c.symbol.toLowerCase() === a.base.toLowerCase());
+            if (hit) {
+              registerAssets(coinsToAssets([{ id: hit.id, symbol: hit.symbol, name: hit.name }]));
+              router.push(`/coin/${hit.id}`);
+            }
+          })
+          .catch(() => {});
+        close();
+        return;
+      }
+    }
+    run(action);
     close();
   };
 

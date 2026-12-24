@@ -41,7 +41,7 @@ Skrip `scripts/strategy-search.mjs`, workflow `strategy-search` (manual), data Y
 - 20 kandidat terbaik diuji sekali di simpanan dengan ambang Bonferroni 0,0025. **Pemenang: 0.**
   - 17 dari 20 masih positif di simpanan, tetapi hanya 3 yang p di bawah 0,05 biasa, dan tidak satu pun melewati koreksi.
   - Terdekat: "naik >20% dalam 20 hari, tahan 20 hari" (excess +2,6%, p 0,011) dan "naik >30% dalam 20 hari, di atas SMA50, tahan 20 hari" (excess +3,4%, p 0,009). Keduanya belum bisa disebut terbukti.
-  - Semua aturan momentum 126 hari dan RSI>60 berbalik ke sekitar nol atau negatif di simpanan.
+  - Aturan momentum 90 dan 126 hari dengan RSI>60 tanpa filter volume berbalik ke sekitar nol atau negatif di simpanan. Yang memakai lonjakan volume tetap positif tetapi sampelnya kecil (170 sampai 540 transaksi) dan p-nya jauh dari ambang.
 - **Kesimpulan jujur: tidak ada strategi yang terbukti.** Tidak ada yang dibekukan atau ditampilkan sebagai "edge".
 
 Bias yang membuat hasil pencarian terlihat terlalu bagus: daftar saham adalah yang besar sekarang, jadi saham yang pernah melonjak dan akhirnya jadi besar ikut, sedangkan yang gagal tidak. Momentum jadi tampak lebih untung dari kenyataan.

@@ -1,4 +1,5 @@
 import { cached } from "./cache";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { loadOhlc } from "./stockOhlc";
 import { analyzeVol, type VolAnalysis } from "./quant/vol";
 import { evaluate, tradesFromPos, type Metrics } from "./quant/backtest";
@@ -123,7 +124,7 @@ export function computeLab(code: string, t: number[], o: number[], h: number[], 
 }
 
 export function loadLab(code: string) {
-  return cached(`stocklab:${code}`, 30 * 60_000, async () => {
+  return cached(`stocklab:${code}`, sinceClose(), async () => {
     const r = await loadOhlc(code, "1D");
     const b = r.value;
     if (b.length < 150) throw new Error(`riwayat harga hanya ${b.length} hari bursa (butuh minimal 150)`);

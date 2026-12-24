@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { unpackDay } from "@/lib/stocks/flowAuto";
 import { flowChain, type Dot } from "@/lib/stocks/flowChain";
 import { insiderFlow } from "@/lib/stocks/insiderFlow";
@@ -14,7 +15,7 @@ export const maxDuration = 60;
 /** Aliran dana ala on-chain + sambungan titik ke KSEI, Penilaian, dan sektor. Dihitung sekali, dibagi ke semua pengguna. */
 export async function GET() {
   try {
-    const r = await cached("aliran:v2", 30 * 60_000, async () => {
+    const r = await cached("aliran:v2", sinceClose(), async () => {
       const [days, own, idx, board] = await Promise.all([loadFlowDays(TARGET_DAYS), loadOwners().catch(() => null), loadIdx(), loadBoard().then((b) => b.value).catch(() => null)]);
       const out = flowChain(days.map(unpackDay), TARGET_DAYS);
       const price = new Map(idx.value.filter((x) => x.price != null).map((x) => [x.code, x.price as number])), name = new Map(idx.value.map((x) => [x.code, x.name]));

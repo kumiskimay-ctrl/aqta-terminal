@@ -18,7 +18,7 @@ export const maxDuration = 60;
 export async function GET(req: NextRequest) {
   if (!cronAuthorized(req)) return Response.json({ error: "Tidak diizinkan." }, { status: 401 });
   try {
-    const { value, at } = await loadIdx();
+    const { value, at } = await loadIdx({ fresh: true });
     const saved = await saveClose(value, Date.now(), { ignoreHours: process.env.CRON_IGNORE_HOURS === "1" });
     let brief: string = "dilewati";
     const latest = saved.status === "saved" ? await rGet("aqta:ai:brief:latest:v1") : null;

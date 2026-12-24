@@ -1,4 +1,5 @@
 import { cached } from "./cache";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import type { Bars } from "@/lib/stocks/quant";
 
 /** Template URL; `{sym}` diganti simbol. Dapat diganti lewat YAHOO_CHART_URL (untuk pengujian atau sumber lain). */
@@ -6,7 +7,7 @@ const TEMPLATE = () => process.env.YAHOO_CHART_URL || "https://query1.finance.ya
 
 /** Harga harian ±2 tahun dari Yahoo Finance (endpoint publik tidak resmi, tanpa kunci). Cache 6 jam. */
 export async function loadBars(sym: string) {
-  return cached(`bars:${sym}`, 6 * 3600_000, async (): Promise<Bars> => {
+  return cached(`bars:${sym}`, sinceClose(), async (): Promise<Bars> => {
     const res = await fetch(TEMPLATE().replace("{sym}", encodeURIComponent(sym)), {
       headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-CORE/1.0)", accept: "application/json" },
       cache: "no-store",

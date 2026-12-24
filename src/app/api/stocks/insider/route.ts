@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { insiderFlow } from "@/lib/stocks/insiderFlow";
 import { cached } from "@/server/cache";
 import { loadIdx } from "@/server/idxData";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET() {
-  const r = await cached("insider:flow", 10 * 60_000, async () => {
+  const r = await cached("insider:flow", sinceClose(), async () => {
     const [own, idx, dates, board] = await Promise.all([loadOwners().catch(() => null), loadIdx(), ownerArchiveDates().catch(() => [] as string[]), loadBoard().then((b) => b.value).catch(() => null)]);
     if (!own) return { empty: true as const };
     const price = new Map(idx.value.filter((x) => x.price != null).map((x) => [x.code, x.price as number])); const name = new Map(idx.value.map((x) => [x.code, x.name]));

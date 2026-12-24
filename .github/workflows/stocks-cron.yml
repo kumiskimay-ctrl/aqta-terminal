@@ -2,7 +2,8 @@ name: stocks-cron
 
 # Jadwal dalam UTC. WIB = UTC+7.
 #  - penutupan IDX: 18.27 WIB = 11.27 UTC (dua percobaan ulang bila sumber terlambat), Senin-Jumat
-#  - berita: tiap 30 menit pukul 08.00-18.30 WIB, Senin-Jumat
+#  - berita: 3x sehari (09.05, 12.05, 16.30 WIB), Senin-Jumat; AI hanya untuk berita penting (aksi korporasi, dividen, laporan, regulasi)
+#  - data saham lain: diperbarui sekali sesudah penutupan (cache berlaku sampai penutupan berikutnya)
 #  - arus asing (Ringkasan Saham IDX): 17.30 WIB = 10.30 UTC, Senin-Jumat (tanpa LLM)
 #  - Narrative vs Reality otomatis: 1x per hari 19.45 WIB = 12.45 UTC, Senin-Jumat (tanpa LLM, biaya token nol)
 # GitHub Actions dapat tertunda beberapa menit; endpoint aman dipanggil berulang.
@@ -13,7 +14,9 @@ on:
     - cron: "27 12 * * 1-5"
     - cron: "45 12 * * 1-5"
     - cron: "30 10 * * 1-5"
-    - cron: "*/30 1-11 * * 1-5"
+    - cron: "5 2 * * 1-5"
+    - cron: "5 5 * * 1-5"
+    - cron: "30 9 * * 1-5"
   workflow_dispatch: # manual: pilih pekerjaan (bawaan: penutupan + Market Brief)
     inputs:
       job:

@@ -1,0 +1,98 @@
+"use client";
+
+import type { IntelData } from "@/app/api/intel/route";
+import type { Insight, Regime } from "@/lib/intel";
+import { Notice, Panel, SkeletonRows, useApi } from "@/components/ui";
+
+const tone = (l: Regime["label"]) => (l === "Risk-on" ? "text-up border-up/40" : l === "Risk-off" ? "text-down border-down/40" : "text-fg-dim border-line");
+const wib = (ms: number | null) => (ms == null ? "–" : new Date(ms).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB");
+const r2 = (x: number | null | undefined) => (x == null ? "–" : x.toFixed(2));
+
+function InsightCard({ x }: { x: Insight }) {
+  const c = x.tone === "positif" ? "text-up" : x.tone === "negatif" ? "text-down" : "text-warn";
+  return (
+    <div className="rounded-lg border border-line/70 bg-raised/40 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <b className={`text-[14px] ${c}`}>{x.title}</b>
+        <span className="chip">{x.markets.join(" × ")}</span>
+        <span className="chip">keyakinan {x.confidence}/100</span>
+        <span className="chip">{x.timeframe}</span>
+      </div>
+      <p className="mt-1.5 text-[13px] text-fg-dim">{x.summary}</p>
+      <ul className="mt-2 space-y-1 text-[12.5px]">
+        {x.evidence.map((e) => (
+          <li key={e.text} className="text-fg-dim"><b className="font-medium text-fg">{e.kind === "aktual" ? "Data" : "Hitungan"}:</b> {e.text} <span className="text-fg-faint">({e.source}{e.asOf ? `, ${wib(e.asOf)}` : ""})</span></li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[12px] text-fg-faint">Dasar keyakinan: {x.confidenceWhy}.</p>
+      <div className="mt-2 grid gap-2 text-[12.5px] sm:grid-cols-3">
+        <div><p className="font-medium">Risiko</p><ul className="mt-0.5 list-disc pl-4 text-fg-dim">{x.risks.map((r) => <li key={r}>{r}</li>)}</ul></div>
+        <div><p className="font-medium">Skenario alternatif</p><p className="mt-0.5 text-fg-dim">{x.alternative}</p></div>
+        <div><p className="font-medium">Batal bila</p><ul className="mt-0.5 list-disc pl-4 text-fg-dim">{x.invalidation.map((r) => <li key={r}>{r}</li>)}</ul></div>
+      </div>
+    </div>
+  );
+}
+
+/** Intelijen lintas pasar: rezim tiap pasar, konfluensi, divergensi, korelasi yang diuji signifikansinya, kualitas data. */
+export function IntelView() {
+  const { data, error } = useApi<IntelData>("/api/intel", 300_000);
+  if (!data) return error ? <Notice error>{error}</Notice> : <div className="panel"><SkeletonRows rows={10} /></div>;
+  return (
+    <div className="flex flex-col gap-3">
+      <Panel title="Rezim lintas pasar" meta={`${data.overall.label}${data.stale ? " · data lama" : ""}`}>
+        <div className="space-y-3 p-4">
+          <p className="text-[13px] text-fg-dim">{data.overall.note} Setiap skor berasal dari komponen yang dapat diperiksa di bawah; ini aturan transparan, belum di-backtest, dan bukan saran investasi.</p>
+          <div className="grid gap-3 md:grid-cols-3">
+            {data.regimes.map((r) => (
+              <div key={r.market} className="rounded-lg border border-line/70 p-3">
+                <div className="flex items-center justify-between"><b>{r.market}</b><span className={`rounded border px-2 py-0.5 text-[12px] font-medium ${tone(r.label)}`}>{r.label}{r.score != null ? ` ${r.score >= 0 ? "+" : ""}${r.score.toFixed(2)}` : ""}</span></div>
+                <ul className="mt-2 space-y-1 text-[12.5px] text-fg-dim">
+                  {r.components.map((c) => <li key={c.name}><span className={c.score > 0.15 ? "text-up" : c.score < -0.15 ? "text-down" : "text-fg-faint"}>{c.score >= 0 ? "▲" : "▼"}</span> {c.text}</li>)}
+                  {!r.components.length && <li>Data belum cukup.</li>}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Panel>
+
+      <Panel title="Temuan terhubung" meta={`${data.insights.length} temuan`}>
+        <div className="space-y-3 p-4">
+          {data.insights.length ? data.insights.map((x) => <InsightCard key={x.id} x={x} />) : <Notice>Tidak ada konfluensi atau divergensi lintas pasar yang memenuhi aturan saat ini. Sistem tidak mengarang temuan.</Notice>}
+          {data.anomalies.length > 0 && (
+            <div className="rounded-lg border border-warn/40 p-3">
+              <p className="text-[13px] font-medium text-warn">Anomali dan perhatian</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-[12.5px] text-fg-dim">{data.anomalies.map((a) => <li key={a}>{a}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      </Panel>
+
+      <Panel title="Korelasi antar pasar" meta="return harian, tanggal sama">
+        <div className="overflow-x-auto p-2">
+          <table className="w-full text-left text-[13px]">
+            <thead className="text-fg-faint"><tr>{["Pasangan", "30 hari", "90 hari", "180 hari", "Mendahului 1 hari", "Catatan"].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-line/70">
+              {data.correlations.map((c) => {
+                const cell = (x: typeof c.r30) => x ? <span className={x.sig ? "font-semibold text-fg" : "text-fg-faint"}>{r2(x.r)}{x.sig ? "" : " (tidak signifikan)"}<span className="text-fg-faint"> n={x.n}</span></span> : "–";
+                return <tr key={c.pair}><td className="px-2 py-1.5 font-medium">{c.pair}</td><td className="px-2 py-1.5 font-mono">{cell(c.r30)}</td><td className="px-2 py-1.5 font-mono">{cell(c.r90)}</td><td className="px-2 py-1.5 font-mono">{cell(c.r180)}</td><td className="px-2 py-1.5 font-mono text-fg-dim">{c.lead ? `r ${r2(c.lead.c.r)} (signifikan)` : "tidak ada bukti"}</td><td className="px-2 py-1.5 text-fg-dim">{c.note}</td></tr>;
+              })}
+              {!data.correlations.length && <tr><td colSpan={6} className="px-2 py-3 text-fg-dim">Riwayat harga belum cukup untuk menghitung korelasi.</td></tr>}
+            </tbody>
+          </table>
+          <p className="px-2 py-2 text-[12px] text-fg-faint">Signifikan bila |r| melebihi 1,96/√n (≈95%). Korelasi yang tidak signifikan ditandai dan tidak boleh dibaca sebagai hubungan.</p>
+        </div>
+      </Panel>
+
+      <Panel title="Kualitas data dan batasan">
+        <div className="space-y-3 p-4">
+          <div className="overflow-x-auto"><table className="w-full text-left text-[12.5px]"><tbody className="divide-y divide-line/70">
+            {data.quality.map((q) => <tr key={q.name}><td className="px-2 py-1.5 font-medium">{q.name}</td><td className={`px-2 py-1.5 ${q.status === "segar" ? "text-up" : q.status === "usang" ? "text-warn" : "text-down"}`}>{q.status}</td><td className="px-2 py-1.5 font-mono text-fg-dim">{q.asOf ? wib(q.asOf) : "–"}</td><td className="px-2 py-1.5 text-fg-dim">{q.note}</td></tr>)}
+          </tbody></table></div>
+          <ul className="list-disc space-y-1 pl-4 text-[12.5px] text-fg-dim">{data.limits.map((l) => <li key={l}>{l}</li>)}</ul>
+        </div>
+      </Panel>
+    </div>
+  );
+}

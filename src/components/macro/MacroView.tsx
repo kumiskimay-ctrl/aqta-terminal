@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import type { CurvePoint, MacroData, Quote } from "@/app/api/macro/route";
 import { advancedConfig } from "@/components/ChartPanel";
+import { IntelView } from "./IntelView";
 import { TvWidget } from "@/components/TvWidget";
 import { Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi } from "@/components/ui";
 import { price } from "@/lib/format";
 
-type Tab = "markets" | "indicators" | "curve" | "calendar";
+type Tab = "intel" | "markets" | "indicators" | "curve" | "calendar";
 const TABS: [Tab, string][] = [
+  ["intel", "Intelijen lintas pasar"],
   ["markets", "Pasar global"],
   ["indicators", "Indikator ekonomi"],
   ["curve", "Kurva yield"],
@@ -477,16 +479,18 @@ function Calendar() {
 export function MacroView({ basePath = "/macro", param = "tab", fixed }: { basePath?: string; param?: string; fixed?: Record<string, string> }) {
   const params = useSearchParams();
   const router = useRouter();
-  const tab = (TABS.find(([id]) => id === params.get(param))?.[0] ?? "markets") as Tab;
+  const tab = (TABS.find(([id]) => id === params.get(param))?.[0] ?? "intel") as Tab;
   const go = (t: Tab) => {
     const q = new URLSearchParams({ ...(fixed ?? {}), [param]: t });
     router.replace(`${basePath}?${q.toString()}`, { scroll: false });
   };
-  const { data, error } = useApi<MacroData>(tab === "calendar" ? null : "/api/macro", 120_000);
+  const { data, error } = useApi<MacroData>(tab === "calendar" || tab === "intel" ? null : "/api/macro", 120_000);
   return (
     <div className="flex flex-col gap-3">
       <Tabs tabs={TABS} value={tab} onChange={go} className="self-start max-w-full" />
-      {tab === "calendar" ? (
+      {tab === "intel" ? (
+        <IntelView />
+      ) : tab === "calendar" ? (
         <Calendar />
       ) : !data ? (
         error ? (

@@ -101,3 +101,11 @@ export function positionSize(capital: number, riskPct: number, entry: number, st
 }
 /** Win rate impas untuk rasio untung:rugi tertentu, dan peluang bertahan: dasar memahami bahwa win rate saja tidak cukup. */
 export const breakEvenWinRate = (reward: number, risk: number) => (reward + risk > 0 ? risk / (reward + risk) : NaN);
+
+
+/** Sinyal hari ini per setup (murah: hanya hari terakhir). Dipisah dari backtest sejarah yang dibekukan. */
+export function liveSignals(P: Panel, cfg: WrCfg = WR_CFG): Record<string, string[]> {
+  void cfg; const n = P.dates.length; const out: Record<string, string[]> = {};
+  for (const s of SETUPS) { out[s.id] = []; for (let k = 0; k < P.codes.length; k++) if (trigger(s.id, P.adj[k], P.vol[k], n - 1)) out[s.id].push(P.codes[k]); }
+  return out;
+}

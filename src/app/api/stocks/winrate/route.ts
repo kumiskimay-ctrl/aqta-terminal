@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { buildPanel } from "@/lib/stocks/factorLab";
 import { liveSignals, runWinRateLab } from "@/lib/stocks/winRateLab";
 import { readyPanel } from "@/server/factorData";
-import { rGet, rSetEx } from "@/server/redis";
+import { rGet, rSet } from "@/server/redis";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,6 +22,6 @@ export async function GET() {
   if (r.status === "error") return NextResponse.json(r);
   if (r.status !== "ready") return NextResponse.json({ status: "building", progress: r.progress });
   const out = { ...runWinRateLab(buildPanel(r.px)), at: Date.now() };
-  await rSetEx("aqta:winrate:v2", JSON.stringify(out), 30 * 24 * 3600);
+  await rSet("aqta:winrate:v2", JSON.stringify(out));
   return NextResponse.json({ status: "ready", ...out });
 }

@@ -10,7 +10,7 @@ import { readyPanel } from "./factorData";
 import { loadFlowDays } from "./flowDaily";
 import { loadIdx } from "./idxData";
 import { loadOwners } from "./idxOwners";
-import { rGet, rSetEx } from "./redis";
+import { rGet, rSet } from "./redis";
 import { loadBoard } from "./verdictData";
 
 /** Eagle Eye: gabungkan semua alat untuk semua saham. Dihitung sekali, dibagi ke semua pengguna (cache 10 menit). */
@@ -31,7 +31,7 @@ export function loadEagle() {
       rot = sectorRotation(panel.px); quad = new Map(rot.map((r) => [r.sector, r.quadrant]));
       const hit = await rGet("aqta:winrate:v2").catch(() => null);
       if (hit) { try { wr = (JSON.parse(hit) as { results: SetupResult[] }).results; } catch { /* hitung ulang */ } }
-      if (!wr.length) { const out = runWinRateLab(buildPanel(panel.px)); wr = out.results; await rSetEx("aqta:winrate:v2", JSON.stringify(out), 30 * 24 * 3600); }
+      if (!wr.length) { const out = runWinRateLab(buildPanel(panel.px)); wr = out.results; await rSet("aqta:winrate:v2", JSON.stringify(out)); }
     }
     const inputs: EyeInput[] = board.rows.map((b) => {
       const s = insBy.get(b.code); const f = f10.get(b.code); const rank = comp ? comp.picks.findIndex((p) => p.code === b.code) : -1;

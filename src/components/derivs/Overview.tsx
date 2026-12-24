@@ -67,39 +67,7 @@ export function Overview({ coin }: { coin: string }) {
       </div>
 
       <Panel title={`${coin} di tiap bursa`} meta={freshness(data, error)}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px]">
-            <thead>
-              <tr className="text-[12px] text-fg-dim">
-                <th className="px-4 py-2 text-left font-medium">Bursa</th>
-                <th className="px-4 py-2 text-right font-medium">Harga</th>
-                <th className="px-4 py-2 text-right font-medium">Funding 8j</th>
-                <th className="px-4 py-2 text-right font-medium">Open interest</th>
-                <th className="px-4 py-2 text-left font-medium">Pangsa OI</th>
-                <th className="px-4 py-2 text-right font-medium">Volume 24j</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.venues.map((v) => (
-                <tr key={v.venue} className="border-t border-line/30 hover:bg-raised/30">
-                  <td className="px-4 py-3 text-[14px] font-semibold">{v.venue}</td>
-                  <td className="px-4 py-2.5 text-right font-mono">${price(v.price)}</td>
-                  <td className={`px-4 py-2.5 text-right font-mono ${fcls(v.funding)}`}>{fpct(v.funding)}</td>
-                  <td className="px-4 py-2.5 text-right font-mono">{usd(v.oiUsd)}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="h-1.5 w-32 overflow-hidden rounded-full bg-raised">
-                      <div className="h-full rounded-full bg-gradient-to-r from-wallet to-violet" style={{ width: `${totals.oi && v.oiUsd ? (v.oiUsd / totals.oi) * 100 : 0}%` }} />
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-mono">{usd(v.volumeUsd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="border-t border-line/50 px-4 py-2 text-[11px] text-fg-faint">
-          Bursa yang tidak muncul berarti tidak punya perp {coin}, atau memblokir wilayah server (Binance & Bybit memblokir server di AS; deploy di region Asia).
-        </p>
+        <VenueBoard coin={coin} venues={data.venues} totals={totals} />
       </Panel>
 
       <div className="flex items-center gap-3">
@@ -149,6 +117,82 @@ export function Overview({ coin }: { coin: string }) {
             <Notice>Tidak ada riwayat.</Notice>
           )}
         </Panel>
+      </div>
+    </div>
+  );
+}
+
+type Venue = DerivOverview["venues"][number];
+
+/** Papan bursa: ringkasan satu kalimat per hal penting, lalu satu baris per bursa dengan penjelasan funding dan pangsa OI. */
+function VenueBoard({ coin, venues, totals }: { coin: string; venues: Venue[]; totals: { oi: number; vol: number; funding: number | null } }) {
+  const priced = venues.filter((v) => v.price != null);
+  const avg = priced.length ? priced.reduce((a, v) => a + (v.price as number), 0) / priced.length : null;
+  const hi = priced.length ? Math.max(...priced.map((v) => v.price as number)) : null;
+  const lo = priced.length ? Math.min(...priced.map((v) => v.price as number)) : null;
+  const byOi = [...venues].sort((x, y) => (y.oiUsd ?? 0) - (x.oiUsd ?? 0));
+  const withF = venues.filter((v) => v.funding != null);
+  const topF = withF.length ? withF.reduce((a, v) => ((v.funding as number) > (a.funding as number) ? v : a)) : null;
+  const maxOi = byOi[0]?.oiUsd ?? 0;
+  const label = (f: number | null) => (f == null ? "Tidak ada data" : f > 0.0001 ? "Long membayar short" : f < 0 ? "Short membayar long" : "Netral");
+  const stat = "text-[10.5px] tracking-wide text-fg-faint uppercase";
+  return (
+    <div>
+      <ul className="grid gap-2 p-3 sm:grid-cols-3 max-sm:grid-cols-1">
+        {[
+          ["Posisi terbesar", byOi[0] ? `${byOi[0].venue} · ${totals.oi ? Math.round(((byOi[0].oiUsd ?? 0) / totals.oi) * 100) : 0}% dari OI` : "–", "Bursa dengan open interest terbanyak"],
+          ["Funding tertinggi", topF ? `${topF.venue} · ${fpct(topF.funding)}` : "–", "Makin tinggi, makin mahal menahan long"],
+          ["Selisih harga antarbursa", hi != null && lo != null && avg ? `$${price(hi - lo)} (${(((hi - lo) / avg) * 100).toFixed(3)}%)` : "–", "Kecil = pasar sehat; besar = peluang arbitrase atau gangguan"],
+        ].map(([k, v, h]) => (
+          <li key={k} className="rounded-xl bg-raised/40 px-3.5 py-2.5">
+            <p className={stat}>{k}</p>
+            <p className="mt-0.5 font-mono text-[14px] font-semibold">{v}</p>
+            <p className="mt-0.5 hidden text-[11px] leading-snug text-fg-faint sm:block">{h}</p>
+          </li>
+        ))}
+      </ul>
+
+      <ul className="divide-y divide-line/40 border-t border-line/40">
+        {venues.map((v) => {
+          const share = totals.oi && v.oiUsd ? (v.oiUsd / totals.oi) * 100 : 0;
+          const dev = avg && v.price != null ? ((v.price - avg) / avg) * 100 : null;
+          const yr = v.funding != null ? v.funding * 3 * 365 * 100 : null;
+          return (
+            <li key={v.venue} className="grid grid-cols-2 items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors hover:bg-raised/25 md:gap-x-5 md:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.4fr)_6.5rem]">
+              <div className="col-span-2 flex items-center gap-2.5 md:col-span-1">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-raised text-[13px] font-semibold text-fg-dim">{v.venue.slice(0, 1)}</span>
+                <span className="text-[14px] font-semibold">{v.venue}</span>
+              </div>
+              <div>
+                <p className={`${stat} md:hidden`}>Harga {coin}</p>
+                <p className="font-mono text-[14px] font-semibold">${price(v.price)}</p>
+                <p className={`font-mono text-[11px] ${dev == null ? "text-fg-faint" : "text-fg-faint"}`}>{dev == null ? "–" : `${dev >= 0 ? "+" : ""}${dev.toFixed(3)}% vs rata-rata`}</p>
+              </div>
+              <div>
+                <p className={`${stat} md:hidden`}>Funding 8 jam</p>
+                <p className={`font-mono text-[14px] font-semibold ${fcls(v.funding)}`}>{fpct(v.funding)}</p>
+                <p className="text-[11px] text-fg-faint">{label(v.funding)}{yr != null ? ` · ≈${yr.toFixed(1)}%/thn` : ""}</p>
+              </div>
+              <div className="col-span-2 md:col-span-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className={stat}>Open interest</p>
+                  <p className="font-mono text-[11px] text-fg-faint">{share.toFixed(0)}%</p>
+                </div>
+                <p className="font-mono text-[14px] font-semibold">{usd(v.oiUsd)}</p>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-tick/70" style={{ width: `${maxOi && v.oiUsd ? (v.oiUsd / maxOi) * 100 : 0}%` }} /></div>
+              </div>
+              <div className="col-span-2 flex items-baseline justify-between md:col-span-1 md:block md:text-right">
+                <p className={`${stat} md:hidden`}>Volume 24 jam</p>
+                <p className="font-mono text-[14px] font-semibold">{usd(v.volumeUsd)}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="space-y-1 border-t border-line/40 px-4 py-3 text-[11.5px] leading-relaxed text-fg-faint">
+        <p><b className="font-medium text-fg-dim">Cara membaca.</b> Funding positif: pemegang long membayar short (pasar condong ke long). Negatif: sebaliknya. Open interest = total nilai posisi terbuka; batang menunjukkan perbandingan antarbursa.</p>
+        <p>Bursa yang tidak muncul berarti tidak punya perp {coin}, atau memblokir wilayah server (Binance dan Bybit memblokir server di AS; deploy di region Asia).</p>
       </div>
     </div>
   );

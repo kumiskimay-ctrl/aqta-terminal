@@ -13,6 +13,24 @@ export const median = (xs: number[]): number | null => {
 const nums = (xs: (number | null)[]): number[] => xs.filter((x): x is number => x != null && Number.isFinite(x));
 const pctile = (sorted: number[], v: number): number => (sorted.length <= 1 ? 0.5 : sorted.filter((x) => x < v).length / (sorted.length - 1));
 
+/**
+ * Median PER/PBV dari emiten sepadan: sektor sama, ukuran (market cap) paling dekat, PER/PBV positif dan wajar.
+ * Median seluruh sektor memasukkan ratusan emiten kecil/rugi sehingga menyeret nilai wajar emiten besar; peer sepadan lebih adil.
+ */
+export function peerMultiples(rows: IdxRow[], code: string, k = 8): { pe: number | null; pb: number | null; n: number; codes: string[] } {
+  const me = rows.find((r) => r.code === code);
+  if (!me || !me.sector || !me.mcap || me.mcap <= 0) return { pe: null, pb: null, n: 0, codes: [] };
+  const peers = rows
+    .filter((r) => r.code !== code && r.sector === me.sector && r.mcap != null && r.mcap > 0)
+    .map((r) => ({ r, d: Math.abs(Math.log(r.mcap! / me.mcap!)) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, k)
+    .map((x) => x.r);
+  const pe = median(nums(peers.map((r) => r.pe)).filter((x) => x > 0 && x < 100));
+  const pb = median(nums(peers.map((r) => r.pb)).filter((x) => x > 0 && x < 30));
+  return { pe, pb, n: peers.length, codes: peers.map((r) => r.code) };
+}
+
 /* ---------- Sector Intelligence ---------- */
 export interface SectorStat {
   sector: string;

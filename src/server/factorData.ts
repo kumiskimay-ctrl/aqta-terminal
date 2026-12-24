@@ -70,7 +70,7 @@ export async function registerAndRun(px: Px[], asOf = Date.now()): Promise<LabRe
     await rSet(K.run(h, day), JSON.stringify({ asOf, codeVersion: CODE_VERSION, dataVersion: res.dataVersion, n: res.universe.n, ic: f.full.mean, icir: f.full.icir, t: f.full.t, oosIc: f.outSample.mean, status: f.status, reasons: f.reasons }));
     await rSadd(K.runs(h), day);
   }
-  await rSetEx(K.result, JSON.stringify(res), PX_TTL);
+  await rSet(K.result, JSON.stringify(res)); // beku permanen: hitung sekali, ganti versi kunci bila metode berubah
   return res;
 }
 
@@ -144,6 +144,6 @@ export async function loadCompositeState(deadline: number): Promise<{ status: "r
   const P = buildPanel(r.px);
   const res = runComposite(P, { trialsTotal });
   await rSet(`aqta:exp:comp:v1:${P.codes.length}:${P.dates[P.dates.length - 1]}:${P.dates.length}`, JSON.stringify(res));
-  await rSetEx("aqta:quant:result:v2", JSON.stringify(res), PX_TTL);
+  await rSet("aqta:quant:result:v2", JSON.stringify(res)); // beku permanen
   return { status: "ready", result: res };
 }

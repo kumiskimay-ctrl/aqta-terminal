@@ -6,10 +6,10 @@ export const TOOL_COUNT = CATALOG_TOTAL;
 export const ECO_COUNTS = CATALOG.map((e) => ({ id: e.id, name: e.name, n: e.count }));
 
 export const PRINCIPLES: [string, string][] = [
-  ["Data publik dan resmi", "Tidak ada data tiruan yang dipasang sebagai data pasar."],
+  ["Data publik dan resmi", "Seluruh angka pasar berasal dari sumber nyata yang dapat ditelusuri."],
   ["Teruji secara ketat", "Strategi diuji pada data yang belum pernah dilihat, dengan biaya transaksi dihitung."],
-  ["AI menafsirkan, bukan mengarang", "AI hanya membaca angka yang sudah dihitung sistem."],
-  ["Tanpa ketik dan impor manual", "Data terisi otomatis supaya Anda langsung membaca hasilnya."],
+  ["AI yang berpijak pada data", "AI menjelaskan angka yang sudah dihitung dan diverifikasi sistem."],
+  ["Siap pakai", "Data terisi otomatis, jadi Anda langsung membaca hasilnya."],
 ];
 
 export function Principles() {

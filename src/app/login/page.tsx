@@ -56,7 +56,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-fg-dim">
-            Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, penjelasannya dalam bahasa sederhana, dan batas kemampuannya dijelaskan apa adanya.
+            Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, setiap analisis dilengkapi bukti dan penjelasan dalam bahasa sederhana.
           </p>
         </section>
 

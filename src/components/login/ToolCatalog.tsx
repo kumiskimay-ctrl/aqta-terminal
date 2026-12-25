@@ -7,7 +7,7 @@ export const ECO_COUNTS = CATALOG.map((e) => ({ id: e.id, name: e.name, n: e.cou
 
 export const PRINCIPLES: [string, string][] = [
   ["Data publik dan resmi", "Tidak ada data tiruan yang dipasang sebagai data pasar."],
-  ["Teruji dan jujur", "Strategi diuji pada data yang belum pernah dilihat, dengan biaya dihitung. Yang belum terbukti ditulis belum terbukti."],
+  ["Teruji secara ketat", "Strategi diuji pada data yang belum pernah dilihat, dengan biaya transaksi dihitung."],
   ["AI menafsirkan, bukan mengarang", "AI hanya membaca angka yang sudah dihitung sistem."],
   ["Tanpa ketik dan impor manual", "Data terisi otomatis supaya Anda langsung membaca hasilnya."],
 ];

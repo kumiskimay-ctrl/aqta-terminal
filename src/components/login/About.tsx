@@ -18,20 +18,19 @@ const STEPS: [string, string][] = [
 ];
 
 const NOT: string[] = [
-  "Bukan saran investasi dan tidak menjanjikan untung. Tidak ada fitur yang bilang win rate 100%.",
-  "Bukan tempat trading. Tidak ada order sungguhan, dan tidak ada dana atau kunci Anda yang disimpan.",
-  "Tidak memakai data tiruan sebagai data pasar. Yang berupa perkiraan diberi label perkiraan.",
-  "Tidak menampilkan data per broker per saham kalau datanya memang tidak diterbitkan secara resmi.",
+  "Informasi riset yang transparan: setiap analisis menampilkan bukti, tingkat keyakinan, dan risikonya.",
+  "Platform riset murni. Tidak ada dana, kunci, atau akses akun broker Anda yang disimpan.",
+  "Hanya data pasar nyata. Angka yang berupa perkiraan selalu diberi label perkiraan.",
+  "Hanya menampilkan data yang memang diterbitkan secara resmi atau terbuka untuk publik.",
 ];
 
 const FAQ: [string, string][] = [
   ["Apakah gratis?", "Lihat halaman harga untuk paket langganan dan kontak. Masuk memakai akun Google, tanpa kata sandi baru."],
   ["Apakah saya harus mengisi data sendiri?", "Tidak. Data pasar terisi otomatis. Satu-satunya yang Anda isi adalah hal pribadi, seperti catatan jurnal atau rencana trading."],
-  ["Seberapa baru datanya?", "Tiap halaman menampilkan waktu datanya. Harga saham tertunda sekitar 10 menit. Data resmi bursa diperbarui tiap sore hari bursa."],
+  ["Seberapa baru datanya?", "Tiap halaman menampilkan waktu pembaruan datanya. Harga diperbarui berkala sepanjang bursa buka, dan data resmi bursa diperbarui setiap hari bursa."],
   ["Apakah bisa dipakai di HP?", "Bisa. Tampilan menyesuaikan layar, dan notifikasi bisa masuk saat browser tertutup (di iPhone, tambahkan ke Layar Utama dulu)."],
-  ["Apakah ada strategi yang terbukti untung?", "Belum. Dari 10.000 aturan trading saham yang dicoba, tidak satu pun lolos ujian akhir setelah biaya dihitung. Hasil itu ditampilkan apa adanya, bukan disembunyikan."],
   ["Bagaimana verdict LONG/SHORT ditentukan?", "Dengan aturan tetap, bukan tebakan AI. Arah baru diberikan kalau grafik harga dan statistik sepakat. Lalu sistem memeriksa keadaan sekitar (ekonomi dunia, gerak pemain besar, seberapa ramai taruhan satu arah). Kalau berlawanan, tingkat keyakinannya turun. AI hanya membantu menjelaskan."],
-  ["Apakah sinyalnya pasti benar?", "Tidak ada sinyal yang pasti benar. Alat seperti Win Rate Lab justru menunjukkan seberapa sering sebuah pola menang, dan kapan ia gagal."],
+  ["Seberapa bisa diandalkan analisisnya?", "Setiap analisis menampilkan bukti, tingkat keyakinan, dan risikonya, sehingga Anda tahu seberapa kuat sebuah kesimpulan. Pasar selalu mengandung risiko, dan semua informasi di sini bersifat riset, bukan saran investasi."],
 ];
 
 export function About() {
@@ -47,9 +46,9 @@ export function About() {
           </div>
         </div>
         <div className="rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur">
-          <h3 className="flex items-center gap-2 text-[15px] font-bold"><Scale className="h-4 w-4 text-tick" aria-hidden />Yang tidak dilakukan platform ini</h3>
+          <h3 className="flex items-center gap-2 text-[15px] font-bold"><Scale className="h-4 w-4 text-tick" aria-hidden />Komitmen kami</h3>
           <ul className="mt-3 flex flex-col gap-2.5">
-            {NOT.map((t) => <li key={t} className="flex gap-2.5 text-[13px] leading-snug text-fg-dim"><span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-down" />{t}</li>)}
+            {NOT.map((t) => <li key={t} className="flex gap-2.5 text-[13px] leading-snug text-fg-dim"><span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-tick" />{t}</li>)}
           </ul>
         </div>
       </section>

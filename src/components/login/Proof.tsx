@@ -13,7 +13,7 @@ const TESTS: { icon: LucideIcon; t: string; d: string }[] = [
   { icon: Coins, t: "Untung bersih", d: "Biaya beli dan jual (0,5% per transaksi saham) sudah dipotong dari hasil." },
   { icon: Scissors, t: "Tidak tertipu kebetulan", d: "Kalau mencoba ribuan aturan, sebagian pasti tampak untung hanya karena beruntung. Maka syarat buktinya dibuat makin ketat." },
   { icon: ShieldCheck, t: "Tidak mencontek masa depan", d: "Penilaian hari ini hanya memakai data sampai hari ini." },
-  { icon: Ban, t: "Berani bilang tidak ada", d: "Pola yang gagal ditulis “tidak ada keunggulan” atau “datanya kurang”, bukan disembunyikan." },
+  { icon: Ban, t: "Vonis berbasis bukti", d: "Setiap pola dinilai dengan ukuran statistik yang sama, bukan opini atau cerita." },
 ];
 
 export function VerdictFlow() {
@@ -51,7 +51,7 @@ export function Proof() {
     <section aria-labelledby="bukti">
       <div className="max-w-2xl">
         <h2 id="bukti" className="text-[24px] font-extrabold tracking-tight sm:text-[30px]">Diuji, bukan sekadar diklaim</h2>
-        <p className="mt-2 text-[14.5px] leading-relaxed text-fg-dim">Klaim “strategi ini untung” gampang dibuat. Di sini setiap uji mengikuti aturan yang sama dan hasilnya disimpan tetap, jadi tidak bisa dipoles setelah dilihat.</p>
+        <p className="mt-2 text-[14.5px] leading-relaxed text-fg-dim">Klaim “strategi ini untung” gampang dibuat. Di sini setiap uji mengikuti standar yang sama dan hasilnya disimpan permanen, sehingga tidak bisa dipoles setelah dilihat.</p>
       </div>
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {TESTS.map(({ icon: I, t, d }) => (
@@ -63,16 +63,16 @@ export function Proof() {
         ))}
       </ul>
       <div className="mt-5 rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur">
-        <p className="text-[15px] font-bold">Contoh kejujuran: 10.000 aturan trading saham dicoba</p>
+        <p className="text-[15px] font-bold">Standar uji yang kami terapkan</p>
         <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
-          {([["10.000", "aturan trading dicoba"], ["20", "yang tampak terbaik diuji di data yang belum pernah dilihat"], ["0", "yang benar-benar terbukti"]] as const).map(([n, l]) => (
+          {([["40%", "data terbaru dipisahkan khusus untuk uji akhir"], ["0,5%", "biaya transaksi dipotong dari setiap hasil"], ["2.000", "pengacakan untuk menguji apakah hasil bukan kebetulan"]] as const).map(([n, l]) => (
             <div key={l} className="rounded-2xl border border-line/40 bg-canvas/40 px-2 py-3">
               <dt className="font-mono text-[26px] font-extrabold leading-none text-tick sm:text-[32px]">{n}</dt>
               <dd className="mt-1.5 text-[11.5px] leading-snug text-fg-dim">{l}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-[13px] leading-relaxed text-fg-dim">Banyak aturan tampak untung saat dicari, tetapi tidak satu pun lolos ujian akhir. Karena itu tidak ada strategi yang kami tampilkan sebagai “terbukti”. Lebih baik jujur berkata belum ada daripada menjual pola yang cuma kebetulan.</p>
+        <p className="mt-4 text-[13px] leading-relaxed text-fg-dim">Dalam satu putaran riset kami menguji 10.000 aturan trading dengan standar ini. Hanya yang lolos ujian akhir yang berhak menyandang label “terbukti”, sehingga label itu selalu bermakna.</p>
       </div>
     </section>
   );

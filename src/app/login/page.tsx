@@ -67,6 +67,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {ECO_COUNTS.map((e) => <a key={e.id} href={`#alat-${e.id}`} className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">{e.name.replace("AQUANT ", "")} · {e.n} alat</a>)}
         </nav>
 
+        <dl className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line/40 bg-line/40 md:grid-cols-4" aria-label="Ringkasan platform">
+          {([[String(TOOL_COUNT), "alat dan fitur dalam satu akun"], ["2", "ruang kerja: kripto dan saham BEI"], ["Otomatis", "data terisi sendiri, tanpa impor"], ["Mudah", "setiap hasil dijelaskan sederhana"]] as const).map(([n, l]) => (
+            <div key={l} className="bg-surface/80 px-4 py-4 text-center backdrop-blur">
+              <dt className="font-mono text-[22px] font-extrabold leading-none text-tick">{n}</dt>
+              <dd className="mt-1.5 text-[12px] leading-snug text-fg-dim">{l}</dd>
+            </div>
+          ))}
+        </dl>
+
         <section className="mt-12" aria-label="Prinsip AQUANT CORE"><Principles /></section>
         <div className="mt-20"><About /></div>
         <div className="mt-20"><VerdictFlow /></div>

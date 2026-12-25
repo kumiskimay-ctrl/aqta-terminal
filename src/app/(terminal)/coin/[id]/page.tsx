@@ -22,7 +22,7 @@ const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("id-ID", 
 function PriceChart({ id, symbol }: { id: string; symbol: string }) {
   const tvConfig = useMemo(() => advancedConfig(symbol, "D"), [symbol]);
   const [range, setRange] = useState<Range>("30");
-  const [mode, setMode] = useState<Mode>("price");
+  const [mode, setMode] = useState<Mode>("tv");
   const { data, error } = useApi<HistoryData>(mode === "tv" ? null : `/api/history?id=${id}&days=${range}`, 300_000);
 
   const series = useMemo<SeriesSpec[]>(() => {

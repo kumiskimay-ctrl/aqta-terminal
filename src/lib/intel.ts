@@ -81,6 +81,8 @@ export interface IntelInput {
   series: Partial<Record<"btc" | "ihsg" | "spx" | "dxy" | "gold" | "vix" | "us10y" | "usdidr", SeriesIn>>;
   crypto: { rows: { ch24h: number | null; ch7d: number | null; ch30d: number | null; volume: number | null; rank: number | null; symbol: string }[]; at: number } | null;
   fng: { value: number; label: string } | null;
+  /** median funding 8 jam (desimal) dari koin dengan open interest terbesar, plus jumlah koin dan waktu data */
+  derivs?: { fundingMedian: number; coins: number; at: number } | null;
   idx: { rows: { ch: number | null; value: number | null; sector: string | null }[]; at: number; sectors: { sector: string; phase: string; rs: number | null; m1: number | null }[] } | null;
 }
 
@@ -156,6 +158,11 @@ export function buildIntel(i: IntelInput): IntelOut {
     }
   }
   if (i.fng) add({ market: "Kripto", name: "Fear & Greed", score: clamp((i.fng.value - 50) / 50) * 0.5, text: `Fear & Greed ${i.fng.value} (${i.fng.label})`, src: "Indeks sentimen kripto", asOf: null, kind: "aktual" });
+  if (i.derivs && i.derivs.coins >= 10) {
+    const f = i.derivs.fundingMedian * 100; // % per 8 jam
+    // Kontrarian: funding tinggi berarti posisi long padat (rawan koreksi); funding negatif berarti short padat (rawan squeeze).
+    add({ market: "Kripto", name: "Funding perpetual", score: clamp(-f / 0.04) * 0.6, text: `median funding ${f >= 0 ? "+" : ""}${f.toFixed(4)}% per 8 jam pada ${i.derivs.coins} koin dengan open interest terbesar${f > 0.03 ? ": posisi long padat" : f < -0.01 ? ": posisi short padat" : ": wajar"}`, src: "Pasar derivatif (perpetual)", asOf: i.derivs.at, kind: "aktual" });
+  }
   // ── Saham ID
   add(T("Saham ID", "IHSG", tr.ihsg, 1, "Yahoo Finance ^JKSE", ""));
   if (i.idx) {

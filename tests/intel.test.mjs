@@ -66,3 +66,13 @@ test("anomali: IHSG naik tetapi breadth lemah; data usang diberi label", () => {
   assert.ok(o.anomalies.some((a) => /breadth harian lemah/.test(a)));
   assert.equal(o.quality.find((q) => q.name === "IHSG (harian)").status, "usang");
 });
+
+test("regime kripto memakai funding secara kontrarian", () => {
+  const hot = buildIntel({ ...empty, derivs: { fundingMedian: 0.0006, coins: 30, at: NOW } });
+  const c = hot.regimes.find((r) => r.market === "Kripto").components.find((x) => x.name === "Funding perpetual");
+  assert.ok(c && c.score < -0.5);
+  const cold = buildIntel({ ...empty, derivs: { fundingMedian: -0.0004, coins: 30, at: NOW } });
+  assert.ok(cold.regimes.find((r) => r.market === "Kripto").components.find((x) => x.name === "Funding perpetual").score > 0.3);
+  const few = buildIntel({ ...empty, derivs: { fundingMedian: 0.001, coins: 5, at: NOW } });
+  assert.equal(few.regimes.find((r) => r.market === "Kripto").components.length, 0);
+});

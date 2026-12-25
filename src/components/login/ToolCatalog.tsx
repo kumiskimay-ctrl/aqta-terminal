@@ -7,7 +7,7 @@ export const ECO_COUNTS = CATALOG.map((e) => ({ id: e.id, name: e.name, n: e.cou
 
 export const PRINCIPLES: [string, string][] = [
   ["Data publik dan resmi", "Tidak ada data tiruan yang dipasang sebagai data pasar."],
-  ["Teruji dan jujur soal batas", "Hasil uji memakai data terpisah dan biaya. Yang belum terbukti atau belum tersedia ditandai."],
+  ["Teruji dan jujur", "Strategi diuji pada data yang belum pernah dilihat, dengan biaya dihitung. Yang belum terbukti ditulis belum terbukti."],
   ["AI menafsirkan, bukan mengarang", "AI hanya membaca angka yang sudah dihitung sistem."],
   ["Tanpa ketik dan impor manual", "Data terisi otomatis supaya Anda langsung membaca hasilnya."],
 ];
@@ -45,7 +45,7 @@ function Group({ g }: { g: CatGroup }) {
         {g.entries.map((e, i) =>
           e.parent ? (
             <div key={e.parent + i} className="rounded-2xl border border-line/40 bg-canvas/40 p-3">
-              <p className="text-[12.5px] font-semibold">{e.parent}</p>
+              <p className="text-[12.5px] font-semibold">{e.parent}{e.parentDesc && <span className="font-normal text-fg-dim">: {e.parentDesc}</span>}</p>
               <ul className="mt-2 flex flex-wrap gap-1.5">
                 {e.items.map((it) => <li key={it.id} className="rounded-full border border-line/50 bg-raised/60 px-2.5 py-0.5 text-[12px] text-fg-dim">{it.label}</li>)}
               </ul>

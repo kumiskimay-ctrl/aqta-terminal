@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { About, Faq } from "@/components/login/About";
-import { Proof, VerdictFlow } from "@/components/login/Proof";
+import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
 import { ECO_COUNTS, Principles, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = { title: "Masuk · AQUANT CORE" };
@@ -56,7 +56,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-fg-dim">
-            Pasar, aliran dana, kepemilikan, valuasi, dan verdict yang menghubungkan banyak sudut, dari data publik dan resmi. Terisi otomatis, diuji dengan data terpisah, dan jujur soal batasnya.
+            Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, penjelasannya dalam bahasa sederhana, dan batas kemampuannya dijelaskan apa adanya.
           </p>
         </section>
 
@@ -72,6 +72,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="mt-20"><VerdictFlow /></div>
         <div className="mt-20"><ToolCatalog /></div>
         <div className="mt-20"><Proof /></div>
+        <div className="mt-20"><Glossary /></div>
         <div className="mt-20"><Faq /></div>
 
         <footer className="mt-16 border-t border-line/30 pt-6 text-center text-[12px] leading-relaxed text-fg-faint">

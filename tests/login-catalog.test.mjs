@@ -21,3 +21,11 @@ test("halaman publik tidak membocorkan nama penyedia data", () => {
 test("Intelijen lintas pasar ada di menu Makro", () => {
   assert.ok(links(NAV.find((c) => c.id === "research")).some((l) => l.href === "/macro?tab=intel"));
 });
+
+import { PLAIN_IDS } from "../src/lib/loginCatalog.ts";
+test("setiap alat yang punya istilah teknis di menu punya penjelasan awam; tiap id penjelasan benar-benar ada di menu", () => {
+  const ids = new Set(CATALOG.flatMap((e) => e.groups.flatMap((g) => g.entries.flatMap((x) => x.items.map((i) => i.id)))));
+  for (const id of PLAIN_IDS) assert.ok(ids.has(id), `id tidak ada di menu: ${id}`);
+  // semua alat tanpa induk (tampil sebagai baris) harus punya deskripsi
+  for (const e of CATALOG) for (const g of e.groups) for (const x of g.entries.filter((y) => !y.parent)) for (const i of x.items) assert.ok(i.desc, `tanpa deskripsi: ${i.id}`);
+});

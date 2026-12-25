@@ -18,8 +18,88 @@ const SCRUB: [RegExp, string][] = [
 ];
 export const scrub = (s: string): string => SCRUB.reduce((t, [re, to]) => t.replace(re, to), s).replace(/\s{2,}/g, " ").trim();
 
+/** Penjelasan bahasa awam untuk halaman login. Menggantikan deskripsi menu yang berisi istilah teknis; kunci = id menu. */
+const PLAIN: Record<string, string> = {
+  dashboard: "Halaman awal: daftar pantauan, grafik, berita, dan koin yang paling bergerak.",
+  fitur: "Peta semua alat, dikelompokkan menurut tujuan Anda.",
+  movers: "Koin yang paling banyak naik dan turun hari ini.",
+  trending: "Koin yang sedang ramai dicari dan diperdagangkan.",
+  screener: "Tabel 300 koin terbesar yang bisa disaring dan diurutkan.",
+  heatmap: "Peta warna seluruh pasar: hijau naik, merah turun.",
+  sectors: "Kelompok koin (misalnya AI, game, DeFi) mana yang sedang kuat.",
+  charts: "Grafik harga lengkap dengan alat bantu baca.",
+  "derivs-overview": "Seberapa banyak trader bertaruh naik (long) atau turun (short).",
+  "derivs-funding": "Biaya yang dibayar trader untuk menahan taruhan, dan jumlah taruhan yang masih terbuka.",
+  "derivs-heatmap": "Peta harga yang jika disentuh akan memaksa banyak posisi trader ditutup.",
+  "derivs-liq": "Posisi trader yang dipaksa tutup karena rugi, saat itu juga.",
+  "derivs-options": "Kontrak opsi Bitcoin dan Ethereum: ke harga berapa pasar bertaruh.",
+  "whale-feed": "Transaksi dan perpindahan dana milik pemain besar (whale), dirangkum agar tidak berisik.",
+  "whale-positions": "Taruhan besar yang sedang dipegang pemain besar.",
+  "whale-memes": "Koin meme yang mulai bergerak.",
+  bitcoin: "Bitcoin dari berbagai sisi: apakah harganya mahal atau murah, kesehatan jaringan, dan hitung mundur halving.",
+  fundamental: "Seberapa besar pendapatan proyek kripto dibanding harganya.",
+  "macro-intel": "Menghubungkan kondisi ekonomi dunia, kripto, dan IHSG: apakah searah atau berlawanan, lengkap dengan bukti dan batasnya.",
+  "ai-analyst": "Ketik satu koin: sistem menilai naik, turun, atau tunggu dulu, dan menjelaskan alasannya.",
+  "ai-scanner": "Memindai semua koin untuk mencari yang sedang menonjol.",
+  "ai-decision": "Kesimpulan dari perhitungan statistik, dengan alasan yang bisa diperiksa.",
+  calc: "Hitung berapa banyak yang boleh dibeli agar kerugian tetap terkendali.",
+  paper: "Latihan trading dengan uang simulasi.",
+  backtest: "Uji sebuah strategi pada harga masa lalu: apakah dulu untung?",
+  journal: "Catatan keputusan trading Anda sendiri.",
+  alerts: "Pemberitahuan saat harga atau kejadian penting terjadi.",
+  "s-home": "Ikhtisar bursa hari ini: indeks, saham paling bergerak, sektor, dan investor asing.",
+  "s-fitur": "Peta semua alat, dikelompokkan menurut tujuan Anda.",
+  "s-modules": "Daftar fitur yang sudah lengkap dan yang belum, apa adanya.",
+  "s-screener": "Saring semua saham bursa berdasarkan harga, kemurahan, dan kinerja.",
+  "s-movers": "Saham yang paling banyak naik dan turun hari ini.",
+  "s-sektor": "Kelompok usaha mana yang sedang kuat dan mana yang lemah.",
+  "s-volume": "Saham yang tiba-tiba ramai diperdagangkan.",
+  "s-grafik": "Grafik harga lengkap, termasuk IHSG.",
+  "s-makro": "Kondisi ekonomi dunia dan jadwal data penting.",
+  "s-news": "Berita pasar modal dari sumber publik.",
+  "s-saham": "Semua tentang satu saham di satu tempat.",
+  "s-detail": "Profil perusahaan, angka kinerja, dan posisinya di antara sesama sektor.",
+  "s-dossier": "Satu halaman ringkas per perusahaan: harga, pemilik, grup, dan investor asing.",
+  "s-nilai": "Nilai keseluruhan sebuah saham dari delapan sisi, lengkap dengan risikonya.",
+  "s-lapkeu": "Laba, utang, dan arus kas tiap kuartal, dengan pemeriksaan apakah angkanya sehat.",
+  "s-val": "Perkiraan harga wajar sebuah saham, dibandingkan dengan harga pasar. Bank dinilai dengan cara khusus.",
+  "s-forensik": "Tiga pemeriksaan akuntansi untuk menangkap laporan yang tampak bagus tapi mencurigakan.",
+  "s-arus": "Berapa banyak investor asing membeli dan menjual tiap saham.",
+  "s-aliran": "Saham mana yang sedang dimasuki dan ditinggalkan uang besar.",
+  "s-barang": "Perkiraan berapa banyak saham yang sedang ditumpuk atau dilepas pemain besar (perkiraan, bukan data pasti).",
+  "s-broker": "Aktivitas tiap perusahaan sekuritas.",
+  "s-bflow": "Beda sikap investor asing dan lokal, dan ke mana dana berputar.",
+  "s-sinyal": "Tanda-tanda saham sedang ditumpuk atau dilepas, dan seberapa ramai investor ritel.",
+  "s-insider": "Siapa di antara pemegang saham besar yang menambah atau melepas.",
+  "s-kepemilikan": "Siapa saja pemilik 1% atau lebih, dan bagaimana mereka saling terhubung.",
+  "s-pemilik": "Pemegang di atas 5% per saham atau per investor, dan perubahannya.",
+  "s-grup": "Peta induk dan anak usaha antar perusahaan.",
+  "s-eagle": "Saham yang disetujui banyak alat sekaligus. Kalau belum ada, ditulis belum ada.",
+  "s-opp": "Daftar saham layak dilirik, lengkap dengan alasan dan risikonya.",
+  "s-ai-hub": "Ringkasan pasar, analisis saham, tanya jawab, dan pengumuman perusahaan.",
+  "s-narasi": "Cerita yang sedang ramai dibandingkan dengan kenyataan bisnisnya.",
+  "s-janji": "Janji manajemen dibandingkan dengan hasil sebenarnya.",
+  "s-intel": "Simulasi dampak kejadian ekonomi dan keterkaitan antar perusahaan.",
+  "s-quant": "Skor gabungan yang diuji: apakah saham berskor tinggi benar-benar lebih baik dari rata-rata?",
+  "s-faktor": "Ciri saham apa yang dulu terbukti menang bulan berikutnya.",
+  "s-event": "Apa yang biasanya terjadi setelah kejadian serupa di masa lalu.",
+  "s-winrate": "Seberapa sering sebuah pola grafik benar-benar menang, dan tanpa ragu bilang kalau tidak ada keunggulan.",
+  "s-meja": "Hitung jumlah lot yang aman, berlatih tanpa uang nyata, dan catat keputusan.",
+  "s-calc": "Hitung rata-rata harga beli, rights issue, dividen, dan pembagian dana.",
+};
+/** Penjelasan untuk submenu (induk) di halaman login. */
+const PLAIN_PARENT: Record<string, string> = {
+  Whale: "Memantau pemain besar kripto.",
+  "Wallet & Explorer": "Melihat isi dan riwayat dompet kripto di blockchain.",
+  DEX: "Bursa kripto tanpa perantara dan koin barunya.",
+  DeFi: "Layanan keuangan di blockchain: total dana, bunga, dan stablecoin.",
+  Makro: "Ekonomi dunia dan hubungannya dengan pasar.",
+  "Quant Lab": "Uji statistik untuk strategi kripto.",
+  "Market Intelligence": "Ringkasan pasar dan kabar yang menggerakkan harga.",
+};
+
 export interface CatItem { id: string; label: string; desc: string | null; icon: NavLink["icon"] }
-export interface CatEntry { parent: string | null; items: CatItem[] }
+export interface CatEntry { parent: string | null; parentDesc: string | null; items: CatItem[] }
 export interface CatGroup { id: string; label: string; desc: string; icon: NavCategory["icon"]; entries: CatEntry[]; count: number }
 export interface CatEco { id: "crypto" | "stocks"; name: string; tagline: string; groups: CatGroup[]; count: number }
 
@@ -28,10 +108,10 @@ function groupsOf(cats: NavCategory[]): CatGroup[] {
     const entries: CatEntry[] = [];
     const loose: CatItem[] = [];
     for (const e of c.entries) {
-      if (isParent(e)) entries.push({ parent: scrub(e.label), items: e.children.map((l) => ({ id: l.id, label: scrub(l.label), desc: l.desc ? scrub(l.desc) : null, icon: l.icon })) });
-      else loose.push({ id: e.id, label: scrub(e.label), desc: e.desc ? scrub(e.desc) : null, icon: e.icon });
+      if (isParent(e)) entries.push({ parent: scrub(e.label), parentDesc: PLAIN_PARENT[e.label] ?? null, items: e.children.map((l) => ({ id: l.id, label: scrub(l.label), desc: PLAIN[l.id] ?? (l.desc ? scrub(l.desc) : null), icon: l.icon })) });
+      else loose.push({ id: e.id, label: scrub(e.label), desc: PLAIN[e.id] ?? (e.desc ? scrub(e.desc) : null), icon: e.icon });
     }
-    if (loose.length) entries.unshift({ parent: null, items: loose });
+    if (loose.length) entries.unshift({ parent: null, parentDesc: null, items: loose });
     return { id: c.id, label: scrub(c.label), desc: scrub(c.desc ?? ""), icon: c.icon, entries, count: links(c).length };
   });
 }
@@ -45,3 +125,5 @@ export const CATALOG: CatEco[] = [
   make("stocks", "AQUANT STOCKS", "Saham Bursa Efek Indonesia dari data resmi dan publik", STOCKS_NAV),
 ];
 export const CATALOG_TOTAL = CATALOG.reduce((n, e) => n + e.count, 0);
+
+export const PLAIN_IDS = Object.keys(PLAIN);

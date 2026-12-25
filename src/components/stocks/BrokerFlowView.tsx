@@ -204,18 +204,3 @@ function Seasonal() {
     </div>
   );
 }
-
-export function BrokerFlowView() {
-  const [sub, setSub] = useState<Sub>("inv");
-  const [st, setSt] = useState<{ brokerDays: number; from: string | null; to: string | null } | null>(null);
-  const load = useCallback(async () => { try { const r = await fetch("/api/stocks/brokerflow?kind=status"); if (r.ok) setSt(await r.json()); } catch { /* abaikan */ } }, []);
-  useEffect(() => { void load(); }, [load]);
-  void BROKER_BASE;
-  return (
-    <div className="flex flex-col gap-3">
-      <Notice>{st && st.brokerDays > 0 ? `Broker summary per saham: ${st.brokerDays} hari (${st.from} s/d ${st.to}).` : "IDX tidak menerbitkan data per broker per saham secara gratis, jadi alat di bawah memakai perkiraan Asing vs Domestik per saham dari Ringkasan Saham IDX (data nyata, nilai ditaksir dari lembar × harga rata-rata). Transaksi HAKA/HAKI butuh data tick dan belum tersedia. Rotasi sektor, musiman, dan posisi asing vs domestik memakai data nyata."}</Notice>
-      <Tabs tabs={SUBS} value={sub} onChange={setSub} />
-      {sub === "inv" && <Inventory />}{sub === "stalk" && <Stalker />}{sub === "fase" && <Phases />}{sub === "done" && <Done />}{sub === "rot" && <Rotation />}{sub === "musim" && <Seasonal />}
-    </div>
-  );
-}

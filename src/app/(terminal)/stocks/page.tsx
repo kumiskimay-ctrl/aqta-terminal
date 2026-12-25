@@ -16,7 +16,6 @@ const BrokerView = dynamic(() => import("@/components/stocks/BrokerView").then((
 const FactorView = dynamic(() => import("@/components/stocks/FactorView").then((m) => m.FactorView), { loading: LazyFallback });
 const EventView = dynamic(() => import("@/components/stocks/EventView").then((m) => m.EventView), { loading: LazyFallback });
 const DossierView = dynamic(() => import("@/components/stocks/DossierView").then((m) => m.DossierView), { loading: LazyFallback });
-const BrokerFlowView = dynamic(() => import("@/components/stocks/BrokerFlowView").then((m) => m.BrokerFlowView), { loading: LazyFallback });
 const BarangView = dynamic(() => import("@/components/stocks/BarangView").then((m) => m.BarangView), { loading: LazyFallback });
 const AliranView = dynamic(() => import("@/components/stocks/AliranView").then((m) => m.AliranView), { loading: LazyFallback });
 const StatementsView = dynamic(() => import("@/components/stocks/StatementsView").then((m) => m.StatementsView), { loading: LazyFallback });
@@ -125,7 +124,6 @@ function StocksInner() {
       {tab === "winrate" && <WinRateView />}
       {tab === "quant" && <QuantHub />}
       {tab === "sinyal" && <SignalView />}
-      {tab === "bflow" && <BrokerFlowView />}
       {tab === "faktor" && <FactorView />}
       {tab === "event" && <EventView />}
       {tab === "dossier" && <DossierView />}

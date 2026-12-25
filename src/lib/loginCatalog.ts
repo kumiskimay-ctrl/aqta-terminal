@@ -99,8 +99,13 @@ const PLAIN_PARENT: Record<string, string> = {
 
 export interface CatItem { id: string; label: string; desc: string | null; icon: NavLink["icon"] }
 export interface CatEntry { parent: string | null; parentDesc: string | null; items: CatItem[] }
-/** Halaman panduan/status: tampil di katalog, tetapi bukan alat analisis sehingga tidak ikut hitungan "alat". */
-const GUIDE_IDS = new Set(["fitur", "s-fitur", "s-modules"]);
+/**
+ * Pembagian alat dan fitur (setiap tautan menu masuk tepat satu): fitur = halaman pendukung di dalam sebuah kelompok
+ * (isi submenu Whale, Wallet, DEX, DeFi, Makro, Market Intelligence) dan halaman panduan/pendukung saham.
+ * Sembilan studi Quant Lab dihitung sebagai alat tersendiri.
+ */
+const TOOL_PARENTS = new Set(["Quant Lab"]);
+const SUPPORT_IDS = new Set(["s-home", "s-fitur", "s-modules", "s-meja", "s-calc"]);
 export interface CatGroup { id: string; label: string; desc: string; icon: NavCategory["icon"]; entries: CatEntry[]; count: number; tools: number; features: number }
 export interface CatEco { id: "crypto" | "stocks"; name: string; tagline: string; groups: CatGroup[]; count: number; tools: number; features: number }
 
@@ -113,9 +118,9 @@ function groupsOf(cats: NavCategory[]): CatGroup[] {
       else loose.push({ id: e.id, label: scrub(e.label), desc: PLAIN[e.id] ?? (e.desc ? scrub(e.desc) : null), icon: e.icon });
     }
     if (loose.length) entries.unshift({ parent: null, parentDesc: null, items: loose });
-    // Alat = halaman utama (satu induk submenu dihitung satu alat) di luar halaman panduan; fitur = isi submenu di dalam alat induknya.
-    const tools = entries.reduce((n, e) => n + (e.parent ? 1 : e.items.filter((i) => !GUIDE_IDS.has(i.id)).length), 0);
-    const features = entries.reduce((n, e) => n + (e.parent ? e.items.length : 0), 0);
+    const isFeature = (e: CatEntry, i: CatItem) => (e.parent ? !TOOL_PARENTS.has(e.parent) : SUPPORT_IDS.has(i.id));
+    const features = entries.reduce((n, e) => n + e.items.filter((i) => isFeature(e, i)).length, 0);
+    const tools = entries.reduce((n, e) => n + e.items.length, 0) - features;
     return { id: c.id, label: scrub(c.label), desc: scrub(c.desc ?? ""), icon: c.icon, entries, count: links(c).length, tools, features };
   });
 }

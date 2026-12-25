@@ -86,7 +86,7 @@ export function ToolCatalog() {
                 <p className="text-[13px] text-fg-dim">{eco.tagline}</p>
               </div>
             </div>
-            <p className="text-[13px] font-semibold text-tick">{eco.tools} alat{eco.features > 0 ? `, ${eco.features} fitur di dalamnya,` : ""} dalam {eco.groups.length} kelompok</p>
+            <p className="text-[13px] font-semibold text-tick">{eco.tools} alat dan {eco.features} fitur pendukung dalam {eco.groups.length} kelompok</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{eco.groups.map((g) => <Group key={g.id} g={g} />)}</div>
         </section>

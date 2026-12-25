@@ -13,7 +13,9 @@ test("katalog login = semua tautan menu aplikasi (tidak bisa berbeda)", () => {
 
 test("alat dan fitur dipisah: 65 alat, fitur = isi submenu", () => {
   assert.equal(TOOLS_TOTAL, 65);
-  assert.equal(FEATURES_TOTAL, 33);
+  assert.equal(CATALOG.find((e) => e.id === "crypto").tools, 31);
+  assert.equal(CATALOG.find((e) => e.id === "stocks").tools, 34);
+  assert.equal(TOOLS_TOTAL + FEATURES_TOTAL, CATALOG_TOTAL);
 });
 
 test("halaman publik tidak membocorkan nama penyedia data", () => {

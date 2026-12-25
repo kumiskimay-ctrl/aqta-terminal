@@ -1,9 +1,10 @@
 import { ShieldCheck } from "lucide-react";
-import { CATALOG, CATALOG_TOTAL, type CatGroup } from "@/lib/loginCatalog";
+import { CATALOG, FEATURES_TOTAL, TOOLS_TOTAL, type CatGroup } from "@/lib/loginCatalog";
 
 /** Katalog alat halaman login. Diturunkan dari menu aplikasi (lib/loginCatalog), jadi selalu sama dengan alat yang ada. */
-export const TOOL_COUNT = CATALOG_TOTAL;
-export const ECO_COUNTS = CATALOG.map((e) => ({ id: e.id, name: e.name, n: e.count }));
+export const TOOL_COUNT = TOOLS_TOTAL;
+export const FEATURE_COUNT = FEATURES_TOTAL;
+export const ECO_COUNTS = CATALOG.map((e) => ({ id: e.id, name: e.name, n: e.tools }));
 
 export const PRINCIPLES: [string, string][] = [
   ["Data publik dan resmi", "Seluruh angka pasar berasal dari sumber nyata yang dapat ditelusuri."],
@@ -36,7 +37,7 @@ function Group({ g }: { g: CatGroup }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
             <h4 className="text-[16px] font-bold leading-tight">{g.label}</h4>
-            <span className="shrink-0 font-mono text-[12px] text-tick">{g.count}</span>
+            <span className="shrink-0 font-mono text-[12px] text-tick">{g.tools}</span>
           </div>
           {g.desc && <p className="mt-0.5 text-[12.5px] leading-snug text-fg-dim">{g.desc}</p>}
         </div>
@@ -85,7 +86,7 @@ export function ToolCatalog() {
                 <p className="text-[13px] text-fg-dim">{eco.tagline}</p>
               </div>
             </div>
-            <p className="text-[13px] font-semibold text-tick">{eco.count} alat dan fitur dalam {eco.groups.length} kelompok</p>
+            <p className="text-[13px] font-semibold text-tick">{eco.tools} alat{eco.features > 0 ? `, ${eco.features} fitur di dalamnya,` : ""} dalam {eco.groups.length} kelompok</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{eco.groups.map((g) => <Group key={g.id} g={g} />)}</div>
         </section>

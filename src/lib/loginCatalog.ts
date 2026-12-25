@@ -99,8 +99,10 @@ const PLAIN_PARENT: Record<string, string> = {
 
 export interface CatItem { id: string; label: string; desc: string | null; icon: NavLink["icon"] }
 export interface CatEntry { parent: string | null; parentDesc: string | null; items: CatItem[] }
-export interface CatGroup { id: string; label: string; desc: string; icon: NavCategory["icon"]; entries: CatEntry[]; count: number }
-export interface CatEco { id: "crypto" | "stocks"; name: string; tagline: string; groups: CatGroup[]; count: number }
+/** Halaman panduan/status: tampil di katalog, tetapi bukan alat analisis sehingga tidak ikut hitungan "alat". */
+const GUIDE_IDS = new Set(["fitur", "s-fitur", "s-modules"]);
+export interface CatGroup { id: string; label: string; desc: string; icon: NavCategory["icon"]; entries: CatEntry[]; count: number; tools: number; features: number }
+export interface CatEco { id: "crypto" | "stocks"; name: string; tagline: string; groups: CatGroup[]; count: number; tools: number; features: number }
 
 function groupsOf(cats: NavCategory[]): CatGroup[] {
   return cats.map((c) => {
@@ -111,18 +113,23 @@ function groupsOf(cats: NavCategory[]): CatGroup[] {
       else loose.push({ id: e.id, label: scrub(e.label), desc: PLAIN[e.id] ?? (e.desc ? scrub(e.desc) : null), icon: e.icon });
     }
     if (loose.length) entries.unshift({ parent: null, parentDesc: null, items: loose });
-    return { id: c.id, label: scrub(c.label), desc: scrub(c.desc ?? ""), icon: c.icon, entries, count: links(c).length };
+    // Alat = halaman utama (satu induk submenu dihitung satu alat) di luar halaman panduan; fitur = isi submenu di dalam alat induknya.
+    const tools = entries.reduce((n, e) => n + (e.parent ? 1 : e.items.filter((i) => !GUIDE_IDS.has(i.id)).length), 0);
+    const features = entries.reduce((n, e) => n + (e.parent ? e.items.length : 0), 0);
+    return { id: c.id, label: scrub(c.label), desc: scrub(c.desc ?? ""), icon: c.icon, entries, count: links(c).length, tools, features };
   });
 }
 
 const make = (id: CatEco["id"], name: string, tagline: string, cats: NavCategory[]): CatEco => {
   const groups = groupsOf(cats);
-  return { id, name, tagline, groups, count: groups.reduce((n, g) => n + g.count, 0) };
+  return { id, name, tagline, groups, count: groups.reduce((n, g) => n + g.count, 0), tools: groups.reduce((n, g) => n + g.tools, 0), features: groups.reduce((n, g) => n + g.features, 0) };
 };
 export const CATALOG: CatEco[] = [
   make("crypto", "AQUANT CRYPTO", "Pasar kripto, derivatif, on-chain, DeFi, dan makro dalam satu layar", NAV),
   make("stocks", "AQUANT STOCKS", "Saham Bursa Efek Indonesia dari data resmi dan publik", STOCKS_NAV),
 ];
 export const CATALOG_TOTAL = CATALOG.reduce((n, e) => n + e.count, 0);
+export const TOOLS_TOTAL = CATALOG.reduce((n, e) => n + e.tools, 0);
+export const FEATURES_TOTAL = CATALOG.reduce((n, e) => n + e.features, 0);
 
 export const PLAIN_IDS = Object.keys(PLAIN);

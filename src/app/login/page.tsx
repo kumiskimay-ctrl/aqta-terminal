@@ -50,7 +50,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <section className="mx-auto max-w-3xl text-center">
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-tick/30 bg-tick/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-tick">
             <span className="login-ping relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-tick opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-tick" /></span>
-            {TOOL_COUNT} alat dan fitur dalam satu akun
+            {TOOL_COUNT} alat dalam satu akun
           </p>
           <h1 className="mt-5 text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[52px]">
             Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>
@@ -68,7 +68,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </nav>
 
         <dl className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line/40 bg-line/40 md:grid-cols-4" aria-label="Ringkasan platform">
-          {([[String(TOOL_COUNT), "alat dan fitur dalam satu akun"], ["2", "ruang kerja: kripto dan saham BEI"], ["Otomatis", "data terisi sendiri, tanpa impor"], ["Mudah", "setiap hasil dijelaskan sederhana"]] as const).map(([n, l]) => (
+          {([[String(TOOL_COUNT), "alat dalam satu akun"], ["2", "ruang kerja: kripto dan saham BEI"], ["Otomatis", "data terisi sendiri, tanpa impor"], ["Mudah", "setiap hasil dijelaskan sederhana"]] as const).map(([n, l]) => (
             <div key={l} className="bg-surface/80 px-4 py-4 text-center backdrop-blur">
               <dt className="font-mono text-[22px] font-extrabold leading-none text-tick">{n}</dt>
               <dd className="mt-1.5 text-[12px] leading-snug text-fg-dim">{l}</dd>

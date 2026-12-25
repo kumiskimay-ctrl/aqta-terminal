@@ -64,7 +64,7 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
           {c.context && c.context.stance !== "data kurang" && (
             <div className="rounded-xl border border-line/40 bg-canvas/40 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12.5px] font-semibold">Konteks pasar <span className="font-normal text-fg-faint">· faktor di luar indikator</span></p>
+                <p className="text-[12.5px] font-semibold">Keadaan sekitar <span className="font-normal text-fg-faint">· faktor di luar grafik harga</span></p>
                 <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${c.context.stance === "mendukung" ? "border-up/40 bg-up/10 text-up" : c.context.stance === "menentang" ? "border-down/40 bg-down/10 text-down" : "border-line-strong bg-raised text-fg-dim"}`}>{c.context.stance === "mendukung" ? "Mendukung" : c.context.stance === "menentang" ? "Menentang" : "Seimbang"} {c.context.dir}</span>
               </div>
               <p className="mt-1 text-[12.5px] text-fg-dim">{c.context.note}</p>

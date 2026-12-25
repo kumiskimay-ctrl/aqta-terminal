@@ -5,6 +5,8 @@ import type { Insight, Regime } from "@/lib/intel";
 import { Notice, Panel, SkeletonRows, useApi } from "@/components/ui";
 
 const tone = (l: Regime["label"]) => (l === "Risk-on" ? "text-up border-up/40" : l === "Risk-off" ? "text-down border-down/40" : "text-fg-dim border-line");
+const LABEL: Record<string, string> = { "Risk-on": "Berani ambil risiko", "Risk-off": "Cenderung menghindar", Campuran: "Campuran", "Data kurang": "Data belum cukup" };
+const OVERALL: Record<string, string> = { "Konfluensi risk-on": "Semua pasar searah: berani ambil risiko", "Konfluensi risk-off": "Semua pasar searah: cenderung menghindar", "Divergen antar pasar": "Antar pasar berlawanan arah", Campuran: "Campuran", "Data kurang": "Data belum cukup" };
 const wib = (ms: number | null) => (ms == null ? "–" : new Date(ms).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB");
 const r2 = (x: number | null | undefined) => (x == null ? "–" : x.toFixed(2));
 
@@ -40,13 +42,13 @@ export function IntelView() {
   if (!data) return error ? <Notice error>{error}</Notice> : <div className="panel"><SkeletonRows rows={10} /></div>;
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Rezim lintas pasar" meta={`${data.overall.label}${data.stale ? " · data lama" : ""}`}>
+      <Panel title="Suasana pasar saat ini" meta={`${OVERALL[data.overall.label] ?? data.overall.label}${data.stale ? " · data lama" : ""}`}>
         <div className="space-y-3 p-4">
-          <p className="text-[13px] text-fg-dim">{data.overall.note} Setiap skor berasal dari komponen yang dapat diperiksa di bawah; ini aturan transparan, belum di-backtest, dan bukan saran investasi.</p>
+          <p className="text-[13px] text-fg-dim">{data.overall.note} <b className="font-medium text-fg">Cara membaca:</b> “berani ambil risiko” berarti investor sedang agresif membeli aset berisiko; “cenderung menghindar” berarti sebaliknya. Tiap penilaian dirinci di bawah beserta sumbernya, dan merupakan informasi riset, bukan saran investasi.</p>
           <div className="grid gap-3 md:grid-cols-3">
             {data.regimes.map((r) => (
               <div key={r.market} className="rounded-lg border border-line/70 p-3">
-                <div className="flex items-center justify-between"><b>{r.market}</b><span className={`rounded border px-2 py-0.5 text-[12px] font-medium ${tone(r.label)}`}>{r.label}{r.score != null ? ` ${r.score >= 0 ? "+" : ""}${r.score.toFixed(2)}` : ""}</span></div>
+                <div className="flex items-center justify-between"><b>{r.market}</b><span className={`rounded border px-2 py-0.5 text-[12px] font-medium ${tone(r.label)}`}>{LABEL[r.label] ?? r.label}{r.score != null ? ` ${r.score >= 0 ? "+" : ""}${r.score.toFixed(2)}` : ""}</span></div>
                 <ul className="mt-2 space-y-1 text-[12.5px] text-fg-dim">
                   {r.components.map((c) => <li key={c.name}><span className={c.score > 0.15 ? "text-up" : c.score < -0.15 ? "text-down" : "text-fg-faint"}>{c.score >= 0 ? "▲" : "▼"}</span> {c.text}</li>)}
                   {!r.components.length && <li>Data belum cukup.</li>}
@@ -57,19 +59,19 @@ export function IntelView() {
         </div>
       </Panel>
 
-      <Panel title="Temuan terhubung" meta={`${data.insights.length} temuan`}>
+      <Panel title="Temuan penting" meta={`${data.insights.length} temuan`}>
         <div className="space-y-3 p-4">
-          {data.insights.length ? data.insights.map((x) => <InsightCard key={x.id} x={x} />) : <Notice>Tidak ada konfluensi atau divergensi lintas pasar yang memenuhi aturan saat ini. Sistem tidak mengarang temuan.</Notice>}
+          {data.insights.length ? data.insights.map((x) => <InsightCard key={x.id} x={x} />) : <Notice>Saat ini tidak ada pola lintas pasar yang menonjol. Temuan hanya ditampilkan bila ada bukti yang cukup.</Notice>}
           {data.anomalies.length > 0 && (
             <div className="rounded-lg border border-warn/40 p-3">
-              <p className="text-[13px] font-medium text-warn">Anomali dan perhatian</p>
+              <p className="text-[13px] font-medium text-warn">Perlu diperhatikan</p>
               <ul className="mt-1 list-disc space-y-1 pl-4 text-[12.5px] text-fg-dim">{data.anomalies.map((a) => <li key={a}>{a}</li>)}</ul>
             </div>
           )}
         </div>
       </Panel>
 
-      <Panel title="Korelasi antar pasar" meta="return harian, tanggal sama">
+      <Panel title="Seberapa searah antar pasar" meta="korelasi harian">
         <div className="overflow-x-auto p-2">
           <table className="w-full text-left text-[13px]">
             <thead className="text-fg-faint"><tr>{["Pasangan", "30 hari", "90 hari", "180 hari", "Mendahului 1 hari", "Catatan"].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}</tr></thead>
@@ -81,11 +83,11 @@ export function IntelView() {
               {!data.correlations.length && <tr><td colSpan={6} className="px-2 py-3 text-fg-dim">Riwayat harga belum cukup untuk menghitung korelasi.</td></tr>}
             </tbody>
           </table>
-          <p className="px-2 py-2 text-[12px] text-fg-faint">Signifikan bila |r| melebihi 1,96/√n (≈95%). Korelasi yang tidak signifikan ditandai dan tidak boleh dibaca sebagai hubungan.</p>
+          <p className="px-2 py-2 text-[12px] text-fg-faint">Angka mendekati +1 berarti dua pasar cenderung naik-turun bersama, mendekati −1 berarti berlawanan, dan mendekati 0 berarti tidak berkaitan. Angka yang ditandai “tidak signifikan” belum cukup kuat dijadikan acuan.</p>
         </div>
       </Panel>
 
-      <Panel title="Kualitas data dan batasan">
+      <Panel title="Sumber dan kesegaran data">
         <div className="space-y-3 p-4">
           <div className="overflow-x-auto"><table className="w-full text-left text-[12.5px]"><tbody className="divide-y divide-line/70">
             {data.quality.map((q) => <tr key={q.name}><td className="px-2 py-1.5 font-medium">{q.name}</td><td className={`px-2 py-1.5 ${q.status === "segar" ? "text-up" : q.status === "usang" ? "text-warn" : "text-down"}`}>{q.status}</td><td className="px-2 py-1.5 font-mono text-fg-dim">{q.asOf ? wib(q.asOf) : "–"}</td><td className="px-2 py-1.5 text-fg-dim">{q.note}</td></tr>)}

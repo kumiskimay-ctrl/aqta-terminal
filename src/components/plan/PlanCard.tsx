@@ -55,12 +55,15 @@ function Ladder({ l, price }: { l: Levels; price: number }) {
   );
 }
 
-function Sizer({ l, market }: { l: Levels; market: "stock" | "crypto" }) {
+function Sizer({ l, market, liquidity }: { l: Levels; market: "stock" | "crypto"; liquidity: number | null }) {
   const [modal, setModal] = useLocal<string>(`aqta:plan:modal:${market}`, market === "stock" ? "50000000" : "1000");
   const [risk, setRisk] = useLocal<string>("aqta:plan:risk", "1");
   const lot = market === "stock" ? 100 : l.entryMid > 1000 ? 0.001 : l.entryMid > 10 ? 0.01 : 1;
   const r = useMemo(() => positionSize(Number(modal) || 0, Number(risk) || 0, l.entryMid, l.stop, lot, market === "stock" ? 0.004 : 0.001), [modal, risk, l, lot, market]);
   const unit = market === "stock" ? "Rp" : "$";
+  // batas aman: posisi tidak lebih dari 1% nilai transaksi harian agar bisa keluar tanpa menggeser harga
+  const cap = liquidity && liquidity > 0 ? liquidity * 0.01 : null;
+  const overCap = !!(cap && r && r.cost > cap);
   const money = (x: number) => `${unit}${Math.round(x).toLocaleString("id-ID")}`;
   return (
     <div className="rounded-xl bg-canvas/50 p-3">
@@ -74,6 +77,62 @@ function Sizer({ l, market }: { l: Levels; market: "stock" | "crypto" }) {
           Beli <b className="text-fg">{market === "stock" ? `${(r.qty / 100).toLocaleString("id-ID")} lot (${r.qty.toLocaleString("id-ID")} lembar)` : `${r.qty.toLocaleString("id-ID", { maximumFractionDigits: 4 })} unit`}</b> di sekitar {priceFmt(l.entryMid)}. Modal terpakai {money(r.cost)}. Kalau kena stop, rugi sekitar <b className="text-down">{money(r.maxLoss)}</b>{r.capped ? " (dibatasi oleh modal)" : ""}.
         </p>
       ) : <p className="mt-2 text-[12.5px] text-fg-faint">Isi modal dan risiko untuk melihat jumlah yang sesuai.</p>}
+      {cap != null && <p className={`mt-1.5 text-[11.5px] leading-snug ${overCap ? "text-warn" : "text-fg-faint"}`}>Batas aman karena likuiditas: sekitar {money(cap)} (1% nilai transaksi harian).{overCap ? " Posisi di atas terlalu besar untuk pasar ini; kecilkan atau cicil beberapa hari." : ""}</p>}
+    </div>
+  );
+}
+
+const GROUP_COLOR: Record<string, string> = { Teknikal: "bg-tick", Fundamental: "bg-up", "Arus & pelaku": "bg-warn", "Struktur & risiko": "bg-down", Pasar: "bg-fg-dim", Derivatif: "bg-warn" };
+const GROUP_ORDER = ["Fundamental", "Teknikal", "Arus & pelaku", "Pasar", "Derivatif", "Struktur & risiko"];
+
+/** Bukti dikelompokkan, dengan komposisi skor menurut gaya yang dipilih. */
+function Evidence({ p, style }: { p: Plan; style: Style }) {
+  const mix = p.mix[style];
+  const groups = [...new Set(p.factors.map((f) => f.group ?? "Lainnya"))].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
+  return (
+    <div className="rounded-xl bg-canvas/50 p-3">
+      <div className="mb-1 text-[12.5px] font-medium">Kenapa sinyal ini? <span className="font-normal text-fg-dim">Bobot menyesuaikan gaya {STYLE_INFO[style].label.toLowerCase()}</span></div>
+      <div className="mb-3 flex h-2 overflow-hidden rounded-full bg-raised" role="img" aria-label="Komposisi bobot skor">
+        {mix.map((m) => <span key={m.group} className={GROUP_COLOR[m.group] ?? "bg-fg-dim"} style={{ width: `${m.share * 100}%` }} title={`${m.group}: ${(m.share * 100).toFixed(0)}% bobot`} />)}
+      </div>
+      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+        {mix.map((m) => <span key={m.group} className="inline-flex items-center gap-1 text-fg-dim"><i className={`inline-block h-2 w-2 rounded-sm ${GROUP_COLOR[m.group] ?? "bg-fg-dim"}`} />{m.group} {(m.share * 100).toFixed(0)}% <b className={m.score > 0.15 ? "text-up" : m.score < -0.15 ? "text-down" : "text-fg-dim"}>{m.score > 0.15 ? "naik" : m.score < -0.15 ? "turun" : "netral"}</b></span>)}
+      </div>
+      {groups.map((g) => (
+        <div key={g} className="mb-2.5 last:mb-0">
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{g}</div>
+          <ul className="flex flex-col gap-1.5">
+            {p.factors.filter((f) => (f.group ?? "Lainnya") === g).map((f) => (
+              <li key={f.key} className="flex items-start gap-2 text-[12px]">
+                <span className={`mt-0.5 w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${f.score > 0.15 ? "bg-up/15 text-up" : f.score < -0.15 ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{f.score > 0.15 ? "Naik" : f.score < -0.15 ? "Turun" : "Netral"}</span>
+                <span><b className="text-fg">{f.label}.</b> <span className="text-fg-dim">{f.note}</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="mt-2 text-[11.5px] text-fg-faint">Support: {p.support.length ? p.support.map(priceFmt).join(", ") : "–"} · Resistance: {p.resistance.length ? p.resistance.map(priceFmt).join(", ") : "–"}</p>
+    </div>
+  );
+}
+
+/** Sorotan di luar skor: peringatan, hal baik, dan konteks khusus (likuiditas, struktur pemilik, kualitas laporan, derivatif). */
+function Highlights({ p }: { p: Plan }) {
+  if (!p.notes.length) return null;
+  const order = { warn: 0, good: 1, info: 2 } as const;
+  const notes = [...p.notes].sort((a, b) => order[a.tone] - order[b.tone]);
+  return (
+    <div className="rounded-2xl border border-line bg-surface/70 p-4">
+      <div className="mb-2 text-[12.5px] font-medium">Sorotan dan peringatan <span className="font-normal text-fg-dim">· di luar angka skor, tetap perlu dibaca</span></div>
+      <ul className="flex flex-col gap-2">
+        {notes.map((n, i) => (
+          <li key={i} className="flex items-start gap-2 text-[12.5px] leading-snug">
+            <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-semibold ${n.tone === "warn" ? "bg-warn/15 text-warn" : n.tone === "good" ? "bg-up/15 text-up" : "bg-raised text-fg-dim"}`}>{n.tone === "warn" ? "Waspada" : n.tone === "good" ? "Positif" : "Info"}</span>
+            <span className="text-fg-dim"><span className="text-fg-faint">{n.group} · </span>{n.text}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] leading-snug text-fg-faint">Faktor non-teknikal memberi konteks dan penahan risiko. Di uji historis kami belum ada aturan yang terbukti punya edge, jadi anggap ini alat bantu menimbang, bukan jaminan.</p>
     </div>
   );
 }
@@ -124,20 +183,10 @@ export function PlanView({ data, style }: { data: PlanData; style: Style }) {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Sizer l={l} market={data.market} />
-        <div className="rounded-xl bg-canvas/50 p-3">
-          <div className="mb-2 text-[12.5px] font-medium">Kenapa sinyal ini?</div>
-          <ul className="flex flex-col gap-1.5">
-            {p.factors.map((f) => (
-              <li key={f.key} className="flex items-start gap-2 text-[12px]">
-                <span className={`mt-0.5 w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${f.score > 0.15 ? "bg-up/15 text-up" : f.score < -0.15 ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{f.score > 0.15 ? "Naik" : f.score < -0.15 ? "Turun" : "Netral"}</span>
-                <span><b className="text-fg">{f.label}.</b> <span className="text-fg-dim">{f.note}</span></span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[11.5px] text-fg-faint">Support: {p.support.length ? p.support.map(priceFmt).join(", ") : "–"} · Resistance: {p.resistance.length ? p.resistance.map(priceFmt).join(", ") : "–"}</p>
-        </div>
+        <Sizer l={l} market={data.market} liquidity={p.liquidity} />
+        <Evidence p={p} style={style} />
       </div>
+      <Highlights p={p} />
       {p.limited && <Notice>Riwayat harga baru {p.bars} hari, jadi EMA200 dan keyakinan sinyal terbatas.</Notice>}
       <p className="px-1 text-[11.5px] leading-snug text-fg-faint">Rencana dihitung otomatis dari harga, volume, dan arus pelaku. Bukan saran investasi dan tidak menjamin hasil. Tentukan ukuran posisi sendiri dan patuhi stop loss.</p>
     </div>

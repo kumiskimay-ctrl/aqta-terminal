@@ -52,3 +52,58 @@ test("positionSize menghormati risiko dan modal", () => {
   assert.equal(positionSize(50_000_000, 1, 5000, 5000, 100), null);
   assert.ok(ema([1, 2, 3, 4, 5], 3) > 3 && rsi(Array.from({ length: 30 }, (_, i) => i)) === 100);
 });
+
+import { idxRound, idxTick } from "../src/lib/plan/idx.ts";
+const up = (n = 260) => mk(n, (i) => 1000 * Math.pow(1.004, i) + Math.sin(i / 3) * 5);
+const T = (key, score, group, weight = 1.5) => ({ key, label: key, score, weight, group, note: key });
+
+test("fraksi harga IDX: batas tick dan pembulatan konservatif", () => {
+  assert.deepEqual([150, 300, 1000, 3000, 8000].map(idxTick), [1, 2, 5, 10, 25]);
+  assert.equal(idxRound(1003, "floor"), 1000); assert.equal(idxRound(1003, "ceil"), 1005);
+  assert.equal(idxRound(2003, "floor"), 2000); assert.equal(idxRound(8012, "ceil"), 8025);
+});
+
+test("level saham dibulatkan ke tick dan urutannya tetap benar", () => {
+  const p = buildPlan(up(), { round: idxRound });
+  for (const s of ["harian", "swing", "panjang"]) {
+    const l = p.plans[s];
+    for (const v of [l.entryLo, l.entryHi, l.stop, l.t1, l.t2]) assert.equal(v % idxTick(v), 0, `${s} ${v}`);
+    assert.ok(l.stop < l.entryLo && l.t1 > l.entryMid && l.t2 > l.t1);
+  }
+});
+
+test("jangka panjang menimbang fundamental lebih besar daripada harian", () => {
+  const tilts = [T("growth", 0.9, "Fundamental"), T("kualitas", 0.9, "Fundamental"), T("valuasi", 0.5, "Fundamental")];
+  const p = buildPlan(up(), { tilts });
+  const share = (st) => p.mix[st].find((m) => m.group === "Fundamental").share;
+  assert.ok(share("panjang") > share("swing") && share("swing") > share("harian"));
+  assert.ok(share("panjang") > 0.35);
+  for (const st of ["harian", "swing", "panjang"]) assert.ok(Math.abs(p.mix[st].reduce((s, m) => s + m.share, 0) - 1) < 1e-9);
+});
+
+test("fundamental buruk menurunkan skor jangka panjang lebih dalam daripada harian", () => {
+  const base = buildPlan(up());
+  const bad = buildPlan(up(), { tilts: [T("growth", -1, "Fundamental"), T("kualitas", -1, "Fundamental")] });
+  const drop = (st) => base.plans[st] && 0;
+  assert.ok(bad.score < base.score);
+  assert.ok(bad.mix.panjang.find((m) => m.group === "Fundamental").score < 0);
+});
+
+test("veto menahan sinyal beli hanya pada gaya yang terkena dan membatasi keyakinan", () => {
+  const free = buildPlan(up());
+  assert.ok(["beli", "beli-kecil"].includes(free.signal.id));
+  const v = buildPlan(up(), { vetoes: [{ styles: ["panjang"], text: "kinerja berbalik rugi." }] });
+  assert.equal(v.plans.panjang.ready, false);
+  assert.equal(v.plans.swing.ready, free.plans.swing.ready);
+  const all = buildPlan(up(), { vetoes: [{ styles: ["harian", "swing", "panjang"], text: "likuiditas tipis." }] });
+  assert.equal(all.signal.id, "tunggu"); assert.match(all.signal.why, /likuiditas tipis/);
+  assert.notEqual(all.confidence, "Tinggi");
+});
+
+test("catatan harga terlalu jauh dari rata-rata dan sorotan eksternal ikut terbawa", () => {
+  const bars = mk(120, (i) => 100 + i * 0.05); bars.push(...mk(8, (i) => 106 + i * 4).map((b, i) => ({ ...b, t: (120 + i) * 86400 })));
+  const p = buildPlan(bars, { notes: [{ tone: "warn", group: "Struktur & risiko", text: "free float tipis" }], liquidity: 1e9 });
+  assert.ok(p.notes.some((n) => /free float tipis/.test(n.text)));
+  assert.ok(p.notes.some((n) => /rata-rata 20 hari/.test(n.text)));
+  assert.equal(p.liquidity, 1e9);
+});

@@ -44,7 +44,7 @@ export const NAV: NavCategory[] = [
     desc: "Titik awal: ringkasan pasar hari ini dan peta semua fitur.",
     entries: [
       L("dashboard", "Dashboard", "/", LayoutDashboard, "Watchlist, chart, berita, penggerak pasar"),
-      L("plan", "Sinyal & Trade Plan", "/plan", Crosshair, "Outlook, sinyal, dan rencana masuk, stop, target untuk kripto dan saham"),
+      L("plan", "Sinyal & Trade Plan", "/plan", Crosshair, "Outlook, sinyal, dan rencana masuk, stop, target untuk kripto, menimbang funding, open interest, sentimen, dan arah BTC"),
       L("fitur", "Peta Fitur", "/fitur", BookOpen, "Semua alat dikelompokkan per tujuan, dengan penjelasan singkat"),
     ],
   },
@@ -212,7 +212,7 @@ export const STOCKS_NAV: NavCategory[] = [
     desc: "Titik awal: gambaran pasar hari ini, peta fitur, dan status data.",
     entries: [
       L("s-home", "Ringkasan", "/stocks?tab=ringkasan", LayoutDashboard, "Indeks, saham paling bergerak, sektor, dan arus asing dalam satu layar"),
-      L("s-plan", "Sinyal & Trade Plan", "/stocks?tab=plan", Crosshair, "Outlook, sinyal beli atau tunggu, dan rencana masuk, stop, target untuk saham dan kripto"),
+      L("s-plan", "Sinyal & Trade Plan", "/stocks?tab=plan", Crosshair, "Outlook, sinyal, dan rencana masuk, stop, target untuk saham: teknikal, arus pelaku, laporan keuangan, valuasi, struktur pemilik, dan likuiditas"),
       L("s-fitur", "Peta Fitur", "/fitur?eco=stocks", BookOpen, "Semua alat dikelompokkan per tujuan, dengan penjelasan singkat"),
       L("s-modules", "Status modul & data", "/stocks?tab=modul", ClipboardList, "Modul mana yang sudah penuh, dan dari mana datanya"),
     ],

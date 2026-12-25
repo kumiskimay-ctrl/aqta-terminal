@@ -7,8 +7,10 @@ export interface BoardRow {
   signal: { id: SignalId; label: string };
   plans: Record<Style, Pick<Levels, "dir" | "ready" | "entryLo" | "entryHi" | "stop" | "t1" | "rr1" | "riskPct" | "gain1Pct" | "quality">>;
   rsi: number | null; approx: boolean;
+  /** jumlah peringatan (likuiditas tipis, free float tipis, utang tinggi, dll) dan teks pertama untuk tooltip */
+  warns: number; warnText: string | null;
 }
 export function toRow(symbol: string, p: Plan, sector?: string | null): BoardRow {
   const pick = (l: Levels) => ({ dir: l.dir, ready: l.ready, entryLo: l.entryLo, entryHi: l.entryHi, stop: l.stop, t1: l.t1, rr1: l.rr1, riskPct: l.riskPct, gain1Pct: l.gain1Pct, quality: l.quality });
-  return { symbol, sector, price: p.price, score: p.score, bias: p.bias, confidence: p.confidence, signal: { id: p.signal.id, label: p.signal.label }, plans: { harian: pick(p.plans.harian), swing: pick(p.plans.swing), panjang: pick(p.plans.panjang) }, rsi: p.rsi, approx: p.approx };
+  return { symbol, sector, price: p.price, score: p.score, bias: p.bias, confidence: p.confidence, signal: { id: p.signal.id, label: p.signal.label }, plans: { harian: pick(p.plans.harian), swing: pick(p.plans.swing), panjang: pick(p.plans.panjang) }, rsi: p.rsi, approx: p.approx, warns: p.notes.filter((n) => n.tone === "warn").length, warnText: p.notes.find((n) => n.tone === "warn")?.text ?? null };
 }

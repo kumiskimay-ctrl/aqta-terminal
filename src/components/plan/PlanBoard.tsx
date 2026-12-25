@@ -65,7 +65,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
                   return (
                     <tr key={r.symbol} onClick={() => setSel(r.symbol)} className={`cursor-pointer hover:bg-raised/40 ${sel === r.symbol ? "bg-tick/10" : ""}`}>
                       <td className="px-3 py-2 font-mono text-[11px] text-fg-faint">{i + 1}</td>
-                      <td className="px-3 py-2"><div className="font-semibold">{r.symbol}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
+                      <td className="px-3 py-2"><div className="flex items-center gap-1.5 font-semibold">{r.symbol}{r.warns > 0 && <span title={r.warnText ?? ""} className="rounded bg-warn/15 px-1 text-[10px] font-semibold text-warn">⚠ {r.warns}</span>}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
                       <td className="px-3 py-2"><SignalChip id={r.signal.id} label={r.signal.label} /></td>
                       <td className="px-3 py-2"><div className={`text-[12.5px] font-medium ${r.bias === "Naik" ? "text-up" : r.bias === "Turun" ? "text-down" : "text-warn"}`}>{r.bias} <span className="font-normal text-fg-faint">· {r.confidence.toLowerCase()}</span></div><div className="mt-1 h-1 w-24 rounded-full bg-raised"><div className={`h-1 rounded-full ${r.score >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.min(100, Math.abs(r.score))}%` }} /></div></td>
                       <td className="px-3 py-2 font-mono">{priceFmt(r.price)}</td>

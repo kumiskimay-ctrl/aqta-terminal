@@ -130,7 +130,7 @@ function StocksInner() {
       {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
       {tab === "saham" && <StockHub />}
-      {tab === "plan" && <PlanBoard initialMarket="stock" onOpenStock={(c) => router.push(`/stocks?tab=saham&kode=${c}`)} />}
+      {tab === "plan" && <PlanBoard initialMarket="stock" lockMarket onOpenStock={(c) => router.push(`/stocks?tab=saham&kode=${c}`)} />}
       {tab === "volume" && <VolumeView />}
       {tab === "arus" && <FlowView />}
       {tab === "broker" && <BrokerView />}

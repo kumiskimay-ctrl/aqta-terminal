@@ -107,3 +107,52 @@ test("catatan harga terlalu jauh dari rata-rata dan sorotan eksternal ikut terba
   assert.ok(p.notes.some((n) => /rata-rata 20 hari/.test(n.text)));
   assert.equal(p.liquidity, 1e9);
 });
+
+/* ───── gaya berbeda benar-benar menganalisis hal berbeda ───── */
+function series(segs, start = 100) {
+  // segs: [jumlahHari, perubahanHarian]; derau deterministik kecil
+  const out = []; let c = start, k = 0;
+  for (const [n, d] of segs) for (let i = 0; i < n; i++, k++) {
+    const noise = Math.sin(k * 1.7) * 0.004;
+    const o = c; c = c * (1 + d + noise);
+    out.push({ t: 1_700_000_000 + k * 86400, o, h: Math.max(o, c) * 1.006, l: Math.min(o, c) * 0.994, c, v: 1000 + (k % 7) * 50 });
+  }
+  return out;
+}
+
+test("tren naik panjang lalu koreksi 4 hari: harian lemah, jangka panjang kuat", () => {
+  const p = buildPlan(series([[290, 0.004], [4, -0.035]]));
+  assert.ok(p.byStyle.panjang.score > p.byStyle.harian.score + 20, `panjang ${p.byStyle.panjang.score} vs harian ${p.byStyle.harian.score}`);
+  assert.ok(p.byStyle.panjang.score > 15);
+  assert.ok(p.byStyle.harian.score < p.byStyle.panjang.score);
+});
+
+test("tren turun panjang lalu pantulan 4 hari: harian lebih kuat dari jangka panjang", () => {
+  const p = buildPlan(series([[290, -0.004], [4, 0.035]], 300));
+  assert.ok(p.byStyle.harian.score > p.byStyle.panjang.score + 20, `harian ${p.byStyle.harian.score} vs panjang ${p.byStyle.panjang.score}`);
+  assert.ok(p.byStyle.panjang.score < 0);
+});
+
+test("faktor teknikal tiap gaya berbeda dan punya label sendiri", () => {
+  const p = buildPlan(series([[300, 0.003]]));
+  const lab = (st) => p.byStyle[st].factors.find((f) => f.key === "tren").label;
+  assert.equal(new Set([lab("harian"), lab("swing"), lab("panjang")]).size, 3);
+  assert.equal(p.score, p.byStyle.swing.score);
+  assert.equal(p.signal.id, p.byStyle.swing.signal.id);
+});
+
+test("sinyal beli hanya keluar bila untung banding rugi sepadan", () => {
+  for (const segs of [[[300, 0.003]], [[250, 0.002], [50, 0.01]], [[200, -0.002], [100, 0.004]]]) {
+    const p = buildPlan(series(segs));
+    for (const st of ["harian", "swing", "panjang"]) {
+      const v = p.byStyle[st], l = p.plans[st];
+      if (l.dir === "long" && (v.signal.id === "beli" || v.signal.id === "beli-kecil")) assert.ok(l.rr1 >= 1.2, `${st} rr ${l.rr1}`);
+    }
+  }
+});
+
+test("rencana harian siap masuk tidak lagi selalu 1:1", () => {
+  const p = buildPlan(series([[300, 0.003]]));
+  const l = p.plans.harian;
+  if (l.ready) assert.ok(l.rr1 >= 1.2, `rr ${l.rr1}`);
+});

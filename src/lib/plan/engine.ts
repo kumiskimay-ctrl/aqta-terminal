@@ -8,9 +8,9 @@ export interface Bar { t: number; o: number; h: number; l: number; c: number; v:
 export type Style = "harian" | "swing" | "panjang";
 export const STYLES: Style[] = ["harian", "swing", "panjang"];
 export const STYLE_INFO: Record<Style, { label: string; horizon: string; desc: string }> = {
-  harian: { label: "Harian", horizon: "1 sampai 3 hari", desc: "Cepat masuk dan keluar. Stop ketat, target dekat." },
-  swing: { label: "Swing", horizon: "1 sampai 4 minggu", desc: "Mengikuti satu gelombang naik atau turun. Seimbang antara risiko dan hasil." },
-  panjang: { label: "Jangka panjang", horizon: "3 sampai 12 bulan", desc: "Mengumpulkan bertahap, stop longgar, target jauh." },
+  harian: { label: "Harian", horizon: "1 sampai 3 hari", desc: "Cepat masuk dan keluar. Membaca rata-rata cepat (EMA5/10), momentum 3 hari, dan RSI 7. Stop ketat, target dekat." },
+  swing: { label: "Swing", horizon: "1 sampai 4 minggu", desc: "Mengikuti satu gelombang naik atau turun. Membaca EMA20/50/200, momentum 20 hari, dan rentang 20 hari." },
+  panjang: { label: "Jangka panjang", horizon: "3 sampai 12 bulan", desc: "Mengumpulkan bertahap. Membaca EMA50/200, momentum 3 sampai 12 bulan, RSI mingguan, dan rentang 250 hari; fundamental paling berbobot. Stop longgar, target jauh." },
 };
 
 /** group: kelompok bukti (Teknikal, Fundamental, Arus & pelaku, Struktur & risiko, Pasar, Derivatif) untuk komposisi skor. */
@@ -34,12 +34,20 @@ export interface Levels {
   quality: "Bagus" | "Cukup" | "Kurang";
   horizon: string;
 }
+/** Pandangan lengkap untuk satu gaya: tiap gaya punya faktor teknikal, skor, sinyal, dan keyakinan sendiri. */
+export interface StyleView {
+  score: number; bias: "Naik" | "Turun" | "Sideways"; confidence: "Rendah" | "Sedang" | "Tinggi";
+  headline: string; signal: { id: SignalId; label: string; why: string };
+  factors: Factor[];
+}
 export interface Plan {
   price: number; atr: number; atrPct: number; bars: number; limited: boolean; approx: boolean;
   score: number; bias: "Naik" | "Turun" | "Sideways"; confidence: "Rendah" | "Sedang" | "Tinggi";
   headline: string;
   signal: { id: SignalId; label: string; why: string };
   factors: Factor[];
+  /** Pandangan per gaya (harian, swing, jangka panjang). Kolom di atas (score, bias, signal, dst) adalah milik swing. */
+  byStyle: Record<Style, StyleView>;
   support: number[]; resistance: number[];
   rsi: number | null; ema20: number | null; ema50: number | null; ema200: number | null;
   plans: Record<Style, Levels>;
@@ -84,8 +92,8 @@ export function atr(b: Bar[], n = 14, approx = false): number {
 }
 
 /** Level support dan resistance dari pivot (puncak dan lembah lokal) yang digabung bila berdekatan. */
-export function levels(b: Bar[], price: number, a: number): { support: number[]; resistance: number[] } {
-  const w = 3, from = Math.max(w, b.length - 180);
+export function levels(b: Bar[], price: number, a: number, w = 3, span = 180): { support: number[]; resistance: number[] } {
+  const from = Math.max(w, b.length - span);
   const piv: number[] = [];
   for (let i = from; i < b.length - w; i++) {
     const hi = b[i].h, lo = b[i].l;
@@ -110,12 +118,12 @@ const W: Record<Style, Record<string, number>> = {
   panjang: { tren: 1.6, momentum: 0.6, struktur: 0.8, volume: 0.6, jenuh: 0.6, arus: 0.6, asing: 0.8, pemegang: 1.2, relatif: 0.8, valuasi: 2, growth: 2.4, kualitas: 2.2, risiko: 1, pemilik: 1.4, funding: 0.3, oi: 0.3, taker: 0.2, sentimen: 1.2, relbtc: 1, pasar: 1 },
 };
 const CFG: Record<Style, { kStop: number; m1: number; m2: number }> = {
-  harian: { kStop: 0.6, m1: 1.0, m2: 1.8 },
+  harian: { kStop: 0.5, m1: 1.3, m2: 2.2 },
   swing: { kStop: 1.0, m1: 2.0, m2: 3.5 },
   panjang: { kStop: 2.5, m1: 5, m2: 9 },
 };
 
-function factorsOf(b: Bar[], a: number, approx: boolean): Factor[] {
+function techSwing(b: Bar[], a: number, approx: boolean): Factor[] {
   const c = b.map((x) => x.c), p = c[c.length - 1], n = c.length;
   const out: Factor[] = [];
   const e20 = ema(c, 20), e50 = ema(c, 50), e200 = ema(c, 200);
@@ -152,6 +160,79 @@ function factorsOf(b: Bar[], a: number, approx: boolean): Factor[] {
     }
   }
   return out.map((x) => ({ ...x, group: "Teknikal" }));
+}
+
+const grp = (f: Factor[]): Factor[] => f.map((x) => ({ ...x, group: "Teknikal" }));
+const rng = (b: Bar[], n: number) => ({ hi: Math.max(...b.slice(-n).map((x) => x.h)), lo: Math.min(...b.slice(-n).map((x) => x.l)) });
+
+/** Teknikal untuk gaya harian (1 sampai 3 hari): rata-rata cepat, momentum 3 hari, RSI(7), rentang 8 hari. */
+function techShort(b: Bar[], a: number, approx: boolean): Factor[] {
+  const c = b.map((x) => x.c), p = c[c.length - 1], n = c.length;
+  const out: Factor[] = [];
+  const e5 = ema(c, 5), e10 = ema(c, 10), e20 = ema(c, 20);
+  const parts: number[] = [], notes: string[] = [];
+  for (const [e, name] of [[e5, "EMA5"], [e10, "EMA10"], [e20, "EMA20"]] as const) if (e != null) { parts.push(p > e ? 1 : -1); notes.push(`${p > e ? "di atas" : "di bawah"} ${name}`); }
+  if (e5 != null && e10 != null) { parts.push(e5 > e10 ? 1 : -1); notes.push(e5 > e10 ? "EMA5 di atas EMA10" : "EMA5 di bawah EMA10"); }
+  if (parts.length) out.push({ key: "tren", label: "Tren jangka pendek", score: mean(parts), weight: 3, note: `Harga ${notes.join(", ")}.` });
+  if (n > 8) {
+    const roc = (p / c[n - 4] - 1) * 100, atrPct = (a / p) * 100, r = rsi(c, 7);
+    const m = 0.65 * Math.tanh(roc / Math.max(atrPct * 1.5, 0.5)) + 0.35 * (r == null ? 0 : clamp((r - 50) / 25));
+    out.push({ key: "momentum", label: "Momentum 3 hari", score: clamp(m), weight: 2, note: `Harga ${roc >= 0 ? "naik" : "turun"} ${Math.abs(roc).toFixed(1)}% dalam 3 hari${r == null ? "" : `, RSI(7) ${r.toFixed(0)}`}.` });
+    if (r != null) {
+      const sc = r > 85 ? -clamp((r - 85) / 10) : r < 15 ? clamp((15 - r) / 10) : 0;
+      out.push({ key: "jenuh", label: "Jenuh beli atau jual (cepat)", score: sc, weight: 1, note: r > 85 ? "Naik terlalu cepat dalam beberapa hari: rawan pantulan turun, jangan mengejar." : r < 15 ? "Turun terlalu cepat: peluang pantulan jangka pendek." : "Belum jenuh dalam hitungan hari." });
+    }
+  }
+  if (n >= 12) {
+    const { hi, lo } = rng(b, 8), loc = hi > lo ? clamp(((p - lo) / (hi - lo)) * 2 - 1) : 0;
+    const prev = b.slice(-11, -1), brk = p > Math.max(...prev.map((x) => x.h)) ? 1 : p < Math.min(...prev.map((x) => x.l)) ? -1 : 0;
+    out.push({ key: "struktur", label: "Posisi di rentang 8 hari", score: clamp(0.6 * loc + 0.4 * brk), weight: 1.5, note: brk > 0 ? "Menembus puncak 10 hari." : brk < 0 ? "Menembus bawah 10 hari." : loc > 0.4 ? "Dekat puncak rentang 8 hari." : loc < -0.4 ? "Dekat dasar rentang 8 hari." : "Di tengah rentang 8 hari." });
+  }
+  if (!approx && n >= 25) {
+    const v3 = mean(b.slice(-3).map((x) => x.v)), v20 = mean(b.slice(-20).map((x) => x.v)), ret = p / c[n - 4] - 1;
+    if (v20 > 0 && v3 > 0) out.push({ key: "volume", label: "Volume 3 hari", score: clamp(Math.tanh(Math.log(v3 / v20) * 2) * Math.sign(ret)), weight: 1, note: `Volume 3 hari ${v3 >= v20 ? "lebih besar" : "lebih kecil"} ${Math.abs((v3 / v20 - 1) * 100).toFixed(0)}% dari rata-rata 20 hari, ${ret >= 0 ? "saat harga naik" : "saat harga turun"}.` });
+  }
+  return grp(out);
+}
+
+/** Teknikal untuk jangka panjang (3 sampai 12 bulan): EMA50/200 dan arah EMA200, momentum 90 sampai 250 hari, RSI mingguan, rentang 250 hari. */
+function techLong(b: Bar[], a: number, approx: boolean): Factor[] {
+  const c = b.map((x) => x.c), p = c[c.length - 1], n = c.length;
+  const out: Factor[] = [];
+  const e50 = ema(c, 50), e100 = ema(c, 100), e200 = ema(c, 200);
+  const parts: number[] = [], notes: string[] = [];
+  for (const [e, name] of [[e50, "EMA50"], [e100, "EMA100"], [e200, "EMA200"]] as const) if (e != null) { parts.push(p > e ? 1 : -1); notes.push(`${p > e ? "di atas" : "di bawah"} ${name}`); }
+  const slow = e200 ?? e100;
+  if (e50 != null && slow != null) { parts.push(e50 > slow ? 1 : -1); notes.push(e50 > slow ? `EMA50 di atas ${e200 != null ? "EMA200" : "EMA100"}` : `EMA50 di bawah ${e200 != null ? "EMA200" : "EMA100"}`); }
+  if (e200 != null && n >= 225) { const before = ema(c.slice(0, n - 20), 200); if (before != null) { parts.push(e200 > before ? 1 : -1); notes.push(e200 > before ? "EMA200 menanjak" : "EMA200 menurun"); } }
+  if (parts.length) out.push({ key: "tren", label: "Tren jangka panjang", score: mean(parts), weight: 3, note: `Harga ${notes.join(", ")}.` });
+  const hs = [90, 180, 250].filter((h) => n > h + 1);
+  if (hs.length) {
+    const atrPct = (a / p) * 100;
+    const rocs = hs.map((h) => (p / c[n - 1 - h] - 1) * 100);
+    const m = mean(hs.map((h, i) => Math.tanh(rocs[i] / Math.max(atrPct * Math.sqrt(h) * 1.2, 5))));
+    out.push({ key: "momentum", label: "Momentum berbulan-bulan", score: clamp(m), weight: 2, note: `Harga ${hs.map((h, i) => `${rocs[i] >= 0 ? "naik" : "turun"} ${Math.abs(rocs[i]).toFixed(0)}% dalam ${h} hari`).join(", ")}.` });
+  }
+  const wc = c.filter((_, i) => (n - 1 - i) % 5 === 0), wr = wc.length >= 16 ? rsi(wc, 14) : null;
+  if (wr != null) {
+    const sc = wr > 75 ? -clamp((wr - 75) / 15) : wr < 30 ? clamp((30 - wr) / 15) : 0;
+    out.push({ key: "jenuh", label: "Jenuh beli atau jual (mingguan)", score: sc, weight: 1, note: wr > 75 ? `RSI mingguan ${wr.toFixed(0)}: sudah panas untuk hitungan bulan, rawan koreksi besar.` : wr < 30 ? `RSI mingguan ${wr.toFixed(0)}: sudah sangat tertekan, peluang pemulihan bertahap bila tren membaik.` : `RSI mingguan ${wr.toFixed(0)}: belum ekstrem.` });
+  }
+  if (n >= 60) {
+    const L = Math.min(n, 250), { hi, lo } = rng(b, L), loc = hi > lo ? clamp(((p - lo) / (hi - lo)) * 2 - 1) : 0;
+    const prev = b.slice(-L, -1), brk = p > Math.max(...prev.map((x) => x.h)) ? 1 : p < Math.min(...prev.map((x) => x.l)) ? -1 : 0;
+    const dd = (p / hi - 1) * 100;
+    out.push({ key: "struktur", label: `Posisi di rentang ${L} hari`, score: clamp(0.6 * loc + 0.4 * brk), weight: 1.5, note: brk > 0 ? `Menembus puncak ${L} hari: tren besar menguat.` : brk < 0 ? `Menembus dasar ${L} hari: tren besar melemah.` : `${dd <= -0.5 ? `Sekitar ${Math.abs(dd).toFixed(0)}% di bawah puncak ${L} hari. ` : ""}${loc > 0.4 ? "Di bagian atas rentang." : loc < -0.4 ? "Di bagian bawah rentang." : "Di tengah rentang."}` });
+  }
+  if (!approx && n >= 70) {
+    const v20 = mean(b.slice(-20).map((x) => x.v)), v60 = mean(b.slice(-60).map((x) => x.v)), ret = p / c[n - 21] - 1;
+    if (v60 > 0 && v20 > 0) out.push({ key: "volume", label: "Minat pasar (volume 20 vs 60 hari)", score: clamp(Math.tanh(Math.log(v20 / v60) * 2) * Math.sign(ret)), weight: 1, note: `Volume 20 hari ${v20 >= v60 ? "lebih besar" : "lebih kecil"} ${Math.abs((v20 / v60 - 1) * 100).toFixed(0)}% dari rata-rata 60 hari, ${ret >= 0 ? "saat harga naik" : "saat harga turun"}.` });
+  }
+  return grp(out);
+}
+
+function factorsOf(b: Bar[], a: number, approx: boolean, style: Style): Factor[] {
+  return style === "harian" ? techShort(b, a, approx) : style === "panjang" ? techLong(b, a, approx) : techSwing(b, a, approx);
 }
 
 const fmtP = (x: number) => (x >= 100 ? Math.round(x).toLocaleString("id-ID") : x >= 1 ? x.toFixed(2) : x.toPrecision(3));
@@ -229,45 +310,56 @@ export function buildPlan(bars: Bar[], opts: BuildOpts = {}): Plan | null {
   const b = bars.filter((x) => Number.isFinite(x.c) && x.c > 0);
   if (b.length < 30) return null;
   const approx = !!opts.approx, tilts = opts.tilts ?? [];
-  const p = b[b.length - 1].c, a = Math.max(atr(b, 14, approx), p * 0.002);
-  const f = factorsOf(b, a, approx);
-  const lv = levels(b, p, a);
-  const e20 = ema(b.map((x) => x.c), 20), e50 = ema(b.map((x) => x.c), 50), e200 = ema(b.map((x) => x.c), 200);
-  const r = rsi(b.map((x) => x.c));
-  const scores: Record<Style, number> = { harian: scoreOf(f, tilts, "harian"), swing: scoreOf(f, tilts, "swing"), panjang: scoreOf(f, tilts, "panjang") };
-  const score = scores.swing;
-  const all = [...f, ...tilts];
-  const agree = all.filter((x) => Math.abs(x.score) >= 0.15 && Math.sign(x.score) === Math.sign(score)).length / Math.max(1, all.filter((x) => Math.abs(x.score) >= 0.15).length);
+  const closes = b.map((x) => x.c);
+  const p = closes[closes.length - 1], a = Math.max(atr(b, 14, approx), p * 0.002);
+  const fBy = { harian: factorsOf(b, a, approx, "harian"), swing: factorsOf(b, a, approx, "swing"), panjang: factorsOf(b, a, approx, "panjang") } as Record<Style, Factor[]>;
+  // support dan resistance dengan jendela sesuai gaya: dekat untuk harian, bulanan untuk swing, berbulan-bulan untuk jangka panjang
+  const lvBy = { harian: levels(b, p, a, 2, 40), swing: levels(b, p, a), panjang: levels(b, p, a, 7, 400) } as Record<Style, ReturnType<typeof levels>>;
+  const e20 = ema(closes, 20), e50 = ema(closes, 50), e200 = ema(closes, 200);
+  const r = rsi(closes);
+  const weeklyRsi = (() => { const wc = closes.filter((_, i) => (closes.length - 1 - i) % 5 === 0); return wc.length >= 16 ? rsi(wc, 14) : null; })();
+  const hot: Record<Style, boolean> = { harian: (rsi(closes, 7) ?? 0) > 85, swing: (r ?? 0) > 78, panjang: (weeklyRsi ?? r ?? 0) > 75 };
   const limited = b.length < 120;
-  let confidence: Plan["confidence"] = Math.abs(score) >= 35 && agree >= 0.75 ? "Tinggi" : Math.abs(score) >= 15 && agree >= 0.6 ? "Sedang" : "Rendah";
-  if (b.length < 60) confidence = "Rendah";
-  if ((opts.vetoes?.length ?? 0) > 0 && confidence === "Tinggi") confidence = "Sedang";
-  const bias: Plan["bias"] = score >= 15 ? "Naik" : score <= -15 ? "Turun" : "Sideways";
-
-  const plans = {} as Record<Style, Levels>;
-  const scen = {} as Plan["scenarios"];
-  let sig: Plan["signal"];
-  const overheated = r != null && r > 78;
+  const scores = { harian: scoreOf(fBy.harian, tilts, "harian"), swing: scoreOf(fBy.swing, tilts, "swing"), panjang: scoreOf(fBy.panjang, tilts, "panjang") } as Record<Style, number>;
   const vetoFor = (st: Style) => (opts.vetoes ?? []).find((v) => v.styles.includes(st))?.text ?? null;
-  const mkSignal = (s: number, st: Style = "swing"): Plan["signal"] => {
-    const base = mkRaw(s);
-    const veto = vetoFor(st);
+
+  const confOf = (st: Style): Plan["confidence"] => {
+    const sc = scores[st], strong = [...fBy[st], ...tilts].filter((x) => Math.abs(x.score) >= 0.15);
+    const agree = strong.filter((x) => Math.sign(x.score) === Math.sign(sc)).length / Math.max(1, strong.length);
+    let c: Plan["confidence"] = Math.abs(sc) >= 35 && agree >= 0.75 ? "Tinggi" : Math.abs(sc) >= 15 && agree >= 0.6 ? "Sedang" : "Rendah";
+    if (b.length < 60) c = "Rendah";
+    if (st === "panjang" && b.length < 200 && c === "Tinggi") c = "Sedang"; // tanpa EMA200 dan riwayat setahun, jangka panjang tidak boleh terlalu yakin
+    if (vetoFor(st) && c === "Tinggi") c = "Sedang";
+    return c;
+  };
+  const mkRaw = (sc: number, st: Style): Plan["signal"] => {
+    if (sc >= 35) return hot[st] ? { id: "beli-kecil", label: "Beli kecil", why: "Tren kuat, tetapi harga sudah jenuh beli. Cicil kecil atau tunggu koreksi ke zona masuk." } : { id: "beli", label: "Beli", why: "Tren, momentum, dan struktur harga sama-sama mendukung kenaikan." };
+    if (sc >= 15) return { id: "beli-kecil", label: "Beli kecil", why: "Condong naik tetapi belum semua faktor sejalan. Masuk bertahap dengan ukuran kecil." };
+    if (sc > -15) return { id: "tunggu", label: "Tunggu", why: "Belum ada arah yang jelas. Lebih baik menunggu harga menyentuh zona pantau atau menembus level kunci." };
+    if (sc > -35 || !opts.canShort) return { id: "hindari", label: opts.canShort ? "Hindari beli" : "Hindari", why: "Tekanan turun masih dominan. Jangan beli sebelum ada tanda berbalik." };
+    return { id: "jual", label: "Jual / short", why: "Tren turun kuat dengan momentum lemah. Hindari beli; pelaku berpengalaman bisa mencari peluang jual." };
+  };
+  const mkSignal = (sc: number, st: Style): Plan["signal"] => {
+    const base = mkRaw(sc, st), veto = vetoFor(st);
     if (veto && (base.id === "beli" || base.id === "beli-kecil")) return { id: "tunggu", label: "Tunggu", why: `Teknikal condong naik, tetapi ada tanda bahaya yang menahan: ${veto}` };
     return base;
   };
-  const mkRaw = (s: number): Plan["signal"] => {
-    if (s >= 35) return overheated ? { id: "beli-kecil", label: "Beli kecil", why: "Tren kuat, tetapi harga sudah jenuh beli. Cicil kecil atau tunggu koreksi ke zona masuk." } : { id: "beli", label: "Beli", why: "Tren, momentum, dan struktur harga sama-sama mendukung kenaikan." };
-    if (s >= 15) return { id: "beli-kecil", label: "Beli kecil", why: "Condong naik tetapi belum semua faktor sejalan. Masuk bertahap dengan ukuran kecil." };
-    if (s > -15) return { id: "tunggu", label: "Tunggu", why: "Belum ada arah yang jelas. Lebih baik menunggu harga menyentuh zona pantau atau menembus level kunci." };
-    if (s > -35 || !opts.canShort) return { id: "hindari", label: opts.canShort ? "Hindari beli" : "Hindari", why: "Tekanan turun masih dominan. Jangan beli sebelum ada tanda berbalik." };
-    return { id: "jual", label: "Jual / short", why: "Tren turun kuat dengan momentum lemah. Hindari beli; pelaku berpengalaman bisa mencari peluang jual." };
-  };
-  sig = mkSignal(score, "swing");
+
+  const plans = {} as Record<Style, Levels>;
+  const scen = {} as Plan["scenarios"];
+  const byStyle = {} as Record<Style, StyleView>;
   for (const st of STYLES) {
-    const s = scores[st], sg = mkSignal(s, st);
-    const short = !!opts.canShort && sg.id === "jual";
-    const ready = sg.id === "beli" || sg.id === "beli-kecil" || short;
-    const lvl = levelsFor(st, short ? "short" : "long", ready, p, a, lv.support, lv.resistance, b, e200, opts.round);
+    const sc = scores[st], lv = lvBy[st];
+    let sg = mkSignal(sc, st);
+    let short = !!opts.canShort && sg.id === "jual";
+    let ready = sg.id === "beli" || sg.id === "beli-kecil" || short;
+    let lvl = levelsFor(st, short ? "short" : "long", ready, p, a, lv.support, lv.resistance, b, e200, opts.round);
+    // sinyal masuk hanya bila untung banding rugi sepadan untuk gaya ini
+    if (ready && lvl.rr1 < 1.2) {
+      sg = { id: "tunggu", label: "Tunggu", why: `Arah ${short ? "condong turun" : "condong naik"}, tetapi untung banding rugi hanya 1 : ${lvl.rr1.toFixed(1)} untuk gaya ${STYLE_INFO[st].label.toLowerCase()}: belum sepadan. Tunggu harga lebih dekat ke level kunci.` };
+      short = false; ready = false;
+      lvl = levelsFor(st, "long", false, p, a, lv.support, lv.resistance, b, e200, opts.round);
+    }
     plans[st] = lvl;
     const L = (x: number) => fmtP(x);
     const s1 = lv.resistance[0], d1 = lv.support[0];
@@ -282,16 +374,22 @@ export function buildPlan(bars: Bar[], opts: BuildOpts = {}): Plan | null {
           bull: `Jika harga naik di atas ${L(lvl.stop)}, rencana jual batal. Tutup posisi.`,
           bear: d1 != null ? `Jika harga jatuh di bawah ${L(d1)}, penurunan berlanjut menuju ${L(lvl.t2)}.` : `Jika tekanan turun berlanjut, target berikutnya ${L(lvl.t2)}.`,
         };
+    const bias: StyleView["bias"] = sc >= 15 ? "Naik" : sc <= -15 ? "Turun" : "Sideways";
+    const confidence = confOf(st);
+    const top = weighted(fBy[st], tilts, st).sort((x, y) => Math.abs(y.score * y.weight) - Math.abs(x.score * x.weight)).slice(0, 2).map((x) => x.note.replace(/\.$/, ""));
+    byStyle[st] = {
+      score: Math.round(sc), bias, confidence, signal: sg, factors: [...fBy[st], ...tilts],
+      headline: `${bias === "Naik" ? "Condong naik" : bias === "Turun" ? "Condong turun" : "Bergerak menyamping"} untuk ${STYLE_INFO[st].horizon}, keyakinan ${confidence.toLowerCase()}. ${top.join(". ")}.`,
+    };
   }
-  const top = [...f, ...tilts].sort((x, y) => Math.abs(y.score * y.weight) - Math.abs(x.score * x.weight)).slice(0, 2).map((x) => x.note.replace(/\.$/, ""));
-  const headline = `${bias === "Naik" ? "Condong naik" : bias === "Turun" ? "Condong turun" : "Bergerak menyamping"} dengan keyakinan ${confidence.toLowerCase()}. ${top.join(". ")}.`;
+  const sw = byStyle.swing;
   return {
     price: p, atr: a, atrPct: (a / p) * 100, bars: b.length, limited, approx,
-    score: Math.round(score), bias, confidence, headline, signal: sig,
+    score: sw.score, bias: sw.bias, confidence: sw.confidence, headline: sw.headline, signal: sw.signal, byStyle,
     notes: [...(opts.notes ?? []), ...technicalNotes(b, a, e20)],
-    mix: { harian: mixOf(f, tilts, "harian"), swing: mixOf(f, tilts, "swing"), panjang: mixOf(f, tilts, "panjang") },
+    mix: { harian: mixOf(fBy.harian, tilts, "harian"), swing: mixOf(fBy.swing, tilts, "swing"), panjang: mixOf(fBy.panjang, tilts, "panjang") },
     liquidity: opts.liquidity ?? null,
-    factors: [...f, ...tilts], support: lv.support, resistance: lv.resistance, rsi: r, ema20: e20, ema50: e50, ema200: e200, plans, scenarios: scen,
+    factors: [...fBy.swing, ...tilts], support: lvBy.swing.support, resistance: lvBy.swing.resistance, rsi: r, ema20: e20, ema50: e50, ema200: e200, plans, scenarios: scen,
   };
 }
 

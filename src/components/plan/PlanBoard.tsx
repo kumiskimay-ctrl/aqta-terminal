@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Kpi, Notice, Panel, Pills, SkeletonRows, freshness, useApi } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
-import type { Style } from "@/lib/plan/engine";
+import type { SignalId, Style } from "@/lib/plan/engine";
 import type { BoardRow } from "@/lib/plan/compact";
 import type { BoardData } from "@/app/api/plan/board/route";
 import { PlanCard } from "./PlanCard";
@@ -11,12 +11,14 @@ import { SignalChip, StyleTabs, priceFmt } from "./shared";
 
 type Market = "stock" | "crypto";
 type Filter = "all" | "buy" | "wait" | "avoid";
-const FILTER: Record<Filter, (r: BoardRow) => boolean> = {
+const FILTER: Record<Filter, (id: SignalId) => boolean> = {
   all: () => true,
-  buy: (r) => r.signal.id === "beli" || r.signal.id === "beli-kecil",
-  wait: (r) => r.signal.id === "tunggu",
-  avoid: (r) => r.signal.id === "hindari" || r.signal.id === "jual",
+  buy: (id) => id === "beli" || id === "beli-kecil",
+  wait: (id) => id === "tunggu",
+  avoid: (id) => id === "hindari" || id === "jual",
 };
+/** Pandangan baris menurut gaya terpilih (data lama tanpa `by` jatuh ke milik swing). */
+const view = (r: BoardRow, style: Style) => r.by?.[style] ?? { score: r.score, bias: r.bias, confidence: r.confidence, signal: r.signal };
 
 /** Papan sinyal: saham atau koin diurutkan dari yang paling menjanjikan, klik untuk rencana lengkap. */
 export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenStock, onSelect }: { initialMarket?: Market; lockMarket?: boolean; onOpenStock?: (code: string) => void; onSelect?: (symbol: string) => void }) {
@@ -29,9 +31,9 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
   const building = data?.status === "building";
   const rows = useMemo(() => {
     const t = q.trim().toUpperCase();
-    return (data?.rows ?? []).filter(FILTER[filter]).filter((r) => !t || r.symbol.includes(t) || (r.sector ?? "").toUpperCase().includes(t));
-  }, [data, filter, q]);
-  const c = data?.counts ?? {};
+    return (data?.rows ?? []).filter((r) => FILTER[filter](view(r, style).signal.id)).filter((r) => !t || r.symbol.includes(t) || (r.sector ?? "").toUpperCase().includes(t)).sort((x, y) => view(y, style).score - view(x, style).score);
+  }, [data, filter, q, style]);
+  const c = useMemo(() => (data?.rows ?? []).reduce<Record<string, number>>((acc, r) => { const id = view(r, style).signal.id; acc[id] = (acc[id] ?? 0) + 1; return acc; }, {}), [data, style]);
   const nBuy = (c.beli ?? 0) + (c["beli-kecil"] ?? 0), nAvoid = (c.hindari ?? 0) + (c.jual ?? 0);
 
   return (
@@ -61,13 +63,13 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
               <thead className="text-[11.5px] text-fg-faint"><tr>{["", market === "stock" ? "Saham" : "Koin", "Sinyal", "Outlook", "Harga", "Zona masuk", "Stop", "Target 1", "Untung:rugi"].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-line/60">
                 {rows.map((r, i) => {
-                  const l = r.plans[style];
+                  const l = r.plans[style], v = view(r, style);
                   return (
                     <tr key={r.symbol} onClick={() => (onSelect ? onSelect(r.symbol) : setSel(r.symbol))} className={`cursor-pointer hover:bg-raised/40 ${sel === r.symbol ? "bg-tick/10" : ""}`}>
                       <td className="px-3 py-2 font-mono text-[11px] text-fg-faint">{i + 1}</td>
                       <td className="px-3 py-2"><div className="flex items-center gap-1.5 font-semibold">{r.symbol}{r.warns > 0 && <span title={r.warnText ?? ""} className="rounded bg-warn/15 px-1 text-[10px] font-semibold text-warn">⚠ {r.warns}</span>}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
-                      <td className="px-3 py-2"><SignalChip id={r.signal.id} label={r.signal.label} /></td>
-                      <td className="px-3 py-2"><div className={`text-[12.5px] font-medium ${r.bias === "Naik" ? "text-up" : r.bias === "Turun" ? "text-down" : "text-warn"}`}>{r.bias} <span className="font-normal text-fg-faint">· {r.confidence.toLowerCase()}</span></div><div className="mt-1 h-1 w-24 rounded-full bg-raised"><div className={`h-1 rounded-full ${r.score >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.min(100, Math.abs(r.score))}%` }} /></div></td>
+                      <td className="px-3 py-2"><SignalChip id={v.signal.id} label={v.signal.label} /></td>
+                      <td className="px-3 py-2"><div className={`text-[12.5px] font-medium ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias} <span className="font-normal text-fg-faint">· {v.confidence.toLowerCase()}</span></div><div className="mt-1 h-1 w-24 rounded-full bg-raised"><div className={`h-1 rounded-full ${v.score >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.min(100, Math.abs(v.score))}%` }} /></div></td>
                       <td className="px-3 py-2 font-mono">{priceFmt(r.price)}</td>
                       <td className="px-3 py-2 font-mono text-tick">{priceFmt(l.entryLo)} – {priceFmt(l.entryHi)}{!l.ready && <span className="ml-1 text-[10.5px] text-fg-faint">pantau</span>}</td>
                       <td className="px-3 py-2 font-mono text-down">{priceFmt(l.stop)}</td>

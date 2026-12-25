@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const s = (req.nextUrl.searchParams.get("s") ?? "").toUpperCase();
   if (m === "stock" ? !/^[A-Z]{4}$/.test(s) : !/^[A-Z0-9]{2,10}$/.test(s)) return NextResponse.json({ error: "Kode tidak valid." }, { status: 400 });
   try {
-    const r = await cached(`plan2:${m}:${s}`, 15 * 60_000, async () => {
+    const r = await cached(`plan3:${m}:${s}`, 15 * 60_000, async () => {
       if (m === "stock") {
         const ohlc = (await loadOhlc(s, "1D")).value;
         const bars = ohlc.map((x) => ({ t: x.time, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume }));

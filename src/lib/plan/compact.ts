@@ -1,4 +1,4 @@
-import type { Levels, Plan, SignalId, Style } from "./engine";
+import { STYLES, type Levels, type Plan, type SignalId, type Style } from "./engine";
 
 /** Ringkasan satu baris untuk papan peringkat: cukup untuk memilih, detail lengkap diambil saat baris dibuka. */
 export interface BoardRow {
@@ -6,11 +6,13 @@ export interface BoardRow {
   score: number; bias: Plan["bias"]; confidence: Plan["confidence"];
   signal: { id: SignalId; label: string };
   plans: Record<Style, Pick<Levels, "dir" | "ready" | "entryLo" | "entryHi" | "stop" | "t1" | "rr1" | "riskPct" | "gain1Pct" | "quality">>;
+  /** pandangan tiap gaya: sinyal, skor, dan keyakinan berbeda menurut gaya; kolom di atas adalah milik swing */
+  by: Record<Style, { score: number; bias: Plan["bias"]; confidence: Plan["confidence"]; signal: { id: SignalId; label: string } }>;
   rsi: number | null; approx: boolean;
   /** jumlah peringatan (likuiditas tipis, free float tipis, utang tinggi, dll) dan teks pertama untuk tooltip */
   warns: number; warnText: string | null;
 }
 export function toRow(symbol: string, p: Plan, sector?: string | null): BoardRow {
   const pick = (l: Levels) => ({ dir: l.dir, ready: l.ready, entryLo: l.entryLo, entryHi: l.entryHi, stop: l.stop, t1: l.t1, rr1: l.rr1, riskPct: l.riskPct, gain1Pct: l.gain1Pct, quality: l.quality });
-  return { symbol, sector, price: p.price, score: p.score, bias: p.bias, confidence: p.confidence, signal: { id: p.signal.id, label: p.signal.label }, plans: { harian: pick(p.plans.harian), swing: pick(p.plans.swing), panjang: pick(p.plans.panjang) }, rsi: p.rsi, approx: p.approx, warns: p.notes.filter((n) => n.tone === "warn").length, warnText: p.notes.find((n) => n.tone === "warn")?.text ?? null };
+  return { symbol, sector, price: p.price, score: p.score, bias: p.bias, confidence: p.confidence, signal: { id: p.signal.id, label: p.signal.label }, by: Object.fromEntries(STYLES.map((st) => [st, { score: p.byStyle[st].score, bias: p.byStyle[st].bias, confidence: p.byStyle[st].confidence, signal: { id: p.byStyle[st].signal.id, label: p.byStyle[st].signal.label } }])) as BoardRow["by"], plans: { harian: pick(p.plans.harian), swing: pick(p.plans.swing), panjang: pick(p.plans.panjang) }, rsi: p.rsi, approx: p.approx, warns: p.notes.filter((n) => n.tone === "warn").length, warnText: p.notes.find((n) => n.tone === "warn")?.text ?? null };
 }

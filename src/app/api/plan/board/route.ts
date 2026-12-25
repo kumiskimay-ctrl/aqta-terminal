@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       const idx = idxRes?.value ?? [];
       const barang = new Map((barangRes?.value.rows ?? []).map((x) => [x.code, x]));
       const complete = idx.length > 0 && barang.size > 0;
-      const r = await cached(complete ? "planboard2:stock" : "planboard2:stock:lite", complete ? sinceClose() : 3 * 60_000, async () => {
+      const r = await cached(complete ? "planboard3:stock" : "planboard3:stock:lite", complete ? sinceClose() : 3 * 60_000, async () => {
         const rows: BoardRow[] = [];
         const cov: Coverage = { total: 0, arus: 0, valuasi: 0 };
         for (const p of px.px) {
@@ -56,10 +56,10 @@ export async function GET(req: NextRequest) {
       const note = `Papan menilai teknikal, arus pelaku (${cov.arus} dari ${cov.total} saham punya data), valuasi (${cov.valuasi} dari ${cov.total}), dan likuiditas.${part ? " Sebagian data pendukung belum tersedia, jadi urutan lebih bergantung pada teknikal; papan dihitung ulang beberapa menit lagi." : ""} Level adalah perkiraan dari harga penutupan; buka satu saham untuk rencana lengkap dengan laporan keuangan, struktur pemilik, dan data high-low.`;
       return NextResponse.json({ status: "ready", market: m, at: r.at, rows, counts: count(rows), note, coverage: cov } satisfies BoardData & { status: string });
     }
-    const r = await cached("planboard2:crypto", 10 * 60_000, async () => {
+    const r = await cached("planboard3:crypto", 10 * 60_000, async () => {
       const rows: BoardRow[] = [];
       for (let i = 0; i < COINS.length; i += 4) {
-        const part = await Promise.allSettled(COINS.slice(i, i + 4).map((c) => okxCandles(c, "1D", 2)));
+        const part = await Promise.allSettled(COINS.slice(i, i + 4).map((c) => okxCandles(c, "1D", 3)));
         const ctxs = await Promise.all(part.map((x, j) => (x.status === "fulfilled" ? cryptoContext(COINS[i + j], x.value.sort((a, b) => a.time - b.time), false).catch(() => null) : Promise.resolve(null))));
         part.forEach((x, j) => {
           if (x.status !== "fulfilled") return;

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Notice, useApi } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
-import { STYLE_INFO, positionSize, type Levels, type Plan, type Style } from "@/lib/plan/engine";
+import { STYLES, STYLE_INFO, positionSize, type Levels, type Plan, type Style } from "@/lib/plan/engine";
 import type { PlanData } from "@/app/api/plan/route";
 import { ScoreBar, SignalChip, StyleTabs, priceFmt } from "./shared";
 
@@ -88,7 +88,8 @@ const GROUP_ORDER = ["Fundamental", "Teknikal", "Arus & pelaku", "Pasar", "Deriv
 /** Bukti dikelompokkan, dengan komposisi skor menurut gaya yang dipilih. */
 function Evidence({ p, style }: { p: Plan; style: Style }) {
   const mix = p.mix[style];
-  const groups = [...new Set(p.factors.map((f) => f.group ?? "Lainnya"))].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
+  const factors = p.byStyle?.[style]?.factors ?? p.factors;
+  const groups = [...new Set(factors.map((f) => f.group ?? "Lainnya"))].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
   return (
     <div className="rounded-xl bg-canvas/50 p-3">
       <div className="mb-1 text-[12.5px] font-medium">Kenapa sinyal ini? <span className="font-normal text-fg-dim">Bobot menyesuaikan gaya {STYLE_INFO[style].label.toLowerCase()}</span></div>
@@ -102,7 +103,7 @@ function Evidence({ p, style }: { p: Plan; style: Style }) {
         <div key={g} className="mb-2.5 last:mb-0">
           <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-fg-faint">{g}</div>
           <ul className="flex flex-col gap-1.5">
-            {p.factors.filter((f) => (f.group ?? "Lainnya") === g).map((f) => (
+            {factors.filter((f) => (f.group ?? "Lainnya") === g).map((f) => (
               <li key={f.key} className="flex items-start gap-2 text-[12px]">
                 <span className={`mt-0.5 w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${f.score > 0.15 ? "bg-up/15 text-up" : f.score < -0.15 ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{f.score > 0.15 ? "Naik" : f.score < -0.15 ? "Turun" : "Netral"}</span>
                 <span><b className="text-fg">{f.label}.</b> <span className="text-fg-dim">{f.note}</span></span>
@@ -112,6 +113,24 @@ function Evidence({ p, style }: { p: Plan; style: Style }) {
         </div>
       ))}
       <p className="mt-2 text-[11.5px] text-fg-faint">Support: {p.support.length ? p.support.map(priceFmt).join(", ") : "–"} · Resistance: {p.resistance.length ? p.resistance.map(priceFmt).join(", ") : "–"}</p>
+    </div>
+  );
+}
+
+/** Ringkasan ketiga gaya berdampingan: tiap gaya membaca data dengan jendela waktu berbeda, jadi sinyalnya bisa berbeda. */
+function StyleStrip({ p, style }: { p: Plan; style: Style }) {
+  if (!p.byStyle) return null;
+  return (
+    <div className="grid gap-2 sm:grid-cols-3">
+      {STYLES.map((st) => {
+        const v = p.byStyle[st];
+        return (
+          <div key={st} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${st === style ? "border-tick/50 bg-tick/10" : "border-line bg-surface/60"}`}>
+            <div className="min-w-0"><div className="text-[12px] font-medium">{STYLE_INFO[st].label} <span className="text-[11px] font-normal text-fg-faint">{STYLE_INFO[st].horizon}</span></div><div className="text-[11px] text-fg-dim">Skor {v.score > 0 ? "+" : ""}{v.score} · keyakinan {v.confidence.toLowerCase()}</div></div>
+            <SignalChip id={v.signal.id} label={v.signal.label} />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -139,24 +158,26 @@ function Highlights({ p }: { p: Plan }) {
 
 export function PlanView({ data, style }: { data: PlanData; style: Style }) {
   const p: Plan = data.plan;
+  const v = p.byStyle?.[style] ?? { score: p.score, bias: p.bias, confidence: p.confidence, headline: p.headline, signal: p.signal, factors: p.factors };
   const l = p.plans[style];
   const sc = p.scenarios[style];
   const long = l.dir === "long";
   const notReady = !l.ready;
   return (
     <div className="flex flex-col gap-3">
+      <StyleStrip p={p} style={style} />
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="rounded-2xl border border-line bg-surface/70 p-4">
-          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">1. Outlook</div>
-          <div className="mt-1 flex items-baseline gap-2"><span className={`text-[24px] font-semibold ${p.bias === "Naik" ? "text-up" : p.bias === "Turun" ? "text-down" : "text-warn"}`}>{p.bias === "Naik" ? "↗ Naik" : p.bias === "Turun" ? "↘ Turun" : "→ Menyamping"}</span><span className="text-[12px] text-fg-dim">keyakinan {p.confidence.toLowerCase()}</span></div>
-          <div className="my-3"><ScoreBar score={p.score} /></div>
-          <p className="text-[12.5px] leading-snug text-fg-dim">{p.headline}</p>
+          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">1. Outlook · {STYLE_INFO[style].label}</div>
+          <div className="mt-1 flex items-baseline gap-2"><span className={`text-[24px] font-semibold ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias === "Naik" ? "↗ Naik" : v.bias === "Turun" ? "↘ Turun" : "→ Menyamping"}</span><span className="text-[12px] text-fg-dim">keyakinan {v.confidence.toLowerCase()}</span></div>
+          <div className="my-3"><ScoreBar score={v.score} /></div>
+          <p className="text-[12.5px] leading-snug text-fg-dim">{v.headline}</p>
         </div>
         <div className="rounded-2xl border border-line bg-surface/70 p-4">
-          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">2. Sinyal</div>
-          <div className="mt-2"><SignalChip id={p.signal.id} label={p.signal.label} big /></div>
-          <p className="mt-3 text-[12.5px] leading-snug text-fg-dim">{p.signal.why}</p>
-          <p className="mt-2 text-[11.5px] text-fg-faint">Skor {p.score > 0 ? "+" : ""}{p.score} dari 100. Gerak harian rata-rata {p.atrPct.toFixed(1)}%.</p>
+          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">2. Sinyal · {STYLE_INFO[style].label}</div>
+          <div className="mt-2"><SignalChip id={v.signal.id} label={v.signal.label} big /></div>
+          <p className="mt-3 text-[12.5px] leading-snug text-fg-dim">{v.signal.why}</p>
+          <p className="mt-2 text-[11.5px] text-fg-faint">Skor {v.score > 0 ? "+" : ""}{v.score} dari 100. Gerak harian rata-rata {p.atrPct.toFixed(1)}%.</p>
         </div>
         <div className="rounded-2xl border border-line bg-gradient-to-br from-surface to-tick/10 p-4">
           <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">3. Trade plan · {STYLE_INFO[style].label}</div>

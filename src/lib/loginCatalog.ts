@@ -39,7 +39,7 @@ const PLAIN: Record<string, string> = {
   bitcoin: "Bitcoin dari berbagai sisi: apakah harganya mahal atau murah, kesehatan jaringan, dan hitung mundur halving.",
   fundamental: "Seberapa besar pendapatan proyek kripto dibanding harganya.",
   "macro-intel": "Menghubungkan kondisi ekonomi dunia, kripto, dan IHSG: apakah searah atau berlawanan, lengkap dengan bukti dan batasnya.",
-  "ai-analyst": "Ketik satu koin: grafik harga dan statistik masa lalu digabung menjadi satu penilaian naik, turun, atau tunggu, lengkap dengan alasan dan rencananya.",
+  "ai-analyst": "Ketik satu koin: grafik harga dan statistik masa lalu digabung menjadi satu penilaian naik, turun, atau tunggu, lengkap dengan rencana masuk, stop, dan target. Ada juga papan sinyal semua koin besar.",
   "ai-scanner": "Memindai semua koin untuk mencari yang sedang menonjol.",
   calc: "Hitung berapa banyak yang boleh dibeli agar kerugian tetap terkendali.",
   paper: "Latihan trading dengan uang simulasi.",

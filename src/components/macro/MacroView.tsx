@@ -2,7 +2,7 @@
 
 import { explainEvent } from "@/lib/calendarInfo";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { CurvePoint, MacroData, Quote } from "@/app/api/macro/route";
 import { advancedConfig } from "@/components/ChartPanel";
 import { IntelView } from "./IntelView";

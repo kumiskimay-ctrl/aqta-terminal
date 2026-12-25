@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
-import { allStructures, changes, ego, GRAPH_SIZE, history, investors, looksLikeFivePercent, normName, ownerGroups, parseOwnership, structureOf, groupByCode, TYPE_LABEL, type Change, type Focus, type InvAgg, type InvType, type Snapshot, type Structure } from "@/lib/stocks/ownership";
+import { allStructures, changes, ego, GRAPH_SIZE, history, investors, looksLikeFivePercent, normName, ownerGroups, parseOwnership, TYPE_LABEL, type Change, type Focus, type InvAgg, type InvType, type Snapshot, type Structure } from "@/lib/stocks/ownership";
 import { extractPdfPages, tableFromPages } from "@/lib/stocks/ownershipPdf";
 import { readCsv, readXlsx } from "@/lib/stocks/sheet";
 import { clearSnaps, loadSnaps, saveSnaps } from "./ownStore";

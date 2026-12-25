@@ -2,7 +2,7 @@ import { labelOf } from "@/lib/labels";
 import { classify, computePnl, walletVerdict, type Classified, type Leg, type TxLegs } from "@/lib/walletPnl";
 import { SCOUTS, scout, tagsOf, units, type ScoutAddress, type ScoutToken, type ScoutTx } from "./blockscout";
 import { cached, getJson } from "./cache";
-import { ensureWhaleWatcher, whaleSnapshot, type WhaleEvent, type WhalePosition } from "./whales";
+import { ensureWhaleWatcher, whaleSnapshot, type WhalePosition } from "./whales";
 
 const DAY = 86400_000;
 const CEX_RE = /binance|coinbase|kraken|okx|okex|bybit|kucoin|bitfinex|huobi|htx|gate\.io|bitget|mexc|crypto\.com|gemini|bitstamp|upbit|bithumb|exchange/i;

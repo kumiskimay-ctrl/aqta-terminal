@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Notice, Panel, freshness, useApi } from "@/components/ui";
 import { price } from "@/lib/format";
 import { plainMeaning, type Dir, type Status } from "@/lib/consensus";

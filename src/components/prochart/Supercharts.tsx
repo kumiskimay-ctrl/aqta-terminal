@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DrawToolbar, DRAW_COLORS, Glyph } from "./DrawToolbar";
+import { DrawToolbar, DRAW_COLORS } from "./DrawToolbar";
 import type { Tool } from "./drawings";
 import { MarketSidebar } from "./MarketSidebar";
 import { DEFAULT_INDS, OVERLAYS, PANES, ProCell, type CellCfg, type ChartType, type IndId } from "./ProCell";

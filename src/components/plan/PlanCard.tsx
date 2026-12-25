@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Notice, useApi } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
 import { STYLE_INFO, positionSize, type Levels, type Plan, type Style } from "@/lib/plan/engine";

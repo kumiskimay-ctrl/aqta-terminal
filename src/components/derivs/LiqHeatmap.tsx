@@ -3,7 +3,6 @@
 import { Camera, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { HeatmapData } from "@/app/api/derivs/heatmap/route";
-import { Icon } from "@/components/icons";
 import { Notice, useApi } from "@/components/ui";
 import { price as fmtPrice, usd } from "@/lib/format";
 

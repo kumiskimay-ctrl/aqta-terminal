@@ -4,10 +4,9 @@ import { useState } from "react";
 import { DataTable, Kpi, Notice, Panel, freshness, useApi, type Column } from "@/components/ui";
 import type { CarryData, CarryRow, PairRow, PairScan, Availability } from "@/server/quant/market";
 import type { VolAnalysis } from "@/server/quant/vol";
-import { Lines, Stat, big, day, f2, fin, pc, pcPlain, tone } from "./fmt";
+import { Stat, big, day, f2, fin, pc, tone } from "./fmt";
 import { LabTab } from "./LabTab";
 
-const price = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4) : n.toPrecision(5));
 
 /* ---------------- Stat-Arb ---------------- */
 export function PairsTab() {

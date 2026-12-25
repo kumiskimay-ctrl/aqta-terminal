@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Notice, Panel } from "@/components/ui";
 import { big } from "@/components/quant/fmt";
-import { Inventory } from "@/components/stocks/BrokerFlowView";
 import { pc } from "@/components/quant/fmt";
 import type { SignalRow } from "@/lib/stocks/flowSignals";
 import type { EyeOut, EyeRow } from "@/lib/stocks/eagleEye";
@@ -108,7 +107,6 @@ export function EagleView() {
       <div id="meja" className="flex flex-col gap-3 rounded-2xl border border-tick/30 bg-surface/40 p-4">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2"><span className="mr-1 text-[16px] font-semibold">Detail saham</span><input className="input w-24 text-center font-mono font-semibold" value={typed} placeholder="Kode" onChange={(e) => { const v = e.target.value.toUpperCase().slice(0, 4); setTyped(v); if (v.length === 4) setPick(v); }} /><button className="btn" onClick={() => router.push(`/stocks?tab=nilai&kode=${pick}`)}>Buka Penilaian lengkap</button><span className="basis-full text-[12px] text-fg-faint">Ketik kode atau klik kartu di atas.</span></div>
         <Bandar code={pick} />
-        <Inventory fixed={pick} />
       </div>
 
       <Panel title="Seberapa terbukti tiap alat?" meta="makin terbukti, makin besar bobotnya di skor"><ul className="divide-y divide-line/60">{(d.edgeMeter ?? []).map((m) => <li key={m.tool} className="grid gap-1 px-4 py-2.5 text-[12.5px] sm:grid-cols-[10rem_9rem_1fr] sm:items-center"><span className="font-medium">{m.tool}</span><span className={`w-fit rounded-md px-2 py-0.5 text-[11.5px] font-medium ${MS[m.status] ?? "bg-raised text-fg-dim"}`}>{m.status}</span><span className="text-[11.5px] text-fg-faint">{m.note}</span></li>)}</ul></Panel>

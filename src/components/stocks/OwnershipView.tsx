@@ -7,11 +7,13 @@ import { extractPdfPages, tableFromPages } from "@/lib/stocks/ownershipPdf";
 import { readCsv, readXlsx } from "@/lib/stocks/sheet";
 import { clearSnaps, loadSnaps, saveSnaps } from "./ownStore";
 import { DISCLAIMER, NUM_INPUT } from "./shared";
+import { OwnershipInsights } from "./OwnershipInsights";
+import { buildInsights } from "@/lib/stocks/ownershipInsights";
 import { BarRow, HowTo, OWN_TABS, TabCards, TypeLegend } from "./OwnershipParts";
 
 const IDX_ANNOUNCE = "https://www.idx.co.id/id/berita/pengumuman/";
 const KSEI_PAGE = "https://www.idx.co.id/id/perusahaan-tercatat/data-kepemilikan-saham/";
-type Section = "struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri";
+type Section = "temuan" | "struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri";
 const TYPE_CLS: Record<InvType, string> = { ID: "#e0a458", CP: "#5aa9e6", MF: "#8e8e93", IB: "#7bc47f", SC: "#b58ae0", IS: "#e07a8f", PF: "#4fc1b0", OT: "#8e8e93" };
 const n0 = new Intl.NumberFormat("id-ID");
 const p2 = (x: number) => `${x.toFixed(2)}%`;
@@ -106,7 +108,7 @@ export function OwnershipView() {
   const [local, setSnaps] = useState<Snapshot[] | null>(null);
   const [remote, setRemote] = useState<Snapshot[] | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
-  const [section, setSection] = useState<Section>("struktur");
+  const [section, setSection] = useState<Section>("temuan");
   const [code, setCode] = useState("");
   const [focus, setFocus] = useState<Focus | null>(null);
   const [q, setQ] = useState("");
@@ -150,8 +152,10 @@ export function OwnershipView() {
   const invs = useMemo(() => (cur ? investors(cur) : []), [cur]);
   const groups = useMemo(() => (cur ? ownerGroups(cur, Number(minPct)) : []), [cur, minPct]);
   const chg = useMemo(() => (cur && prev ? changes(prev, cur) : []), [cur, prev]);
+  const ins = useMemo(() => (cur ? buildInsights(structs, invs, prev ? chg : null) : null), [cur, prev, structs, invs, chg]);
   const sel = byCode.get(code.toUpperCase()) ?? null;
   const pick = (c: string) => { setCode(c); setFocus({ kind: "issuer", key: c }); };
+  const openIssuer = (c: string) => { pick(c); setSection("struktur"); };
   const showInvestor = (k: string) => { setFocus({ kind: "holder", key: k }); setSection("jaringan"); };
 
   const structCols: Column<Structure>[] = [
@@ -186,12 +190,17 @@ export function OwnershipView() {
     <div className="flex flex-col gap-3">
       <Panel title="Kepemilikan Saham ≥1% (KSEI)" meta={cur ? `${snaps!.length} laporan · terbaru ${cur.date}` : "belum ada data"}>
         <div className="space-y-3 p-4">
+          <details key={cur ? "ada" : "kosong"} open={!cur} className="group rounded-xl">
+            <summary className="cursor-pointer select-none text-[12.5px] text-fg-dim hover:text-fg">Cara mendapatkan dan mengunggah laporan</summary>
+            <div className="mt-2 space-y-3">
           <p className="text-[12.5px] text-fg-dim">Unggah laporan bulanan “Pemegang Saham di atas 1% (KSEI)” dari IDX apa adanya (PDF; CSV/XLSX hasil olahan juga bisa). Dari sini muncul struktur pemilik, jaringan pemilik, perubahan posisi, treasuri dan porsi warkat. Unggah beberapa bulan untuk melihat perubahan dan riwayat.</p>
           <ol className="space-y-1.5 rounded-xl bg-raised/40 px-3.5 py-3 text-[12px] leading-relaxed text-fg-dim">
             <li><b className="mr-1.5 font-mono text-fg-faint">1</b>Buka <a href={IDX_ANNOUNCE} target="_blank" rel="noreferrer" className="text-tick underline">IDX › Berita › Pengumuman</a> (atau <a href={KSEI_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Perusahaan Tercatat › Data Kepemilikan Saham</a>).</li>
             <li><b className="mr-1.5 font-mono text-fg-faint">2</b>Cari judul <span className="font-medium text-fg">“Pemegang Saham di atas 1% (KSEI) [Semua Emiten Saham]”</span>. Jangan ambil yang bertuliskan “di atas 5%”; itu daftar lain dan akan ditolak di sini.</li>
             <li><b className="mr-1.5 font-mono text-fg-faint">3</b>Unduh berkasnya (PDF, atau XLSX/CSV) lalu unggah di bawah.</li>
           </ol>
+            </div>
+          </details>
           <p className="text-[11.5px] text-fg-faint">Unggahan disimpan hanya di browser ini. {fromServer > 0 ? `Server menyediakan ${fromServer} laporan untuk semua pengguna.` : "Server belum menyediakan laporan; pemilik dapat mengirim otomatis lewat scripts/collector/kirim-kepemilikan.mjs."}</p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">Unggah laporan<input type="file" multiple accept=".pdf,.xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} /></label>
@@ -210,6 +219,8 @@ export function OwnershipView() {
             <Kpi label="Ada saham warkat" value={scripRows.length} sub="emiten" />
           </div>
           <TabCards tabs={OWN_TABS} value={section} onChange={setSection} />
+
+          {section === "temuan" && ins && <OwnershipInsights ins={ins} date={cur.date} typeColor={TYPE_CLS} onIssuer={openIssuer} onInvestor={showInvestor} />}
 
           {section === "struktur" && (
             <>

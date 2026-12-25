@@ -8,6 +8,8 @@ import { useTerminal } from "@/lib/store";
 import dynamic from "next/dynamic";
 import { LazyFallback } from "@/components/LazyFallback";
 import { PlanCard } from "@/components/plan/PlanCard";
+import type { PlanData } from "@/app/api/plan/route";
+import type { ConsensusPayload } from "@/server/consensus";
 import { ConsensusCard } from "./ConsensusCard";
 
 interface TfRow {
@@ -53,6 +55,13 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
   useEffect(() => setCoin(initialCoin), [initialCoin]);
   const { data, error, loading } = useApi<AnalysisData>(`/api/analyst/analyze?coin=${encodeURIComponent(coin)}`, 60_000);
 
+  const { data: cons } = useApi<ConsensusPayload>(`/api/crypto/consensus?coin=${encodeURIComponent(coin)}`, 120_000);
+  const { data: planData } = useApi<PlanData>(`/api/plan?m=crypto&s=${encodeURIComponent(coin)}`, 300_000);
+  const finalDir = cons?.consensus.final ?? null;
+  const planSig = planData?.plan.signal.id ?? null;
+  const planClash =
+    finalDir && planSig && ((["beli", "beli-kecil"].includes(planSig) && finalDir !== "LONG") || ((planSig === "jual" || planSig === "hindari") && finalDir === "LONG"));
+
   const paperHref =
     data?.levels && data.decision !== "WAIT"
       ? `/tools?tab=paper&coin=${data.coin}&side=${data.decision}&sl=${data.levels.sl}&tp=${data.levels.tp[1]}`
@@ -87,6 +96,11 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
     <div className="grid gap-3 xl:grid-cols-3">
       <div className="flex flex-col gap-3 xl:col-span-2">
         <ConsensusCard coin={coin} here="analyst" />
+        {planClash && (
+          <Notice>
+            Rencana trading di bawah dibuat dari grafik harian saja dan belum menimbang statistik masa lalu, perilaku whale, dan keadaan makro. Verdict terpadu di atas adalah acuan utama. Bila berbeda arah, ikuti verdict atau kurangi ukuran posisi.
+          </Notice>
+        )}
         <PlanCard market="crypto" symbol={coin} />
         <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
           {error && <Notice error>{error}</Notice>}
@@ -136,7 +150,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
                   ))}
                 </div>
               )}
-              {data.levels && <p className="text-[11.5px] text-fg-dim">Jarak SL {data.levels.riskPct.toFixed(2)}% dari entry · R/R hingga TP3 = 1 : {data.levels.rr[2]}</p>}
+              {data.levels && <p className="text-[11.5px] text-fg-dim">Level ini untuk timing jangka pendek (15m sampai 1d); untuk swing atau jangka panjang pakai Rencana trading di atas. Jarak SL {data.levels.riskPct.toFixed(2)}% dari entry · R/R hingga TP3 = 1 : {data.levels.rr[2]}</p>}
 
               {data.warnings.map((w) => (
                 <p key={w} className="text-[12.5px] text-tick">⚠ {w}</p>

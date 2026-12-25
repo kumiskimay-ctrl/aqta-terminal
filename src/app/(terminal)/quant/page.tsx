@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { QuantStart, TabGuide, type QTab } from "@/components/quant/Guide";
 import { Tabs } from "@/components/ui";
 import { useTerminal } from "@/lib/store";
 import dynamic from "next/dynamic";
 import { LazyFallback } from "@/components/LazyFallback";
 
-const DecisionTab = dynamic(() => import("@/components/quant/DecisionTab").then((m) => m.DecisionTab), { loading: LazyFallback });
 const LabTab = dynamic(() => import("@/components/quant/LabTab").then((m) => m.LabTab), { loading: LazyFallback });
 const EventsTab = dynamic(() => import("@/components/quant/EventsView").then((m) => m.EventsTab), { loading: LazyFallback });
 const CarryTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.CarryTab), { loading: LazyFallback });
@@ -20,7 +19,6 @@ const MicroTab = dynamic(() => import("@/components/quant/MicroView").then((m) =
 type Tab = QTab;
 const TABS: [Tab, string][] = [
   ["start", "Mulai"],
-  ["decision", "Keputusan AI"],
   ["momentum", "Tren & Momentum"],
   ["pairs", "Pair Trading"],
   ["carry", "Funding & Basis"],
@@ -35,8 +33,13 @@ function Inner() {
   const { asset, run } = useTerminal();
   const params = useSearchParams();
   const router = useRouter();
-  const tab = (TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "start") as Tab;
+  const rawTab = params.get("tab");
+  const tab = (TABS.find(([id]) => id === rawTab)?.[0] ?? "start") as Tab;
   const coin = (params.get("coin") ?? (asset.cls === "crypto" ? asset.base : "BTC")).toUpperCase().replace(/USDT$/, "");
+  // Keputusan AI sudah digabung ke halaman AI Analyst (teknikal + quant dalam satu).
+  useEffect(() => {
+    if (rawTab === "decision") router.replace(`/analyst?tab=analyst&coin=${encodeURIComponent(coin)}`, { scroll: false });
+  }, [rawTab, coin, router]);
   const go = (t: Tab, c = coin) => router.replace(`/quant?tab=${t}&coin=${encodeURIComponent(c)}`, { scroll: false });
   const setCoin = (c: string) => {
     run({ type: "setTicker", symbol: c });
@@ -47,7 +50,6 @@ function Inner() {
       <Tabs tabs={TABS} value={tab} onChange={(t) => go(t)} className="self-start max-w-full overflow-x-auto" />
       {tab !== "start" && <TabGuide id={tab} />}
       {tab === "start" && <QuantStart coin={coin} setCoin={setCoin} go={(t) => go(t)} />}
-      {tab === "decision" && <DecisionTab coin={coin} setCoin={setCoin} />}
       {tab === "momentum" && <LabTab allowed={["tsmom", "xsmom", "rotation"]} coin={coin} />}
       {tab === "pairs" && <PairsTab />}
       {tab === "carry" && <CarryTab coin={coin} />}

@@ -16,7 +16,7 @@ const TABS: [Tab, string][] = [
 ];
 
 const INTRO: Record<string, [string, string, string]> = {
-  analyst: ["AI Analyst", "Analisis AI satu koin yang menafsirkan data harga, derivatif, dan on-chain menjadi ringkasan yang mudah dibaca.", "Baca kesimpulan dulu, lalu cek angka pendukung. AI hanya menafsirkan data yang tersedia."],
+  analyst: ["AI Analyst", "Satu halaman untuk satu koin: penilaian akhir (naik, turun, atau tunggu) dari dua cara menilai, yaitu grafik harga dan statistik masa lalu, ditambah keadaan sekitar pasar.", "Baca kartu verdict paling atas dulu. Detail teknikal dan bukti statistik ada di bawahnya bila Anda ingin memeriksa alasannya."],
   scanner: ["Scanner semua pair", "Memindai banyak pair sekaligus untuk menemukan kondisi yang menarik.", "Gunakan sebagai penyaring awal, lalu buka koin yang menarik untuk analisis lebih dalam."],
   brief: ["Ringkasan AI", "Ringkasan kondisi pasar kripto hari ini dalam beberapa kalimat.", "Cocok untuk gambaran cepat sebelum melihat detail."],
 };

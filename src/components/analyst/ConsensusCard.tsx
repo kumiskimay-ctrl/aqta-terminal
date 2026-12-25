@@ -49,14 +49,13 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
           <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{c.headline}</p>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {([["Teknikal", "timing 15m–1d", c.engines.tech, here === "analyst" ? null : "/analyst"], ["Quant", `edge ${data.quant?.horizonDays ?? 5} hari`, c.engines.quant, here === "quant" ? null : "/quant?tab=decision"]] as const).map(([name, hz, e, href]) => (
+            {([["Teknikal", "timing 15m–1d", c.engines.tech], ["Quant", `edge ${data.quant?.horizonDays ?? 5} hari`, c.engines.quant]] as const).map(([name, hz, e]) => (
               <div key={name} className="rounded-2xl border border-line/40 bg-canvas/40 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[12.5px] font-semibold">{name} <span className="font-normal text-fg-faint">· {hz}</span></p>
                   {e ? <Chip d={e.decision} /> : <span className="text-[12px] text-fg-faint">tidak tersedia</span>}
                 </div>
                 <p className="mt-1.5 text-[12px] text-fg-dim">{e?.note ?? (name === "Teknikal" ? data.errors.tech : data.errors.quant) ?? "–"}</p>
-                {href && <Link href={`${href}${href.includes("?") ? "&" : "?"}coin=${data.coin}`} className="mt-1.5 inline-block text-[12px] text-tick hover:underline">Buka {name.toLowerCase()} →</Link>}
               </div>
             ))}
           </div>

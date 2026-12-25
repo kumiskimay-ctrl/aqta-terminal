@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Notice, Panel, Pills, freshness, useApi } from "@/components/ui";
 import { price, timeWib } from "@/lib/format";
 import { useTerminal } from "@/lib/store";
+import dynamic from "next/dynamic";
+import { LazyFallback } from "@/components/LazyFallback";
 import { ConsensusCard } from "./ConsensusCard";
 
 interface TfRow {
@@ -37,6 +39,8 @@ export interface AnalysisData {
   limitations: string[];
 }
 
+const DecisionTab = dynamic(() => import("@/components/quant/DecisionTab").then((m) => m.DecisionTab), { loading: LazyFallback });
+
 const tone = (d: string) => (d === "LONG" ? "text-up" : d === "SHORT" ? "text-down" : "text-tick");
 
 /** AI Trading Analyst: rekomendasi LONG/SHORT/WAIT beserta level dan alasan, dari data pasar nyata. */
@@ -52,11 +56,17 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
       ? `/tools?tab=paper&coin=${data.coin}&side=${data.decision}&sl=${data.levels.sl}&tp=${data.levels.tp[1]}`
       : null;
 
+  const pickCoin = (c: string) => {
+    setCoin(c);
+    run({ type: "setTicker", symbol: c });
+  };
+
   return (
+    <div className="flex flex-col gap-3">
     <div className="grid gap-3 xl:grid-cols-3">
       <div className="flex flex-col gap-3 xl:col-span-2">
         <ConsensusCard coin={coin} here="analyst" />
-        <Panel title={`Sinyal teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
+        <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
             <form
               className="flex items-center gap-2"
@@ -138,7 +148,6 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
               <div className="flex flex-wrap gap-2">
                 {paperHref && <Link href={paperHref} className="btn btn-primary">Uji di Paper Trading</Link>}
                 <Link href={`/tools?tab=calc&coin=${data.coin}${data.levels ? `&entry=${data.levels.entry}&sl=${data.levels.sl}&tp=${data.levels.tp[1]}&side=${data.decision}` : ""}`} className="btn">Hitung ukuran posisi</Link>
-                <Link href={`/quant?tab=decision&coin=${data.coin}`} className="btn">Keputusan Quant (bukti statistik)</Link>
                 <Link href="/charts" className="btn">Buka chart</Link>
               </div>
             </div>
@@ -182,6 +191,12 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
           </div>
         </Panel>
       </div>
+    </div>
+    <div className="px-1 pt-1">
+      <h2 className="text-[15px] font-bold">Bukti statistik dari data masa lalu</h2>
+      <p className="text-[12.5px] text-fg-dim">Bagian kedua dari verdict di atas: apakah sinyal seperti ini dulu benar-benar menghasilkan, seberapa besar posisi yang wajar, dan kondisi pasar saat ini.</p>
+    </div>
+    <DecisionTab coin={coin} setCoin={pickCoin} embedded />
     </div>
   );
 }

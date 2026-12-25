@@ -13,7 +13,7 @@ const LEVEL = { signifikan: ["SIGNIFIKAN", "text-up"], indikatif: ["INDIKATIF (b
 const STATUS = { "real-time": "text-up", delayed: "text-tick", terbatas: "text-tick", unavailable: "text-down" } as const;
 
 /** Keputusan kuantitatif: LONG/SHORT/WAIT dengan probabilitas terkalibrasi dari histori nyata dan ukuran posisi berbasis risiko. */
-export function DecisionTab({ coin, setCoin }: { coin: string; setCoin: (c: string) => void }) {
+export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string; setCoin: (c: string) => void; embedded?: boolean }) {
   const [draft, setDraft] = useState("");
   const { data: d, error, loading } = useApi<QuantDecision>(`/api/quant/decision?coin=${encodeURIComponent(coin)}`, 15 * 60_000);
   const [scan, setScan] = useState<{ rows: DecisionRow[]; scanned: number; failed: string[]; at: number } | null>(null);
@@ -45,16 +45,16 @@ export function DecisionTab({ coin, setCoin }: { coin: string; setCoin: (c: stri
 
   return (
     <div className="flex flex-col gap-3">
-      <ConsensusCard coin={coin} here="quant" />
-      <Panel title={`Keputusan Quant · ${coin}`} meta={d ? `horizon ${d.horizonDays} hari · ${freshness(d ? { at: d.at, stale: d.stale === true } : null, error)}` : ""}>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
+      {!embedded && <ConsensusCard coin={coin} here="quant" />}
+      <Panel title={embedded ? `Bukti statistik (Quant) · ${coin}` : `Keputusan Quant · ${coin}`} meta={d ? `horizon ${d.horizonDays} hari · ${freshness(d ? { at: d.at, stale: d.stale === true } : null, error)}` : ""}>
+        {!embedded && <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
           <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const c = draft.trim().toUpperCase().replace(/USDT$/, ""); if (c) setCoin(c); setDraft(""); }}>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Koin lain" className="input h-8 w-36" />
             <button className="btn" type="submit">Analisis</button>
           </form>
           <Pills options={[["BTC", "BTC"], ["ETH", "ETH"], ["SOL", "SOL"], ["BNB", "BNB"], ["XRP", "XRP"]]} value={coin} onChange={setCoin} />
           {loading && <span className="text-[11.5px] text-fg-dim">menghitung (memuat histori penuh)…</span>}
-        </div>
+        </div>}
         {error && <Notice error>{error}</Notice>}
         {!d && !error && <Notice>Memuat histori harian, funding, taker flow, lalu mengestimasi bobot faktor dan kalibrasi probabilitas…</Notice>}
         {d && (

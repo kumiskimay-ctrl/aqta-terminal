@@ -152,7 +152,6 @@ export const NAV: NavCategory[] = [
         icon: Microscope,
         children: [
           L("quant-start", "Mulai", "/quant?tab=start"),
-          L("quant-decision", "Keputusan AI", "/quant?tab=decision"),
           L("quant-momentum", "Tren & Momentum", "/quant?tab=momentum"),
           L("quant-pairs", "Pair Trading", "/quant?tab=pairs"),
           L("quant-carry", "Funding & Basis", "/quant?tab=carry"),
@@ -172,7 +171,7 @@ export const NAV: NavCategory[] = [
     icon: BrainCircuit,
     desc: "Ringkasan dan sinyal otomatis dari AI dan model kuantitatif.",
     entries: [
-      L("ai-analyst", "AI Analyst", "/analyst?tab=analyst", Brain, "Analisis LONG/SHORT per koin"),
+      L("ai-analyst", "AI Analyst", "/analyst?tab=analyst", Brain, "Verdict LONG/SHORT/WAIT per koin: teknikal dan bukti statistik dalam satu halaman"),
       L("ai-scanner", "Signal Scanner", "/analyst?tab=scanner", Crosshair, "Scanner semua pair"),
       {
         id: "intel",
@@ -183,7 +182,6 @@ export const NAV: NavCategory[] = [
           L("intel-buzz", "Buzz & berita influencer", "/alerts?tab=buzz"),
         ],
       },
-      L("ai-decision", "Keputusan Quant AI", "/quant?tab=decision", Scale, "Keputusan berbasis model kuantitatif"),
     ],
   },
   {

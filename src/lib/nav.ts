@@ -44,7 +44,6 @@ export const NAV: NavCategory[] = [
     desc: "Titik awal: ringkasan pasar hari ini dan peta semua fitur.",
     entries: [
       L("dashboard", "Dashboard", "/", LayoutDashboard, "Watchlist, chart, berita, penggerak pasar"),
-      L("plan", "Sinyal & Trade Plan", "/plan", Crosshair, "Outlook, sinyal, dan rencana masuk, stop, target untuk kripto, menimbang funding, open interest, sentimen, dan arah BTC"),
       L("fitur", "Peta Fitur", "/fitur", BookOpen, "Semua alat dikelompokkan per tujuan, dengan penjelasan singkat"),
     ],
   },

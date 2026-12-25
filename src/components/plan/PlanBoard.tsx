@@ -19,7 +19,7 @@ const FILTER: Record<Filter, (r: BoardRow) => boolean> = {
 };
 
 /** Papan sinyal: saham atau koin diurutkan dari yang paling menjanjikan, klik untuk rencana lengkap. */
-export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenStock }: { initialMarket?: Market; lockMarket?: boolean; onOpenStock?: (code: string) => void }) {
+export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenStock, onSelect }: { initialMarket?: Market; lockMarket?: boolean; onOpenStock?: (code: string) => void; onSelect?: (symbol: string) => void }) {
   const [market, setMarket] = useState<Market>(initialMarket);
   const [style, setStyle] = useLocal<Style>("aqta:plan:style", "swing");
   const [filter, setFilter] = useState<Filter>("buy");
@@ -46,7 +46,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
         <Kpi label="Hindari" value={data && !building ? nAvoid : "–"} accent="text-down" sub={market === "crypto" ? "Hindari beli atau jual" : "Tekanan turun"} />
         <Kpi label="Dicek" value={data && !building ? data.rows.length : "–"} sub={market === "stock" ? "Saham likuid" : "Koin besar"} />
       </div>
-      {sel && <PlanCard market={market} symbol={sel} style={style} onStyle={setStyle} />}
+      {sel && !onSelect && <PlanCard market={market} symbol={sel} style={style} onStyle={setStyle} />}
       <Panel title="Papan sinyal" meta={building ? "menyiapkan data harga" : data ? freshness({ at: data.at, stale: false }, null) : error ? "gagal" : "memuat"}>
         <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-3 py-2">
           <Pills<Filter> options={[["buy", "Peluang beli"], ["wait", "Tunggu"], ["avoid", "Hindari"], ["all", "Semua"]]} value={filter} onChange={setFilter} />
@@ -63,7 +63,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
                 {rows.map((r, i) => {
                   const l = r.plans[style];
                   return (
-                    <tr key={r.symbol} onClick={() => setSel(r.symbol)} className={`cursor-pointer hover:bg-raised/40 ${sel === r.symbol ? "bg-tick/10" : ""}`}>
+                    <tr key={r.symbol} onClick={() => (onSelect ? onSelect(r.symbol) : setSel(r.symbol))} className={`cursor-pointer hover:bg-raised/40 ${sel === r.symbol ? "bg-tick/10" : ""}`}>
                       <td className="px-3 py-2 font-mono text-[11px] text-fg-faint">{i + 1}</td>
                       <td className="px-3 py-2"><div className="flex items-center gap-1.5 font-semibold">{r.symbol}{r.warns > 0 && <span title={r.warnText ?? ""} className="rounded bg-warn/15 px-1 text-[10px] font-semibold text-warn">⚠ {r.warns}</span>}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
                       <td className="px-3 py-2"><SignalChip id={r.signal.id} label={r.signal.label} /></td>

@@ -7,6 +7,7 @@ import { price, timeWib } from "@/lib/format";
 import { useTerminal } from "@/lib/store";
 import dynamic from "next/dynamic";
 import { LazyFallback } from "@/components/LazyFallback";
+import { PlanCard } from "@/components/plan/PlanCard";
 import { ConsensusCard } from "./ConsensusCard";
 
 interface TfRow {
@@ -64,11 +65,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-    <div className="grid gap-3 xl:grid-cols-3">
-      <div className="flex flex-col gap-3 xl:col-span-2">
-        <ConsensusCard coin={coin} here="analyst" />
-        <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/70 px-4 py-3">
             <form
               className="flex items-center gap-2"
               onSubmit={(e) => {
@@ -87,6 +84,11 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
             <Pills options={[["BTC", "BTC"], ["ETH", "ETH"], ["SOL", "SOL"], ["BNB", "BNB"], ["XRP", "XRP"], ["DOGE", "DOGE"]]} value={coin} onChange={(c) => setCoin(c)} />
             {loading && <span className="text-[11.5px] text-fg-dim">menghitung…</span>}
           </div>
+    <div className="grid gap-3 xl:grid-cols-3">
+      <div className="flex flex-col gap-3 xl:col-span-2">
+        <ConsensusCard coin={coin} here="analyst" />
+        <PlanCard market="crypto" symbol={coin} />
+        <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
           {error && <Notice error>{error}</Notice>}
           {!data && !error && <Notice>Mengambil candle 15m/1h/4h/1d dan menghitung indikator…</Notice>}
           {data && (

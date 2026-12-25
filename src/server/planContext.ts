@@ -10,6 +10,8 @@ import { okxCandles, okxFundingHistory, okxLongShort, okxOi, okxTaker } from "@/
 import { loadOwnership } from "@/server/ownershipStore";
 import { loadQuarterly } from "@/server/quarterly";
 import { loadVerdict } from "@/server/verdictData";
+import type { FundLite } from "@/server/fundBulk";
+import type { MarketRow } from "@/lib/types";
 
 /**
  * Konteks di luar teknikal untuk Sinyal & Trade Plan. Semuanya dari data yang sudah ada di aplikasi
@@ -31,10 +33,51 @@ export function avgValue(bars: { c: number; v: number }[], n = 20): number | nul
   return w.some((b) => b.v > 0) ? mean(w.map((b) => b.c * b.v)) : null; // tanpa data volume sama sekali: jangan dianggap tidak likuid
 }
 
+
+const isBank = (sector: string | null) => !!sector && /financ|bank|keuangan/i.test(sector);
+const pctTxt = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+
+/** Gabung daftar tilt: yang belakangan menimpa yang berkunci sama (mis. vonis mendalam menimpa angka massal). */
+export function mergeTilts(...lists: Tilt[][]): Tilt[] {
+  const m = new Map<string, Tilt>();
+  for (const l of lists) for (const t of l) m.set(t.key, t);
+  return [...m.values()];
+}
+
+/**
+ * Fundamental dari angka massal screener (12 bulan terakhir): pertumbuhan pendapatan dan laba, kualitas (ROE, margin, utang, arus kas), dividen.
+ * Bank dan lembaga keuangan tidak dinilai dari utang dan arus kas operasi karena strukturnya memang berbeda.
+ */
+export function fundTilts(f: FundLite, sector: string | null, dy: number | null): { tilts: Tilt[]; notes: Note[]; vetoes: Veto[] } {
+  const out = { tilts: [] as Tilt[], notes: [] as Note[], vetoes: [] as Veto[] };
+  const bank = isBank(sector);
+  const g: number[] = [], gw: string[] = [];
+  if (f.revGrowth != null) { g.push(clamp(f.revGrowth / 20)); gw.push(`pendapatan 12 bulan ${pctTxt(f.revGrowth)} YoY`); }
+  if (f.epsGrowth != null) { g.push(clamp(Math.min(f.epsGrowth, 300) / 40)); gw.push(`laba per saham ${pctTxt(f.epsGrowth)} YoY`); }
+  if (g.length) out.tilts.push({ key: "growth", label: "Pertumbuhan kinerja", group: "Fundamental", score: clamp(mean(g)), weight: 1.5, note: `${gw.join("; ")}.` });
+  const q: number[] = [], qw: string[] = [];
+  if (f.roe != null) { q.push(clamp((f.roe - 10) / 10)); qw.push(`ROE ${f.roe.toFixed(1)}%`); }
+  if (f.netMargin != null) { q.push(clamp((f.netMargin - 8) / 12)); qw.push(`margin bersih ${f.netMargin.toFixed(1)}%`); }
+  if (!bank && f.netIncome != null && f.netIncome > 0 && f.cfo != null) { const r = f.cfo / f.netIncome; q.push(clamp((r - 0.8) / 0.6)); qw.push(`arus kas operasi ${r.toFixed(1)}× laba`); }
+  if (!bank && f.debtToEquity != null) { const d = f.debtToEquity; q.push(d <= 0.5 ? 0.6 : d <= 1 ? 0.3 : d <= 2 ? 0 : d <= 3 ? -0.5 : -1); qw.push(`utang/ekuitas ${d.toFixed(2)}×`); }
+  if (f.netIncome != null && f.netIncome < 0) { q.push(-1); qw.push("rugi bersih 12 bulan"); }
+  if (q.length) out.tilts.push({ key: "kualitas", label: "Kualitas laporan", group: "Fundamental", score: clamp(mean(q)), weight: 1.5, note: `${qw.join("; ")}.` });
+  if (dy != null && dy > 0) out.tilts.push({ key: "dividen", label: "Dividen", group: "Fundamental", score: dy >= 6 ? 0.8 : dy >= 4 ? 0.5 : dy >= 2 ? 0.2 : 0, weight: 0.8, note: `Imbal hasil dividen sekitar ${dy.toFixed(1)}%.` });
+  if (f.netIncome != null && f.netIncome < 0) {
+    out.notes.push({ tone: "warn", group: "Fundamental", text: `Rugi bersih ${rp(Math.abs(f.netIncome))} dalam 12 bulan terakhir. Untuk gaya jangka panjang, tunggu bukti pemulihan laba.` });
+    if (f.fcf != null && f.fcf < 0) out.vetoes.push({ styles: ["panjang"], text: "rugi bersih dan arus kas bebas negatif dalam 12 bulan terakhir." });
+  }
+  if (!bank && f.debtToEquity != null && f.debtToEquity > 2.5) out.notes.push({ tone: "warn", group: "Fundamental", text: `Utang tinggi (${f.debtToEquity.toFixed(1)}× ekuitas): rentan saat suku bunga naik atau pendapatan turun.` });
+  if (!bank && f.netIncome != null && f.netIncome > 0 && f.cfo != null && f.cfo / f.netIncome < 0.6) out.notes.push({ tone: "warn", group: "Fundamental", text: "Laba tidak sepenuhnya menjadi kas (arus kas operasi jauh di bawah laba)." });
+  if (f.revGrowth != null && f.roe != null && f.revGrowth >= 10 && f.roe >= 15 && (bank || f.debtToEquity == null || f.debtToEquity <= 1.5)) out.notes.push({ tone: "good", group: "Fundamental", text: `Pertumbuhan dan profitabilitas sama-sama baik: pendapatan ${pctTxt(f.revGrowth)} YoY dengan ROE ${f.roe.toFixed(1)}%.` });
+  return out;
+}
+
 /* ───────────────────────────── SAHAM ───────────────────────────── */
 
 /** Konteks cepat dari data yang sudah ada di memori: dipakai papan sinyal (puluhan saham) dan sebagai dasar detail. */
-export function stockFast(code: string, idx: IdxRow[], barang: BarangFull | null, liquidity: number | null, withValuation: boolean): Ctx & { name: string | null; sector: string | null } {
+export interface StockFacts { rev: number | null; roe: number | null; per: number | null; dy: number | null; der: number | null }
+export function stockFast(code: string, idx: IdxRow[], barang: BarangFull | null, liquidity: number | null, withValuation: boolean, fund: FundLite | null = null): Ctx & { name: string | null; sector: string | null; fundNotes: Note[]; facts: StockFacts } {
   const c = empty();
   const row = idx.find((r) => r.code === code) ?? null;
   if (barang) {
@@ -62,8 +105,11 @@ export function stockFast(code: string, idx: IdxRow[], barang: BarangFull | null
     if (row.pe != null && row.pe <= 0) { parts.push(-1); why.push("perusahaan rugi (PER tidak bermakna)"); }
     else if (row.pe != null && pes.length >= 5) { const r = row.pe / (median(pes) as number); parts.push(r < 0.7 ? 1 : r < 0.9 ? 0.5 : r <= 1.2 ? 0 : r <= 1.6 ? -0.5 : -1); why.push(`PER ${row.pe.toFixed(1)}× vs median sektor ${(median(pes) as number).toFixed(1)}×`); }
     if (row.pb != null && row.pb > 0 && pbs.length >= 5) { const r = row.pb / (median(pbs) as number); parts.push(r < 0.7 ? 1 : r < 0.9 ? 0.5 : r <= 1.2 ? 0 : r <= 1.6 ? -0.5 : -1); why.push(`PBV ${row.pb.toFixed(2)}×`); }
+    if (row.pe != null && row.pe > 0 && fund?.epsGrowth != null && fund.epsGrowth > 5) { const peg = row.pe / Math.min(fund.epsGrowth, 100); parts.push(peg < 1 ? 0.7 : peg < 1.5 ? 0.3 : peg < 2.5 ? -0.2 : -0.6); why.push(`PEG ${peg.toFixed(1)}`); }
     if (parts.length) c.tilts.push({ key: "valuasi", label: "Valuasi", group: "Fundamental", score: clamp(mean(parts)), weight: 1.5, note: `Valuasi: ${why.join(", ")}.` });
   }
+  const ft = fund ? fundTilts(fund, row?.sector ?? null, row?.dy ?? null) : null;
+  if (ft) { c.tilts.push(...ft.tilts); c.vetoes.push(...ft.vetoes); }
   if (row?.dy != null && row.dy >= 6) c.notes.push({ tone: "info", group: "Fundamental", text: `Imbal hasil dividen sekitar ${row.dy.toFixed(1)}%. Untuk gaya jangka panjang ini bantalan hasil; waspadai harga turun setelah tanggal cum-dividen.` });
   if (row?.rvol != null && row.rvol >= 3) c.notes.push({ tone: "warn", group: "Arus & pelaku", text: `Volume hari ini ${row.rvol.toFixed(1)}× rata-rata. Lonjakan seperti ini sering diikuti euforia sesaat: jangan masuk di pucuk, tunggu pullback.` });
   if (liquidity != null) {
@@ -71,7 +117,7 @@ export function stockFast(code: string, idx: IdxRow[], barang: BarangFull | null
     else if (liquidity < 2e9) c.notes.push({ tone: "warn", group: "Struktur & risiko", text: `Likuiditas tipis (rata-rata ${rp(liquidity)} per hari). Order besar menggeser harga; stop bisa terisi jauh dari levelnya. Batas ukuran posisi ditampilkan di kalkulator.` });
     else c.notes.push({ tone: "good", group: "Struktur & risiko", text: `Likuiditas cukup (rata-rata ${rp(liquidity)} per hari).` });
   }
-  return { ...c, name: row?.name ?? null, sector: row?.sector ?? null };
+  return { ...c, name: row?.name ?? null, sector: row?.sector ?? null, fundNotes: ft?.notes ?? [], facts: { rev: fund?.revGrowth ?? null, roe: fund?.roe ?? null, per: row?.pe != null && row.pe > 0 ? row.pe : null, dy: row?.dy ?? null, der: fund?.debtToEquity ?? null } };
 }
 
 /** Konteks mendalam satu saham: vonis multi-dimensi (valuasi, kualitas, pertumbuhan), laporan kuartalan, dan struktur pemilik KSEI. */
@@ -126,6 +172,40 @@ export async function stockDeep(code: string): Promise<Ctx> {
 
 type Bars = { time: number; close: number; volume: number }[];
 const ret = (b: Bars, n: number) => (b.length > n ? b[b.length - 1].close / b[b.length - 1 - n].close - 1 : null);
+
+
+export interface CoinFacts { rank: number | null; athChange: number | null; ch1y: number | null }
+
+/** Faktor jangka panjang kripto dari snapshot pasar: ukuran dan peringkat, dilusi (FDV), kekuatan 1 tahun terhadap BTC, jarak dari puncak. */
+export function coinLong(sym: string, rows: MarketRow[] | null): Ctx & { facts: CoinFacts | null } {
+  const c = empty();
+  const mk = rows?.find((r) => r.symbol.toUpperCase() === sym) ?? null;
+  if (!mk) return { ...c, facts: null };
+  if (mk.rank != null) {
+    const r = mk.rank;
+    c.tilts.push({ key: "ukuran", label: "Ukuran dan peringkat", group: "Struktur & risiko", score: r <= 3 ? 1 : r <= 10 ? 0.6 : r <= 30 ? 0.3 : r <= 100 ? 0 : r <= 200 ? -0.4 : -0.7, weight: 1.2, note: `Peringkat #${r} berdasarkan kapitalisasi${mk.mcap ? ` (${usd(mk.mcap)})` : ""}. ${r <= 10 ? "Koin besar: likuid dan lebih tahan lama." : r > 100 ? "Koin kecil: peluang besar tetapi risiko gagal bertahan juga besar." : "Ukuran menengah."}` });
+  }
+  if (mk.fdv && mk.mcap && mk.fdv > 0) {
+    const f = mk.mcap / mk.fdv;
+    c.tilts.push({ key: "dilusi", label: "Dilusi suplai (FDV)", group: "Struktur & risiko", score: f >= 0.9 ? 0.3 : f >= 0.6 ? 0 : f >= 0.4 ? -0.4 : -0.8, weight: 1, note: f >= 0.9 ? `Sekitar ${(f * 100).toFixed(0)}% suplai sudah beredar: tekanan dilusi dari rilis token baru kecil.` : `Baru sekitar ${(f * 100).toFixed(0)}% dari nilai terdilusi penuh yang beredar. Sisanya akan dirilis bertahap dan bisa menekan harga dalam hitungan bulan.` });
+  }
+  const btc = rows?.find((r) => r.symbol.toUpperCase() === "BTC");
+  if (sym !== "BTC" && mk.ch1y != null && btc?.ch1y != null) {
+    const d = mk.ch1y - btc.ch1y;
+    c.tilts.push({ key: "rel1y", label: "Dibanding BTC (1 tahun)", group: "Pasar", score: clamp(d / 80), weight: 1, note: `Dalam 1 tahun ${d >= 0 ? "unggul" : "tertinggal"} ${Math.abs(d).toFixed(0)} poin dari BTC (${pctTxt(mk.ch1y)} vs ${pctTxt(btc.ch1y)}).` });
+  }
+  if (mk.athChange != null) {
+    const a = mk.athChange;
+    if (a <= -80) c.notes.push({ tone: "warn", group: "Struktur & risiko", text: `Harga ${Math.abs(a).toFixed(0)}% di bawah puncak tertingginya. Turun sedalam ini belum tentu murah: banyak koin tidak pernah kembali ke puncaknya.` });
+    else if (a <= -40) c.notes.push({ tone: "info", group: "Pasar", text: `Harga ${Math.abs(a).toFixed(0)}% di bawah puncak tertingginya: ruang pemulihan ada, tetapi butuh bukti tren membaik.` });
+    else if (a >= -10) c.notes.push({ tone: "info", group: "Pasar", text: "Harga dekat puncak tertingginya: momentum kuat, tetapi ruang naik lebih sempit dan rawan ambil untung." });
+  }
+  if (mk.volume != null && mk.mcap) {
+    const t = mk.volume / mk.mcap;
+    if (t < 0.01) c.notes.push({ tone: "warn", group: "Struktur & risiko", text: `Perputaran harian hanya ${(t * 100).toFixed(2)}% dari kapitalisasi: pasar tipis, sulit keluar bila perlu.` });
+  }
+  return { ...c, facts: { rank: mk.rank, athChange: mk.athChange ?? null, ch1y: mk.ch1y ?? null } };
+}
 
 /** Konteks kripto. deep=true menambah OI, taker, dan rasio long/short (tiga panggilan tambahan, hanya untuk satu koin). */
 export async function cryptoContext(sym: string, bars: Bars, deep: boolean): Promise<Ctx> {

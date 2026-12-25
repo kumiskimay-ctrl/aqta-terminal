@@ -17,6 +17,18 @@ const FILTER: Record<Filter, (id: SignalId) => boolean> = {
   wait: (id) => id === "tunggu",
   avoid: (id) => id === "hindari" || id === "jual",
 };
+/** Angka kunci jangka panjang dalam satu baris pendek: fundamental untuk saham, ukuran dan jarak dari puncak untuk koin. */
+function factsText(r: BoardRow, market: Market): string {
+  const f = r.facts;
+  if (!f) return "–";
+  const sg = (v: number, d = 0) => `${v >= 0 ? "+" : ""}${v.toFixed(d)}%`;
+  const parts = market === "stock"
+    ? [f.rev != null && `Pend. ${sg(f.rev)}`, f.roe != null && `ROE ${f.roe.toFixed(0)}%`, f.per != null && `PER ${f.per.toFixed(1)}×`, f.dy != null && f.dy >= 2 && `Div ${f.dy.toFixed(1)}%`]
+    : [f.rank != null && `#${f.rank}`, f.athChange != null && `${sg(f.athChange)} dari puncak`, f.ch1y != null && `1th ${sg(f.ch1y)}`];
+  const t = parts.filter(Boolean).join(" · ");
+  return t || "–";
+}
+
 /** Pandangan baris menurut gaya terpilih (data lama tanpa `by` jatuh ke milik swing). */
 const view = (r: BoardRow, style: Style) => r.by?.[style] ?? { score: r.score, bias: r.bias, confidence: r.confidence, signal: r.signal };
 
@@ -60,7 +72,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
         {data && !building && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-[13px]">
-              <thead className="text-[11.5px] text-fg-faint"><tr>{["", market === "stock" ? "Saham" : "Koin", "Sinyal", "Outlook", "Harga", "Zona masuk", "Stop", "Target 1", "Untung:rugi"].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+              <thead className="text-[11.5px] text-fg-faint"><tr>{["", market === "stock" ? "Saham" : "Koin", "Sinyal", "Outlook", ...(style === "panjang" ? ["Fundamental"] : []), "Harga", "Zona masuk", "Stop", "Target 1", "Untung:rugi"].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-line/60">
                 {rows.map((r, i) => {
                   const l = r.plans[style], v = view(r, style);
@@ -70,6 +82,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
                       <td className="px-3 py-2"><div className="flex items-center gap-1.5 font-semibold">{r.symbol}{r.warns > 0 && <span title={r.warnText ?? ""} className="rounded bg-warn/15 px-1 text-[10px] font-semibold text-warn">⚠ {r.warns}</span>}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
                       <td className="px-3 py-2"><SignalChip id={v.signal.id} label={v.signal.label} /></td>
                       <td className="px-3 py-2"><div className={`text-[12.5px] font-medium ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias} <span className="font-normal text-fg-faint">· {v.confidence.toLowerCase()}</span></div><div className="mt-1 h-1 w-24 rounded-full bg-raised"><div className={`h-1 rounded-full ${v.score >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.min(100, Math.abs(v.score))}%` }} /></div></td>
+                      {style === "panjang" && <td className="px-3 py-2 text-[11.5px] text-fg-dim">{factsText(r, market)}</td>}
                       <td className="px-3 py-2 font-mono">{priceFmt(r.price)}</td>
                       <td className="px-3 py-2 font-mono text-tick">{priceFmt(l.entryLo)} – {priceFmt(l.entryHi)}{!l.ready && <span className="ml-1 text-[10.5px] text-fg-faint">pantau</span>}</td>
                       <td className="px-3 py-2 font-mono text-down">{priceFmt(l.stop)}</td>
@@ -78,7 +91,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
                     </tr>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-6 text-center text-fg-faint">Tidak ada yang cocok dengan filter ini.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-fg-faint">Tidak ada yang cocok dengan filter ini.</td></tr>}
               </tbody>
             </table>
           </div>

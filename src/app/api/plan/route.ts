@@ -3,7 +3,10 @@ import { buildPlan, type Plan } from "@/lib/plan/engine";
 import { idxRound } from "@/lib/plan/idx";
 import { readyPanel } from "@/server/factorData";
 import { loadBarang } from "@/server/barangData";
-import { avgValue, cryptoContext, stockDeep, stockFast } from "@/server/planContext";
+import { loadFundBulk } from "@/server/fundBulk";
+import { MARKETS_KEY } from "@/server/markets";
+import type { MarketRow } from "@/lib/types";
+import { avgValue, coinLong, cryptoContext, mergeTilts, stockDeep, stockFast } from "@/server/planContext";
 import { loadIdx } from "@/server/idxData";
 import { cached, peek } from "@/server/cache";
 import { loadOhlc } from "@/server/stockOhlc";
@@ -39,18 +42,20 @@ export async function GET(req: NextRequest) {
         const rp = await readyPanel(Date.now() + 4_000).catch(() => null);
         const all = rp?.status === "ready" ? (await loadBarang(rp.px).catch(() => null))?.value.rows : (await peek<{ rows: BarangFull[] }>("barang"))?.value?.rows;
         const barang = all?.find((r) => r.code === s) ?? null;
-        const fast = stockFast(s, idx, barang, liq, false);
+        const fund = (await loadFundBulk().catch(() => null))?.value.rows[s] ?? null;
+        const fast = stockFast(s, idx, barang, liq, true, fund);
         const deep = await withTimeout(stockDeep(s), 30_000, { tilts: [], notes: [], vetoes: [] });
         const plan = buildPlan(bars, {
           canShort: false, round: idxRound, liquidity: liq,
-          tilts: [...fast.tilts, ...deep.tilts], notes: [...deep.notes, ...fast.notes], vetoes: [...fast.vetoes, ...deep.vetoes],
+          tilts: mergeTilts(fast.tilts, deep.tilts), notes: [...deep.notes, ...(deep.notes.some((n) => n.group === "Fundamental") ? [] : fast.fundNotes), ...fast.notes], vetoes: [...fast.vetoes, ...deep.vetoes],
         });
         if (!plan) throw new Error("riwayat harga belum cukup (kurang dari 30 hari)");
         return { name: fast.name, sector: fast.sector, plan };
       }
       const c = (await okxCandles(s, "1D", 3)).sort((a, b) => a.time - b.time);
       const ctx = await cryptoContext(s, c, true);
-      const plan = buildPlan(c.map((x) => ({ t: x.time, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume })), { canShort: true, tilts: ctx.tilts, notes: ctx.notes, vetoes: ctx.vetoes, liquidity: avgValue(c.map((x) => ({ c: 1, v: x.volume }))) });
+      const lg = coinLong(s, (await peek<MarketRow[]>(MARKETS_KEY).catch(() => null))?.value ?? null);
+      const plan = buildPlan(c.map((x) => ({ t: x.time, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume })), { canShort: true, tilts: [...ctx.tilts, ...lg.tilts], notes: [...ctx.notes, ...lg.notes], vetoes: ctx.vetoes, liquidity: avgValue(c.map((x) => ({ c: 1, v: x.volume }))) });
       if (!plan) throw new Error("riwayat harga belum cukup");
       return { name: null, sector: null, plan };
     });

@@ -113,9 +113,9 @@ export function levels(b: Bar[], price: number, a: number, w = 3, span = 180): {
  * (pertumbuhan, kualitas, valuasi) paling besar. Kunci yang tidak tercantum berbobot 1.
  */
 const W: Record<Style, Record<string, number>> = {
-  harian: { tren: 0.7, momentum: 1.5, struktur: 1.2, volume: 1.4, jenuh: 1.2, arus: 1.6, asing: 1, pemegang: 0.4, relatif: 0.8, valuasi: 0.2, growth: 0.2, kualitas: 0.3, risiko: 0.6, pemilik: 0.3, funding: 1.4, oi: 1.2, taker: 1.4, sentimen: 0.8, relbtc: 0.8, pasar: 1 },
-  swing: { tren: 1, momentum: 1, struktur: 1, volume: 1, jenuh: 1, arus: 1, asing: 1, pemegang: 1, relatif: 1, valuasi: 0.8, growth: 0.9, kualitas: 0.8, risiko: 0.8, pemilik: 0.8, funding: 1, oi: 1, taker: 1, sentimen: 1, relbtc: 1, pasar: 1 },
-  panjang: { tren: 1.6, momentum: 0.6, struktur: 0.8, volume: 0.6, jenuh: 0.6, arus: 0.6, asing: 0.8, pemegang: 1.2, relatif: 0.8, valuasi: 2, growth: 2.4, kualitas: 2.2, risiko: 1, pemilik: 1.4, funding: 0.3, oi: 0.3, taker: 0.2, sentimen: 1.2, relbtc: 1, pasar: 1 },
+  harian: { tren: 0.7, momentum: 1.5, struktur: 1.2, volume: 1.4, jenuh: 1.2, arus: 1.6, asing: 1, pemegang: 0.4, relatif: 0.8, valuasi: 0.2, growth: 0.2, kualitas: 0.3, risiko: 0.6, pemilik: 0.3, funding: 1.4, oi: 1.2, taker: 1.4, sentimen: 0.8, relbtc: 0.8, pasar: 1, dividen: 0.1, ukuran: 0.1, dilusi: 0.2, rel1y: 0.2 },
+  swing: { tren: 1, momentum: 1, struktur: 1, volume: 1, jenuh: 1, arus: 1, asing: 1, pemegang: 1, relatif: 1, valuasi: 0.8, growth: 0.9, kualitas: 0.8, risiko: 0.8, pemilik: 0.8, funding: 1, oi: 1, taker: 1, sentimen: 1, relbtc: 1, pasar: 1, dividen: 0.5, ukuran: 0.4, dilusi: 0.6, rel1y: 0.6 },
+  panjang: { tren: 1.6, momentum: 0.6, struktur: 0.8, volume: 0.6, jenuh: 0.6, arus: 0.6, asing: 0.8, pemegang: 1.2, relatif: 0.8, valuasi: 2, growth: 2.4, kualitas: 2.2, risiko: 1, pemilik: 1.4, funding: 0.3, oi: 0.3, taker: 0.2, sentimen: 1.2, relbtc: 1, pasar: 1, dividen: 1.2, ukuran: 1.8, dilusi: 1.6, rel1y: 1.4 },
 };
 const CFG: Record<Style, { kStop: number; m1: number; m2: number }> = {
   harian: { kStop: 0.5, m1: 1.3, m2: 2.2 },
@@ -255,7 +255,8 @@ function levelsFor(style: Style, dir: "long" | "short", ready: boolean, p: numbe
   }
   if (style === "panjang" && e200 != null && dir === "long" && e200 < lo && e200 - 0.5 * a > stop) stop = e200 - 0.5 * a;
   let t1 = mid + sgn * m1 * a, t2 = mid + sgn * m2 * a;
-  const wall = (dir === "long" ? res : sup).find((x) => (dir === "long" ? x > hi + 0.5 * a && x < t1 : x < lo - 0.5 * a && x > t1));
+  // target jangka panjang tidak dijepit ke resistance terdekat (horizon berbulan-bulan, resistance lama sering terlewati); untuk gaya pendek tetap dipakai
+  const wall = style === "panjang" ? undefined : (dir === "long" ? res : sup).find((x) => (dir === "long" ? x > hi + 0.5 * a && x < t1 : x < lo - 0.5 * a && x > t1));
   if (wall != null) { const r = Math.abs(wall - mid) / Math.abs(mid - stop); if (r >= 1) t1 = wall - sgn * 0.1 * a; }
   if (dir === "long" ? t2 <= t1 : t2 >= t1) t2 = t1 + sgn * 1.2 * a;
   if (round) {
@@ -332,12 +333,18 @@ export function buildPlan(bars: Bar[], opts: BuildOpts = {}): Plan | null {
     if (vetoFor(st) && c === "Tinggi") c = "Sedang";
     return c;
   };
+  const TXT: Record<Style, Record<"beli" | "kecil" | "panas" | "tunggu" | "hindari" | "jual", string>> = {
+    harian: { beli: "Tren pendek, momentum 3 hari, dan struktur harga sejalan naik. Masuk di zona dan patuhi stop ketat.", kecil: "Condong naik dalam beberapa hari ke depan, tetapi belum semua faktor sejalan. Ukuran kecil, stop ketat.", panas: "Naik cepat dan sudah jenuh beli dalam hitungan hari. Tunggu pullback ke zona masuk, jangan mengejar.", tunggu: "Belum ada arah jelas untuk 1 sampai 3 hari ke depan. Tunggu harga menyentuh zona pantau atau menembus level kunci.", hindari: "Tekanan turun jangka pendek masih dominan. Jangan beli sebelum ada tanda berbalik.", jual: "Tren pendek turun kuat dengan momentum lemah. Hindari beli; pelaku berpengalaman bisa mencari peluang jual." },
+    swing: { beli: "Tren, momentum, dan struktur harga sama-sama mendukung kenaikan.", kecil: "Condong naik tetapi belum semua faktor sejalan. Masuk bertahap dengan ukuran kecil.", panas: "Tren kuat, tetapi harga sudah jenuh beli. Cicil kecil atau tunggu koreksi ke zona masuk.", tunggu: "Belum ada arah yang jelas. Lebih baik menunggu harga menyentuh zona pantau atau menembus level kunci.", hindari: "Tekanan turun masih dominan. Jangan beli sebelum ada tanda berbalik.", jual: "Tren turun kuat dengan momentum lemah. Hindari beli; pelaku berpengalaman bisa mencari peluang jual." },
+    panjang: { beli: "Tren besar dan fundamental sama-sama mendukung. Kumpulkan bertahap (cicil), jangan sekaligus, dan tinjau tiap laporan keuangan.", kecil: "Gambaran jangka panjang condong baik tetapi belum semua faktor sejalan. Cicil kecil-kecil dan evaluasi tiap laporan keuangan.", panas: "Tren besar kuat, tetapi harga sudah panas dalam hitungan mingguan. Cicil sangat kecil atau tunggu koreksi sebelum menambah.", tunggu: "Belum ada alasan cukup kuat untuk menahan berbulan-bulan. Tunggu tren besar membaik atau laporan keuangan berikutnya.", hindari: "Tren besar atau fundamental masih melemah. Jangan menampung dulu; pantau level untuk melihat tanda pembalikan.", jual: "Tren besar turun kuat. Hindari menampung; pelaku berpengalaman bisa mencari peluang jual." },
+  };
   const mkRaw = (sc: number, st: Style): Plan["signal"] => {
-    if (sc >= 35) return hot[st] ? { id: "beli-kecil", label: "Beli kecil", why: "Tren kuat, tetapi harga sudah jenuh beli. Cicil kecil atau tunggu koreksi ke zona masuk." } : { id: "beli", label: "Beli", why: "Tren, momentum, dan struktur harga sama-sama mendukung kenaikan." };
-    if (sc >= 15) return { id: "beli-kecil", label: "Beli kecil", why: "Condong naik tetapi belum semua faktor sejalan. Masuk bertahap dengan ukuran kecil." };
-    if (sc > -15) return { id: "tunggu", label: "Tunggu", why: "Belum ada arah yang jelas. Lebih baik menunggu harga menyentuh zona pantau atau menembus level kunci." };
-    if (sc > -35 || !opts.canShort) return { id: "hindari", label: opts.canShort ? "Hindari beli" : "Hindari", why: "Tekanan turun masih dominan. Jangan beli sebelum ada tanda berbalik." };
-    return { id: "jual", label: "Jual / short", why: "Tren turun kuat dengan momentum lemah. Hindari beli; pelaku berpengalaman bisa mencari peluang jual." };
+    const t = TXT[st];
+    if (sc >= 35) return hot[st] ? { id: "beli-kecil", label: "Beli kecil", why: t.panas } : { id: "beli", label: "Beli", why: t.beli };
+    if (sc >= 15) return { id: "beli-kecil", label: "Beli kecil", why: t.kecil };
+    if (sc > -15) return { id: "tunggu", label: "Tunggu", why: t.tunggu };
+    if (sc > -35 || !opts.canShort) return { id: "hindari", label: opts.canShort ? "Hindari beli" : "Hindari", why: t.hindari };
+    return { id: "jual", label: "Jual / short", why: t.jual };
   };
   const mkSignal = (sc: number, st: Style): Plan["signal"] => {
     const base = mkRaw(sc, st), veto = vetoFor(st);

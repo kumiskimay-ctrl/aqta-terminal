@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Notice, Panel, freshness, useApi } from "@/components/ui";
 import { price } from "@/lib/format";
-import type { Dir, Status } from "@/lib/consensus";
+import { plainMeaning, type Dir, type Status } from "@/lib/consensus";
 import type { ConsensusPayload } from "@/server/consensus";
 import { AiResult, useAi } from "@/components/stocks/AiResult";
 
@@ -47,6 +47,7 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
             {c.final === "WAIT" && c.lean !== "WAIT" && <div><p className="text-[11.5px] text-fg-dim">Condong (bukan rekomendasi)</p><Chip d={c.lean} /></div>}
           </div>
           <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{c.headline}</p>
+          <p className="text-[13px] leading-relaxed"><b>Artinya bagi Anda.</b> <span className="text-fg-dim">{plainMeaning(c)}</span></p>
 
           <div className="grid gap-2 sm:grid-cols-2">
             {([["Teknikal", "timing 15m–1d", c.engines.tech], ["Quant", `edge ${data.quant?.horizonDays ?? 5} hari`, c.engines.quant]] as const).map(([name, hz, e]) => (

@@ -153,3 +153,18 @@ function baseConsensus(tech: TechIn | null, quant: QuantIn | null): Omit<Consens
       : ["Tunggu setup teknikal " + lean + " yang valid (konfirmasi candle di level kunci) sebelum masuk.", "Edge statistik memberi arah; teknikal memberi titik masuk dan stop."],
   };
 }
+
+/** Ringkasan sangat singkat dalam bahasa awam: apa arti verdict ini bagi orang yang ingin bertindak. Deterministik. */
+export function plainMeaning(c: Consensus): string {
+  const ctx = c.context && c.context.stance !== "data kurang" ? c.context.stance : null;
+  const extra = ctx === "menentang" ? " Keadaan pasar di sekitar koin ini kurang mendukung, jadi kurangi ukuran posisi." : ctx === "mendukung" ? " Keadaan pasar di sekitar koin ini ikut mendukung." : "";
+  if (c.final === "WAIT") {
+    if (c.status === "bertentangan") return "Dua cara menilai berbeda arah. Paling aman menunggu sampai keduanya sepakat, tanpa perlu terburu-buru." + extra;
+    if (c.lean !== "WAIT") return `Belum ada alasan cukup kuat untuk masuk. Kecenderungan sementara ${c.lean === "LONG" ? "naik" : "turun"}, tetapi itu belum layak diikuti.` + extra;
+    return "Belum ada peluang yang jelas. Menunggu juga keputusan yang sah." + extra;
+  }
+  const dir = c.final === "LONG" ? "naik" : "turun";
+  if (c.grade === "kuat") return `Beberapa cara menilai sepakat harga cenderung ${dir}. Tetap pasang batas rugi sebelum masuk.` + extra;
+  if (c.grade === "sedang") return `Ada kecenderungan ${dir}, tetapi belum meyakinkan. Gunakan posisi kecil dan batas rugi yang ketat.` + extra;
+  return `Kecenderungan ${dir} masih lemah. Lebih baik menunggu konfirmasi tambahan.` + extra;
+}

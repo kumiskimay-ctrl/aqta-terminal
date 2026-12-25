@@ -1,3 +1,4 @@
+import { plainMeaning } from "../src/lib/consensus.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildConsensus } from "../src/lib/consensus.ts";
@@ -77,4 +78,11 @@ test("konteks: whale searah mendukung, berlawanan menentang, bukti <2 diabaikan"
   assert.equal(opp.context.factors.find((f) => f.name === "Perilaku whale").stance, "menentang");
   const weak = buildConsensus(tech("LONG"), quant("LONG"), { ...ctxBase, whale: { ...w("SHORT"), evidence: 1 } });
   assert.ok(!weak.context.factors.some((f) => f.name === "Perilaku whale"));
+});
+
+test("plainMeaning: kalimat awam sesuai verdict", async () => {
+  const { buildConsensus } = await import("../src/lib/consensus.ts");
+  const w = buildConsensus(null, null);
+  assert.match(plainMeaning(w), /menunggu|Menunggu|Belum/);
+  assert.ok(plainMeaning(w).length > 20);
 });

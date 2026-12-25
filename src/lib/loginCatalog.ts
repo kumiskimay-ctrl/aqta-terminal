@@ -67,7 +67,6 @@ const PLAIN: Record<string, string> = {
   "s-aliran": "Saham mana yang sedang dimasuki dan ditinggalkan uang besar.",
   "s-barang": "Perkiraan penumpukan atau pelepasan saham oleh pemain besar.",
   "s-broker": "Aktivitas tiap perusahaan sekuritas.",
-  "s-bflow": "Beda sikap investor asing dan lokal, dan ke mana dana berputar.",
   "s-sinyal": "Tanda-tanda saham sedang ditumpuk atau dilepas, dan seberapa ramai investor ritel.",
   "s-insider": "Siapa di antara pemegang saham besar yang menambah atau melepas.",
   "s-kepemilikan": "Siapa saja pemilik 1% atau lebih, dan bagaimana mereka saling terhubung.",

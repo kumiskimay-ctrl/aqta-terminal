@@ -11,7 +11,7 @@ test("katalog login = semua tautan menu aplikasi (tidak bisa berbeda)", () => {
   assert.ok(CATALOG.every((e) => e.groups.every((g) => g.entries.flatMap((x) => x.items).length === g.count)));
 });
 
-test("alat dan fitur dipisah: 67 alat, fitur = isi submenu", () => {
+test("alat dan fitur dipisah: 66 alat, fitur = isi submenu", () => {
   assert.equal(TOOLS_TOTAL, 67);
   assert.equal(CATALOG.find((e) => e.id === "crypto").tools, 32);
   assert.equal(CATALOG.find((e) => e.id === "stocks").tools, 35);

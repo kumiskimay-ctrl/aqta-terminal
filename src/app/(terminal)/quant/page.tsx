@@ -14,6 +14,8 @@ const CarryTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) 
 const DataTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.DataTab), { loading: LazyFallback });
 const PairsTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.PairsTab), { loading: LazyFallback });
 const VolTab = dynamic(() => import("@/components/quant/MarketTabs").then((m) => m.VolTab), { loading: LazyFallback });
+const ConnectedTab = dynamic(() => import("@/components/quant/ConnectedView").then((m) => m.ConnectedTab), { loading: LazyFallback });
+const PortfolioTab = dynamic(() => import("@/components/quant/PortfolioView").then((m) => m.PortfolioTab), { loading: LazyFallback });
 const MicroTab = dynamic(() => import("@/components/quant/MicroView").then((m) => m.MicroTab), { loading: LazyFallback });
 
 type Tab = QTab;
@@ -25,6 +27,8 @@ const TABS: [Tab, string][] = [
   ["vol", "Risiko & Volatilitas"],
   ["micro", "Order Book & Arus"],
   ["events", "Studi Peristiwa"],
+  ["connected", "Intelijen Terhubung"],
+  ["portfolio", "Portofolio"],
   ["lab", "Uji Strategi"],
   ["data", "Status Data"],
 ];
@@ -56,6 +60,8 @@ function Inner() {
       {tab === "vol" && <VolTab coin={coin} />}
       {tab === "micro" && <MicroTab coin={coin} />}
       {tab === "events" && <EventsTab coin={coin} />}
+      {tab === "connected" && <ConnectedTab coin={coin} />}
+      {tab === "portfolio" && <PortfolioTab coin={coin} />}
       {tab === "lab" && <LabTab allowed={["tsmom", "xsmom", "rotation", "pairs", "carry", "cvd"]} coin={coin} />}
       {tab === "data" && <DataTab />}
       <p className="px-1 text-[11px] text-fg-faint">Quant Lab: perhitungan dari data publik nyata, dievaluasi out-of-sample. Bukan saran investasi; tidak ada eksekusi order ke bursa.</p>

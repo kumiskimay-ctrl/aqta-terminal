@@ -5,10 +5,24 @@ import { Kpi, Notice, Panel, Pills, useApi } from "@/components/ui";
 import type { QuantDecision } from "@/server/quant/decision";
 import { f2, pc } from "./fmt";
 
-export type QTab = "start" | "decision" | "momentum" | "pairs" | "carry" | "vol" | "micro" | "events" | "lab" | "data";
+export type QTab = "start" | "decision" | "momentum" | "pairs" | "carry" | "vol" | "micro" | "events" | "lab" | "data" | "connected" | "portfolio";
 
 /** Penjelasan sederhana tiap alat: untuk apa, cara pakai, cara membaca, dan batasannya. */
 export const GUIDE: Record<Exclude<QTab, "start">, { name: string; what: string; use: string; read: string; limit: string }> = {
+  connected: {
+    name: "Intelijen Terhubung",
+    what: "Menguji apakah satu lapisan data (aliran bursa on-chain, funding, open interest, order flow, volume) benar-benar memimpin harga atau lapisan lain, dan apakah hubungan itu bertahan di data yang belum pernah dilihat.",
+    use: "Pilih koin, tunggu hasil. Tidak ada yang perlu diatur.",
+    read: "Hanya baris berlabel Terkonfirmasi yang lolos dua tahap. IC mendekati 0,03 sampai 0,10 sudah termasuk besar untuk pasar. Lihat Sharpe aturan: hubungan yang nyata belum tentu cukup besar untuk menutup biaya.",
+    limit: "Korelasi bukan sebab-akibat. Histori on-chain gratis hanya harian dan tertunda 1 sampai 2 hari. Banyak uji berarti hampir semua hasil akan negatif; itu wajar.",
+  },
+  portfolio: {
+    name: "Portofolio Multi-Strategi",
+    what: "Menggabungkan beberapa strategi Quant Lab menjadi satu portofolio dengan bobot yang disesuaikan risikonya (risk parity), lalu menguji apakah penggabungan itu terbukti lebih baik dari bobot sama.",
+    use: "Pilih koin. Strategi yang gagal dimuat dicantumkan apa adanya.",
+    read: "Cek dulu vonis di atas. Kalau gabungan tidak untung, metode bobot tidak akan memperbaikinya. Selisih Sharpe yang CI95-nya mencakup 0 berarti tidak ada bukti.",
+    limit: "Bobot sama sering sulit dikalahkan. Hasil hanya sebagus strategi di dalamnya, dan sampel OOS pendek memberi CI yang lebar.",
+  },
   decision: {
     name: "Keputusan AI",
     what: "Ringkasan satu koin: arah yang didukung data (LONG, SHORT, atau WAIT), seberapa kuat buktinya, level masuk, stop-loss, target, dan ukuran posisi berbasis risiko.",

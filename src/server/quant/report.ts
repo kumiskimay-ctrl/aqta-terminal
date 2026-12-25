@@ -10,7 +10,7 @@ import {
 } from "./strategies";
 import type { Costs } from "./backtest";
 
-export const CODE_VERSION = "aqta-quant-1.0";
+export const CODE_VERSION = "aqta-quant-1.1";
 export type StrategyId = "tsmom" | "xsmom" | "rotation" | "pairs" | "carry" | "cvd";
 
 export interface ReportRequest {
@@ -61,6 +61,8 @@ export interface QuantReport {
   ablation: AblationRow[];
   regimes: RegimeRow[];
   equity: { t: number[]; strat: number[]; bench: number[] };
+  /** return harian OOS penuh (setelah biaya) untuk penggabungan portofolio; tidak ditampilkan di UI */
+  oosSeries?: { t: number[]; r: number[] };
   current: Record<string, unknown>;
   verdict: { level: "bukti-kuat" | "bukti-lemah" | "tidak-ada-bukti" | "tidak-valid"; reasons: string[] };
   warnings: string[];
@@ -231,6 +233,7 @@ function assemble(x: Ctx, cost: Costs): QuantReport {
     ablation,
     regimes,
     equity: { t: downsample(tt), strat: downsample(eqS), bench: downsample(eqB) },
+    oosSeries: { t: wfo.oosIdx.map((i) => x.times[i]), r: wfo.oosR.slice(1).map((v) => +v.toFixed(7)) },
     current: cur,
     verdict: { level, reasons },
     warnings,
@@ -312,7 +315,7 @@ async function reportFor(req: ReportRequest): Promise<QuantReport> {
 export async function quantReport(req: ReportRequest): Promise<QuantReport> {
   const key = `qr:${req.strategy}:${req.coin}:${req.coinB ?? ""}:${req.feeBps}:${req.slipBps}`;
   // Backtest sejarah dihitung sekali lalu dibekukan 30 hari di Redis (semua pengguna berbagi); memori hanya melapis agar cepat.
-  const r = await cached(key, 20 * 60_000, async () => { const f = await frozen(`aqta:qr:v1:${key}`, () => reportFor(req)); return { rep: f.value, at: f.at }; });
+  const r = await cached(key, 20 * 60_000, async () => { const f = await frozen(`aqta:qr:v2:${key}`, () => reportFor(req)); return { rep: f.value, at: f.at }; });
   return { ...r.value.rep, at: r.value.at, stale: r.stale };
 }
 export { logReturns, quantile, sortedCopy };

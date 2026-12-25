@@ -26,7 +26,10 @@ export interface Ctx { tilts: Tilt[]; notes: Note[]; vetoes: Veto[] }
 const empty = (): Ctx => ({ tilts: [], notes: [], vetoes: [] });
 
 /** Rata-rata nilai transaksi harian dari 20 candle terakhir (harga x volume). */
-export const avgValue = (bars: { c: number; v: number }[], n = 20) => mean(bars.slice(-n).map((b) => b.c * b.v));
+export function avgValue(bars: { c: number; v: number }[], n = 20): number | null {
+  const w = bars.slice(-n);
+  return w.some((b) => b.v > 0) ? mean(w.map((b) => b.c * b.v)) : null; // tanpa data volume sama sekali: jangan dianggap tidak likuid
+}
 
 /* ───────────────────────────── SAHAM ───────────────────────────── */
 
@@ -147,7 +150,8 @@ export async function cryptoContext(sym: string, bars: Bars, deep: boolean): Pro
     c.tilts.push({ key: "funding", label: "Funding perpetual", group: "Derivatif", score: hot ? -clamp((f - 0.05) / 0.05 + 0.4, 0, 1) : cold ? clamp((-f - 0.03) / 0.04 + 0.3, 0, 1) : 0, weight: 1, note: hot ? `Funding ${f.toFixed(3)}% per 8 jam: posisi long terlalu ramai dan mahal ditahan. Rawan koreksi tajam (long squeeze).` : cold ? `Funding negatif ${f.toFixed(3)}%: short ramai dan membayar mahal. Bahan bakar short squeeze bila harga naik.` : `Funding ${f.toFixed(3)}% per 8 jam: wajar, tidak ada kerumunan satu arah.` });
   }
   const liq = avgValue(bars.map((b) => ({ c: 1, v: b.volume })), 20);
-  if (liq < 2e6) c.vetoes.push({ styles: ["harian", "swing", "panjang"], text: `volume perdagangan sangat kecil (rata-rata ${usd(liq)} per hari): slip harga besar.` });
+  if (liq == null) { /* data volume tidak ada */ }
+  else if (liq < 2e6) c.vetoes.push({ styles: ["harian", "swing", "panjang"], text: `volume perdagangan sangat kecil (rata-rata ${usd(liq)} per hari): slip harga besar.` });
   else if (liq < 2e7) c.notes.push({ tone: "warn", group: "Struktur & risiko", text: `Likuiditas relatif tipis (rata-rata ${usd(liq)} per hari). Koin seperti ini bisa bergerak liar; kecilkan ukuran posisi.` });
   if (deep) {
     const [oi, tk, ls] = await Promise.all([okxOi(sym, "1D", 1).catch(() => []), okxTaker(sym, "1D", 1).catch(() => []), okxLongShort(sym, "1D", 1).catch(() => [])]);

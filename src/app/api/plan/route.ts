@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildPlan, type Plan } from "@/lib/plan/engine";
 import { idxRound } from "@/lib/plan/idx";
+import { readyPanel } from "@/server/factorData";
+import { loadBarang } from "@/server/barangData";
 import { avgValue, cryptoContext, stockDeep, stockFast } from "@/server/planContext";
 import { loadIdx } from "@/server/idxData";
 import { cached, peek } from "@/server/cache";
-import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { loadOhlc } from "@/server/stockOhlc";
 import { okxCandles } from "@/server/okxSeries";
 import type { BarangFull } from "@/lib/stocks/barang";
@@ -19,20 +20,27 @@ export const maxDuration = 30;
 export interface PlanData { market: "stock" | "crypto"; symbol: string; name: string | null; sector: string | null; at: number; stale: boolean; plan: Plan }
 
 
+/** Data fundamental berasal dari sumber gratis yang kadang lambat: bila lewat batas, rencana tetap dibuat tanpa bagian itu. */
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([p, new Promise<T>((res) => setTimeout(() => res(fallback), ms))]);
+}
+
 export async function GET(req: NextRequest) {
   const m = req.nextUrl.searchParams.get("m") === "crypto" ? "crypto" : "stock";
   const s = (req.nextUrl.searchParams.get("s") ?? "").toUpperCase();
   if (m === "stock" ? !/^[A-Z]{4}$/.test(s) : !/^[A-Z0-9]{2,10}$/.test(s)) return NextResponse.json({ error: "Kode tidak valid." }, { status: 400 });
   try {
-    const r = await cached(`plan2:${m}:${s}`, m === "stock" ? sinceClose() : 10 * 60_000, async () => {
+    const r = await cached(`plan2:${m}:${s}`, 15 * 60_000, async () => {
       if (m === "stock") {
         const ohlc = (await loadOhlc(s, "1D")).value;
         const bars = ohlc.map((x) => ({ t: x.time, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume }));
         const liq = avgValue(bars);
         const idx = (await loadIdx().catch(() => null))?.value ?? [];
-        const barang = (await peek<{ rows: BarangFull[] }>("barang"))?.value?.rows.find((r) => r.code === s) ?? null;
+        const rp = await readyPanel(Date.now() + 4_000).catch(() => null);
+        const all = rp?.status === "ready" ? (await loadBarang(rp.px).catch(() => null))?.value.rows : (await peek<{ rows: BarangFull[] }>("barang"))?.value?.rows;
+        const barang = all?.find((r) => r.code === s) ?? null;
         const fast = stockFast(s, idx, barang, liq, false);
-        const deep = await stockDeep(s);
+        const deep = await withTimeout(stockDeep(s), 30_000, { tilts: [], notes: [], vetoes: [] });
         const plan = buildPlan(bars, {
           canShort: false, round: idxRound, liquidity: liq,
           tilts: [...fast.tilts, ...deep.tilts], notes: [...deep.notes, ...fast.notes], vetoes: [...fast.vetoes, ...deep.vetoes],

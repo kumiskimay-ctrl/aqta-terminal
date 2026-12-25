@@ -42,6 +42,7 @@ const NewsView = dynamic(() => import("@/components/stocks/NewsView").then((m) =
 const OverviewView = dynamic(() => import("@/components/stocks/OverviewView").then((m) => m.OverviewView), { loading: LazyFallback });
 const OpportunityView = dynamic(() => import("@/components/stocks/OpportunityView").then((m) => m.OpportunityView), { loading: LazyFallback });
 const PromiseView = dynamic(() => import("@/components/stocks/PromiseView").then((m) => m.PromiseView), { loading: LazyFallback });
+const PlanBoard = dynamic(() => import("@/components/plan/PlanBoard").then((m) => m.PlanBoard), { loading: LazyFallback });
 const SectorView = dynamic(() => import("@/components/stocks/SectorView").then((m) => m.SectorView), { loading: LazyFallback });
 const StockHub = dynamic(() => import("@/components/stocks/StockHub").then((m) => m.StockHub), { loading: LazyFallback });
 const ValuationView = dynamic(() => import("@/components/stocks/ValuationView").then((m) => m.ValuationView), { loading: LazyFallback });
@@ -131,6 +132,7 @@ function StocksInner() {
       {tab === "detail" && <DetailView />}
       {tab === "sektor" && <SectorView />}
       {tab === "saham" && <StockHub />}
+      {tab === "plan" && <PlanBoard initialMarket="stock" onOpenStock={(c) => router.push(`/stocks?tab=saham&kode=${c}`)} />}
       {tab === "volume" && <VolumeView />}
       {tab === "arus" && <FlowView />}
       {tab === "broker" && <BrokerView />}

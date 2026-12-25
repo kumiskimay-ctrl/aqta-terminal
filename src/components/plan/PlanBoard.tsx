@@ -1,0 +1,89 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Kpi, Notice, Panel, Pills, SkeletonRows, freshness, useApi } from "@/components/ui";
+import { useLocal } from "@/lib/useLocal";
+import type { Style } from "@/lib/plan/engine";
+import type { BoardRow } from "@/lib/plan/compact";
+import type { BoardData } from "@/app/api/plan/board/route";
+import { PlanCard } from "./PlanCard";
+import { SignalChip, StyleTabs, priceFmt } from "./shared";
+
+type Market = "stock" | "crypto";
+type Filter = "all" | "buy" | "wait" | "avoid";
+const FILTER: Record<Filter, (r: BoardRow) => boolean> = {
+  all: () => true,
+  buy: (r) => r.signal.id === "beli" || r.signal.id === "beli-kecil",
+  wait: (r) => r.signal.id === "tunggu",
+  avoid: (r) => r.signal.id === "hindari" || r.signal.id === "jual",
+};
+
+/** Papan sinyal: saham atau koin diurutkan dari yang paling menjanjikan, klik untuk rencana lengkap. */
+export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenStock }: { initialMarket?: Market; lockMarket?: boolean; onOpenStock?: (code: string) => void }) {
+  const [market, setMarket] = useState<Market>(initialMarket);
+  const [style, setStyle] = useLocal<Style>("aqta:plan:style", "swing");
+  const [filter, setFilter] = useState<Filter>("buy");
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState<string | null>(null);
+  const { data, error } = useApi<BoardData & { status?: string; progress?: unknown }>(`/api/plan/board?m=${market}`, 300_000);
+  const building = data?.status === "building";
+  const rows = useMemo(() => {
+    const t = q.trim().toUpperCase();
+    return (data?.rows ?? []).filter(FILTER[filter]).filter((r) => !t || r.symbol.includes(t) || (r.sector ?? "").toUpperCase().includes(t));
+  }, [data, filter, q]);
+  const c = data?.counts ?? {};
+  const nBuy = (c.beli ?? 0) + (c["beli-kecil"] ?? 0), nAvoid = (c.hindari ?? 0) + (c.jual ?? 0);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {!lockMarket && <Pills<Market> options={[["stock", "Saham IDX"], ["crypto", "Kripto"]]} value={market} onChange={(m) => { setMarket(m); setSel(null); setFilter("buy"); }} />}
+        <StyleTabs value={style} onChange={setStyle} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Peluang beli" value={data && !building ? nBuy : "–"} accent="text-up" sub="Beli atau beli kecil" />
+        <Kpi label="Tunggu dulu" value={data && !building ? (c.tunggu ?? 0) : "–"} accent="text-warn" sub="Arah belum jelas" />
+        <Kpi label="Hindari" value={data && !building ? nAvoid : "–"} accent="text-down" sub={market === "crypto" ? "Hindari beli atau jual" : "Tekanan turun"} />
+        <Kpi label="Dicek" value={data && !building ? data.rows.length : "–"} sub={market === "stock" ? "Saham likuid" : "Koin besar"} />
+      </div>
+      {sel && <PlanCard market={market} symbol={sel} style={style} onStyle={setStyle} />}
+      <Panel title="Papan sinyal" meta={building ? "menyiapkan data harga" : data ? freshness({ at: data.at, stale: false }, null) : error ? "gagal" : "memuat"}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-3 py-2">
+          <Pills<Filter> options={[["buy", "Peluang beli"], ["wait", "Tunggu"], ["avoid", "Hindari"], ["all", "Semua"]]} value={filter} onChange={setFilter} />
+          <input className="input ml-auto h-8 w-full py-0 text-[12px] sm:w-56" value={q} onChange={(e) => setQ(e.target.value)} placeholder={market === "stock" ? "Cari kode atau sektor" : "Cari koin"} />
+        </div>
+        {!data && !error && <SkeletonRows rows={8} />}
+        {error && !data && <Notice error>{error}</Notice>}
+        {building && <Notice>Data harga sedang disiapkan untuk pertama kali. Muat ulang beberapa menit lagi.</Notice>}
+        {data && !building && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-[13px]">
+              <thead className="text-[11.5px] text-fg-faint"><tr>{["", market === "stock" ? "Saham" : "Koin", "Sinyal", "Outlook", "Harga", "Zona masuk", "Stop", "Target 1", "Untung:rugi"].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-line/60">
+                {rows.map((r, i) => {
+                  const l = r.plans[style];
+                  return (
+                    <tr key={r.symbol} onClick={() => setSel(r.symbol)} className={`cursor-pointer hover:bg-raised/40 ${sel === r.symbol ? "bg-tick/10" : ""}`}>
+                      <td className="px-3 py-2 font-mono text-[11px] text-fg-faint">{i + 1}</td>
+                      <td className="px-3 py-2"><div className="font-semibold">{r.symbol}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
+                      <td className="px-3 py-2"><SignalChip id={r.signal.id} label={r.signal.label} /></td>
+                      <td className="px-3 py-2"><div className={`text-[12.5px] font-medium ${r.bias === "Naik" ? "text-up" : r.bias === "Turun" ? "text-down" : "text-warn"}`}>{r.bias} <span className="font-normal text-fg-faint">· {r.confidence.toLowerCase()}</span></div><div className="mt-1 h-1 w-24 rounded-full bg-raised"><div className={`h-1 rounded-full ${r.score >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.min(100, Math.abs(r.score))}%` }} /></div></td>
+                      <td className="px-3 py-2 font-mono">{priceFmt(r.price)}</td>
+                      <td className="px-3 py-2 font-mono text-tick">{priceFmt(l.entryLo)} – {priceFmt(l.entryHi)}{!l.ready && <span className="ml-1 text-[10.5px] text-fg-faint">pantau</span>}</td>
+                      <td className="px-3 py-2 font-mono text-down">{priceFmt(l.stop)}</td>
+                      <td className="px-3 py-2 font-mono text-up">{priceFmt(l.t1)}</td>
+                      <td className="px-3 py-2 font-mono">1 : {l.rr1.toFixed(1)}</td>
+                    </tr>
+                  );
+                })}
+                {rows.length === 0 && <tr><td colSpan={9} className="px-3 py-6 text-center text-fg-faint">Tidak ada yang cocok dengan filter ini.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+      {data && <p className="px-1 text-[11.5px] leading-snug text-fg-faint">{data.note} Klik baris untuk rencana lengkap{market === "stock" && onOpenStock && sel ? "" : ""}. Bukan saran investasi.</p>}
+      {market === "stock" && onOpenStock && sel && <div><button className="btn" onClick={() => onOpenStock(sel)}>Buka semua analisis {sel}</button></div>}
+    </div>
+  );
+}

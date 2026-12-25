@@ -1,0 +1,149 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Notice, useApi } from "@/components/ui";
+import { useLocal } from "@/lib/useLocal";
+import { STYLE_INFO, positionSize, type Levels, type Plan, type Style } from "@/lib/plan/engine";
+import type { PlanData } from "@/app/api/plan/route";
+import { ScoreBar, SignalChip, StyleTabs, priceFmt } from "./shared";
+
+const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${x.toFixed(d)}%`;
+
+/** Tangga harga: stop, zona masuk, harga sekarang, dan dua target pada satu skala. */
+function Ladder({ l, price }: { l: Levels; price: number }) {
+  const pts = [
+    { k: "Stop", v: l.stop, c: "text-down", bar: "bg-down" },
+    { k: "Masuk", v: l.entryMid, c: "text-tick", bar: "bg-tick" },
+    { k: "Target 1", v: l.t1, c: "text-up", bar: "bg-up" },
+    { k: "Target 2", v: l.t2, c: "text-up", bar: "bg-up" },
+  ];
+  const all = [...pts.map((p) => p.v), price, l.entryLo, l.entryHi];
+  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+  const at = (v: number) => 6 + ((v - lo) / span) * 88;
+  const zL = at(Math.min(l.entryLo, l.entryHi)), zR = at(Math.max(l.entryLo, l.entryHi));
+  return (
+    <div className="px-1 pb-1 pt-7">
+      <div className="relative h-2 rounded-full bg-raised">
+        <div className="absolute inset-y-0 rounded-full bg-tick/25" style={{ left: `${zL}%`, width: `${Math.max(1.5, zR - zL)}%` }} />
+        {pts.map((p) => (
+          <span key={p.k} className="absolute top-1/2 -translate-x-1/2" style={{ left: `${at(p.v)}%` }}>
+            <span className={`absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10.5px] font-medium ${p.c}`}>{p.k}</span>
+            <span className={`block h-4 w-0.5 -translate-y-1/2 ${p.bar}`} />
+          </span>
+        ))}
+        <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${at(price)}%` }}>
+          <span className="block h-3.5 w-3.5 rounded-full border-2 border-canvas bg-fg" title="Harga sekarang" />
+        </span>
+      </div>
+      <div className="mt-5 flex justify-between text-[11px] text-fg-dim"><span>{priceFmt(lo)}</span><span>Titik putih = harga sekarang {priceFmt(price)}</span><span>{priceFmt(hi)}</span></div>
+    </div>
+  );
+}
+
+function Sizer({ l, market }: { l: Levels; market: "stock" | "crypto" }) {
+  const [modal, setModal] = useLocal<string>(`aqta:plan:modal:${market}`, market === "stock" ? "50000000" : "1000");
+  const [risk, setRisk] = useLocal<string>("aqta:plan:risk", "1");
+  const lot = market === "stock" ? 100 : l.entryMid > 1000 ? 0.001 : l.entryMid > 10 ? 0.01 : 1;
+  const r = useMemo(() => positionSize(Number(modal) || 0, Number(risk) || 0, l.entryMid, l.stop, lot, market === "stock" ? 0.004 : 0.001), [modal, risk, l, lot, market]);
+  const unit = market === "stock" ? "Rp" : "$";
+  const money = (x: number) => `${unit}${Math.round(x).toLocaleString("id-ID")}`;
+  return (
+    <div className="rounded-xl bg-canvas/50 p-3">
+      <div className="mb-2 text-[12.5px] font-medium">Berapa yang dibeli? <span className="font-normal text-fg-dim">Hitung dari modal dan batas rugi yang kamu terima</span></div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-[11.5px] text-fg-dim">Modal ({unit})<input className="input mt-1 w-full" inputMode="decimal" value={modal} onChange={(e) => setModal(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
+        <label className="text-[11.5px] text-fg-dim">Risiko maksimal (%)<input className="input mt-1 w-full" inputMode="decimal" value={risk} onChange={(e) => setRisk(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
+      </div>
+      {r && r.qty > 0 ? (
+        <p className="mt-2 text-[13px] leading-relaxed">
+          Beli <b className="text-fg">{market === "stock" ? `${(r.qty / 100).toLocaleString("id-ID")} lot (${r.qty.toLocaleString("id-ID")} lembar)` : `${r.qty.toLocaleString("id-ID", { maximumFractionDigits: 4 })} unit`}</b> di sekitar {priceFmt(l.entryMid)}. Modal terpakai {money(r.cost)}. Kalau kena stop, rugi sekitar <b className="text-down">{money(r.maxLoss)}</b>{r.capped ? " (dibatasi oleh modal)" : ""}.
+        </p>
+      ) : <p className="mt-2 text-[12.5px] text-fg-faint">Isi modal dan risiko untuk melihat jumlah yang sesuai.</p>}
+    </div>
+  );
+}
+
+export function PlanView({ data, style }: { data: PlanData; style: Style }) {
+  const p: Plan = data.plan;
+  const l = p.plans[style];
+  const sc = p.scenarios[style];
+  const long = l.dir === "long";
+  const notReady = !l.ready;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="rounded-2xl border border-line bg-surface/70 p-4">
+          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">1. Outlook</div>
+          <div className="mt-1 flex items-baseline gap-2"><span className={`text-[24px] font-semibold ${p.bias === "Naik" ? "text-up" : p.bias === "Turun" ? "text-down" : "text-warn"}`}>{p.bias === "Naik" ? "↗ Naik" : p.bias === "Turun" ? "↘ Turun" : "→ Menyamping"}</span><span className="text-[12px] text-fg-dim">keyakinan {p.confidence.toLowerCase()}</span></div>
+          <div className="my-3"><ScoreBar score={p.score} /></div>
+          <p className="text-[12.5px] leading-snug text-fg-dim">{p.headline}</p>
+        </div>
+        <div className="rounded-2xl border border-line bg-surface/70 p-4">
+          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">2. Sinyal</div>
+          <div className="mt-2"><SignalChip id={p.signal.id} label={p.signal.label} big /></div>
+          <p className="mt-3 text-[12.5px] leading-snug text-fg-dim">{p.signal.why}</p>
+          <p className="mt-2 text-[11.5px] text-fg-faint">Skor {p.score > 0 ? "+" : ""}{p.score} dari 100. Gerak harian rata-rata {p.atrPct.toFixed(1)}%.</p>
+        </div>
+        <div className="rounded-2xl border border-line bg-gradient-to-br from-surface to-tick/10 p-4">
+          <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">3. Trade plan · {STYLE_INFO[style].label}</div>
+          <div className="mt-1 text-[12px] text-fg-dim">{notReady ? "Level pantau (belum waktunya masuk)" : long ? "Rencana beli" : "Rencana jual (short)"}</div>
+          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px]">
+            <dt className="text-fg-dim">{notReady ? "Pantau di" : "Zona masuk"}</dt><dd className="text-right font-mono font-semibold text-tick">{priceFmt(l.entryLo)} – {priceFmt(l.entryHi)}</dd>
+            <dt className="text-fg-dim">Stop loss</dt><dd className="text-right font-mono font-semibold text-down">{priceFmt(l.stop)} <span className="text-[11px] font-normal">({pct(-l.riskPct)})</span></dd>
+            <dt className="text-fg-dim">Target 1</dt><dd className="text-right font-mono font-semibold text-up">{priceFmt(l.t1)} <span className="text-[11px] font-normal">({pct(l.gain1Pct)})</span></dd>
+            <dt className="text-fg-dim">Target 2</dt><dd className="text-right font-mono font-semibold text-up">{priceFmt(l.t2)} <span className="text-[11px] font-normal">({pct(l.gain2Pct)})</span></dd>
+            <dt className="text-fg-dim">Untung banding rugi</dt><dd className="text-right font-mono">1 : {l.rr1.toFixed(1)} <span className={`text-[11px] ${l.quality === "Bagus" ? "text-up" : l.quality === "Cukup" ? "text-warn" : "text-down"}`}>({l.quality})</span></dd>
+          </dl>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-line bg-surface/70 p-4">
+        <div className="text-[12.5px] font-medium">Peta level <span className="font-normal text-fg-dim">· {STYLE_INFO[style].desc}</span></div>
+        <Ladder l={l} price={p.price} />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        {([["Skenario utama", sc.base, "text-tick"], ["Kalau lebih kuat dari perkiraan", sc.bull, "text-up"], ["Kalau salah", sc.bear, "text-down"]] as const).map(([t, x, c]) => (
+          <div key={t} className="rounded-2xl border border-line bg-surface/70 p-3.5"><div className={`text-[12px] font-semibold ${c}`}>{t}</div><p className="mt-1 text-[12.5px] leading-snug text-fg-dim">{x}</p></div>
+        ))}
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Sizer l={l} market={data.market} />
+        <div className="rounded-xl bg-canvas/50 p-3">
+          <div className="mb-2 text-[12.5px] font-medium">Kenapa sinyal ini?</div>
+          <ul className="flex flex-col gap-1.5">
+            {p.factors.map((f) => (
+              <li key={f.key} className="flex items-start gap-2 text-[12px]">
+                <span className={`mt-0.5 w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${f.score > 0.15 ? "bg-up/15 text-up" : f.score < -0.15 ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{f.score > 0.15 ? "Naik" : f.score < -0.15 ? "Turun" : "Netral"}</span>
+                <span><b className="text-fg">{f.label}.</b> <span className="text-fg-dim">{f.note}</span></span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11.5px] text-fg-faint">Support: {p.support.length ? p.support.map(priceFmt).join(", ") : "–"} · Resistance: {p.resistance.length ? p.resistance.map(priceFmt).join(", ") : "–"}</p>
+        </div>
+      </div>
+      {p.limited && <Notice>Riwayat harga baru {p.bars} hari, jadi EMA200 dan keyakinan sinyal terbatas.</Notice>}
+      <p className="px-1 text-[11.5px] leading-snug text-fg-faint">Rencana dihitung otomatis dari harga, volume, dan arus pelaku. Bukan saran investasi dan tidak menjamin hasil. Tentukan ukuran posisi sendiri dan patuhi stop loss.</p>
+    </div>
+  );
+}
+
+/** Kartu lengkap untuk satu aset; gaya bisa dipilih dan diingat. */
+export function PlanCard({ market, symbol, style: styleProp, onStyle }: { market: "stock" | "crypto"; symbol: string; style?: Style; onStyle?: (s: Style) => void }) {
+  const [own, setOwn] = useLocal<Style>("aqta:plan:style", "swing");
+  const style = styleProp ?? own;
+  const set = (s: Style) => (onStyle ? onStyle(s) : setOwn(s));
+  const { data, error } = useApi<PlanData>(`/api/plan?m=${market}&s=${encodeURIComponent(symbol)}`, 300_000);
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl border border-line bg-gradient-to-br from-surface via-surface to-tick/5 p-4" aria-label={`Outlook dan trade plan ${symbol}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div><h2 className="text-[18px] font-semibold">Outlook, Sinyal, dan Trade Plan</h2><p className="text-[12px] text-fg-dim">{symbol}{data ? ` · harga ${priceFmt(data.plan.price)}` : ""}{data?.name ? ` · ${data.name}` : ""}</p></div>
+        <div className="ml-auto"><StyleTabs value={style} onChange={set} /></div>
+      </div>
+      {!data && !error && <div className="panel h-56 animate-pulse" aria-busy="true" />}
+      {error && !data && <Notice error>{error}</Notice>}
+      {data && <PlanView data={data} style={style} />}
+    </section>
+  );
+}

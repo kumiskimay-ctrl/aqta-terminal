@@ -4,6 +4,7 @@ import { Suspense, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { median } from "@/lib/stocks/market";
 import { Notice } from "@/components/ui";
+import { PlanCard } from "@/components/plan/PlanCard";
 import { BarangView } from "./BarangView";
 import { ChartView } from "./ChartView";
 import { DetailView } from "./DetailView";
@@ -108,6 +109,8 @@ function Inner() {
           <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="text-[11.5px] text-fg-faint">Saham sektor sama:</span>{near.map((p) => <button key={p.code} onClick={() => go({ kode: p.code })} className={`chip cursor-pointer ${p.code === code ? "!bg-tick/15 !text-tick" : ""}`}>{p.code}</button>)}</div>
         )}
       </div>
+
+      <PlanCard key={code} market="stock" symbol={code} />
 
       <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface/60 p-3">
         {GROUPS.map((g) => (

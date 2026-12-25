@@ -511,7 +511,7 @@ export default function OnChainFlow() {
             )}
           </Panel>
 
-          <div className="flex flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:self-start lg:overflow-y-auto">
+          <div className="flex flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:self-start lg:overflow-y-auto [&>*]:shrink-0">
             <Tabs tabs={[["ai", "Kesimpulan AI"], ["tx", `Detail Tx${selValid ? ` (${pathTotals.count})` : ""}`]] as [Side, string][]} value={side} onChange={setSide} className="max-w-full self-start" />
             {!g ? (
               <Panel title="Kesimpulan">

@@ -11,31 +11,46 @@ const pct = (x: number, d = 1) => `${x >= 0 ? "+" : ""}${x.toFixed(d)}%`;
 
 /** Tangga harga: stop, zona masuk, harga sekarang, dan dua target pada satu skala. */
 function Ladder({ l, price }: { l: Levels; price: number }) {
+  // Label berselang atas/bawah agar tidak bertumpuk walau level berdekatan; zona risiko (merah) dan zona hasil (hijau) diberi warna.
   const pts = [
-    { k: "Stop", v: l.stop, c: "text-down", bar: "bg-down" },
-    { k: "Masuk", v: l.entryMid, c: "text-tick", bar: "bg-tick" },
-    { k: "Target 1", v: l.t1, c: "text-up", bar: "bg-up" },
-    { k: "Target 2", v: l.t2, c: "text-up", bar: "bg-up" },
-  ];
-  const all = [...pts.map((p) => p.v), price, l.entryLo, l.entryHi];
+    { k: "Stop", v: l.stop, c: "text-down", dot: "bg-down" },
+    { k: "Masuk", v: l.entryMid, c: "text-tick", dot: "bg-tick" },
+    { k: "Harga kini", v: price, c: "text-fg", dot: "bg-fg" },
+    { k: "Target 1", v: l.t1, c: "text-up", dot: "bg-up" },
+    { k: "Target 2", v: l.t2, c: "text-up", dot: "bg-up" },
+  ].sort((x, y) => x.v - y.v);
+  const all = pts.map((p) => p.v).concat([l.entryLo, l.entryHi]);
   const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-  const at = (v: number) => 6 + ((v - lo) / span) * 88;
-  const zL = at(Math.min(l.entryLo, l.entryHi)), zR = at(Math.max(l.entryLo, l.entryHi));
+  const at = (v: number) => 5 + ((v - lo) / span) * 90;
+  const seg = (a: number, b: number) => ({ left: `${at(Math.min(a, b))}%`, width: `${Math.max(0.8, at(Math.max(a, b)) - at(Math.min(a, b)))}%` });
+  const shift = (x: number) => (x < 9 ? "0%" : x > 91 ? "-100%" : "-50%");
   return (
-    <div className="px-1 pb-1 pt-7">
-      <div className="relative h-2 rounded-full bg-raised">
-        <div className="absolute inset-y-0 rounded-full bg-tick/25" style={{ left: `${zL}%`, width: `${Math.max(1.5, zR - zL)}%` }} />
-        {pts.map((p) => (
-          <span key={p.k} className="absolute top-1/2 -translate-x-1/2" style={{ left: `${at(p.v)}%` }}>
-            <span className={`absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10.5px] font-medium ${p.c}`}>{p.k}</span>
-            <span className={`block h-4 w-0.5 -translate-y-1/2 ${p.bar}`} />
-          </span>
-        ))}
-        <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${at(price)}%` }}>
-          <span className="block h-3.5 w-3.5 rounded-full border-2 border-canvas bg-fg" title="Harga sekarang" />
-        </span>
+    <div className="px-1 pb-1 pt-3">
+      <div className="relative h-[104px]">
+        <div className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-raised" />
+        <div className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-l-full bg-down/35" style={seg(l.stop, l.entryMid)} />
+        <div className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-r-full bg-up/35" style={seg(l.entryMid, l.t2)} />
+        <div className="absolute top-1/2 h-4 -translate-y-1/2 rounded-sm bg-tick/60" style={seg(l.entryLo, l.entryHi)} title="Zona masuk" />
+        {pts.map((p, i) => {
+          const x = at(p.v);
+          const up = i % 2 === 0;
+          return (
+            <div key={p.k} className="absolute inset-y-0" style={{ left: `${x}%` }}>
+              <span className={`absolute left-0 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-canvas ${p.dot}`} />
+              <span className={`absolute left-0 w-px bg-line-strong ${up ? "bottom-1/2 h-4" : "top-1/2 h-4"}`} />
+              <div className={`absolute left-0 whitespace-nowrap ${up ? "bottom-[calc(50%+1.1rem)]" : "top-[calc(50%+1.1rem)]"}`} style={{ transform: `translateX(${shift(x)})`, textAlign: x < 9 ? "left" : x > 91 ? "right" : "center" }}>
+                <div className={`text-[11px] font-semibold ${p.c}`}>{p.k}</div>
+                <div className="font-mono text-[11.5px] text-fg-dim">{priceFmt(p.v)}</div>
+              </div>
+            </div>
+          );
+        })}
       </div>
-      <div className="mt-5 flex justify-between text-[11px] text-fg-dim"><span>{priceFmt(lo)}</span><span>Titik putih = harga sekarang {priceFmt(price)}</span><span>{priceFmt(hi)}</span></div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-fg-faint">
+        <span>{priceFmt(lo)}</span>
+        <span className="flex items-center gap-3"><span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-down/50" />risiko</span><span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-tick/70" />zona masuk</span><span className="flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-up/50" />potensi hasil</span></span>
+        <span>{priceFmt(hi)}</span>
+      </div>
     </div>
   );
 }

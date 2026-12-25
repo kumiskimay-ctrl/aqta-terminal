@@ -6,6 +6,7 @@ import { useLocal } from "@/lib/useLocal";
 import type { SignalId, Style } from "@/lib/plan/engine";
 import type { BoardRow } from "@/lib/plan/compact";
 import type { BoardData } from "@/app/api/plan/board/route";
+import { PlanBacktest } from "./PlanBacktest";
 import { PlanCard } from "./PlanCard";
 import { SignalChip, StyleTabs, priceFmt } from "./shared";
 
@@ -99,6 +100,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
       </Panel>
       {data && <p className="px-1 text-[11.5px] leading-snug text-fg-faint">{data.note} Klik baris untuk rencana lengkap{market === "stock" && onOpenStock && sel ? "" : ""}. Bukan saran investasi.</p>}
       {market === "stock" && onOpenStock && sel && <div><button className="btn" onClick={() => onOpenStock(sel)}>Buka semua analisis {sel}</button></div>}
+      <PlanBacktest market={market} />
     </div>
   );
 }

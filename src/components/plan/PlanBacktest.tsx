@@ -17,6 +17,7 @@ function Row({ name, s }: { name: string; s: SetStats }) {
       <td className={`py-2 pr-3 text-right font-mono ${(s.avgPct ?? 0) >= 0 ? "text-up" : "text-down"}`}>{pc(s.avgPct, 2)}</td>
       <td className="py-2 pr-3 text-right font-mono">{pc(s.baselinePct, 2)}</td>
       <td className={`py-2 pr-3 text-right font-mono ${(s.edgePct ?? 0) >= 0 ? "text-up" : "text-down"}`}>{pc(s.edgePct, 2)}</td>
+      <td className="py-2 pr-3 text-right font-mono text-fg-dim">{s.sePct == null ? "–" : `±${s.sePct.toFixed(2)}`}</td>
       <td className="py-2 text-right font-mono">{s.profitFactor == null ? "–" : s.profitFactor.toFixed(2)}</td>
     </tr>
   );
@@ -37,9 +38,9 @@ export function PlanBacktest({ market }: { market: "stock" | "crypto" }) {
               <p className="text-[12.5px] leading-relaxed">{data.headline}</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-[12px]">
+              <table className="w-full min-w-[600px] text-[12px]">
                 <thead className="text-fg-faint">
-                  <tr className="text-right"><th className="pb-1.5 pr-3 text-left font-normal">Periode</th><th className="pb-1.5 pr-3 font-normal">Transaksi</th><th className="pb-1.5 pr-3 font-normal">Menang</th><th className="pb-1.5 pr-3 font-normal">Rata-rata</th><th className="pb-1.5 pr-3 font-normal">Tanpa sinyal</th><th className="pb-1.5 pr-3 font-normal">Selisih</th><th className="pb-1.5 font-normal">Profit factor</th></tr>
+                  <tr className="text-right"><th className="pb-1.5 pr-3 text-left font-normal">Periode</th><th className="pb-1.5 pr-3 font-normal">Transaksi</th><th className="pb-1.5 pr-3 font-normal">Menang</th><th className="pb-1.5 pr-3 font-normal">Rata-rata</th><th className="pb-1.5 pr-3 font-normal">Tanpa sinyal</th><th className="pb-1.5 pr-3 font-normal">Selisih</th><th className="pb-1.5 pr-3 font-normal">Ketidakpastian</th><th className="pb-1.5 font-normal">Profit factor</th></tr>
                 </thead>
                 <tbody>
                   <Row name="Data latih (60% awal)" s={data.train} />

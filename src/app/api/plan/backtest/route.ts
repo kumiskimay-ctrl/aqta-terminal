@@ -18,7 +18,7 @@ export interface BacktestData extends BacktestSummary { market: "stock" | "crypt
 export async function GET(req: NextRequest) {
   const m = req.nextUrl.searchParams.get("m") === "crypto" ? "crypto" : "stock";
   try {
-    const r = await cached(`plan-bt1:${m}`, 24 * 3600_000, async () => {
+    const r = await cached(`plan-bt2:${m}`, 24 * 3600_000, async () => {
       const list = m === "crypto" ? COINS : STOCKS;
       const loaded = await Promise.all(list.map(async (s) => {
         try {

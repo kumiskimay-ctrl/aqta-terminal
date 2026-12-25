@@ -26,6 +26,10 @@ test("biaya dihitung: seri datar menghasilkan rata-rata negatif", () => {
   const { trades } = walkForward(flat);
   if (trades.length) assert.ok(statsOf(trades, []).avgPct < 0.5);
 });
+test("statsOf: galat baku dihitung", () => {
+  const s = statsOf([{ entryT: 1, exitT: 2, retPct: 2, exit: "target", riskPct: 1 }, { entryT: 3, exitT: 4, retPct: -1, exit: "stop", riskPct: 1 }, { entryT: 5, exitT: 6, retPct: 3, exit: "target", riskPct: 1 }], []);
+  assert.ok(Math.abs(s.avgPct - 4 / 3) < 1e-9 && s.sePct > 0 && s.profitFactor === 5);
+});
 test("summarize: data kurang bila transaksi sedikit", () => {
   const s = summarize([walkForward(up.slice(0, 260))]);
   assert.ok(["data-kurang", "belum-terbukti", "terbukti"].includes(s.verdict));

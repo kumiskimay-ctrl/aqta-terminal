@@ -4,9 +4,74 @@ import type { IntelData } from "@/app/api/intel/route";
 import type { Insight, Regime } from "@/lib/intel";
 import { Notice, Panel, SkeletonRows, useApi } from "@/components/ui";
 
-const tone = (l: Regime["label"]) => (l === "Risk-on" ? "text-up border-up/40" : l === "Risk-off" ? "text-down border-down/40" : "text-fg-dim border-line");
-const LABEL: Record<string, string> = { "Risk-on": "Berani ambil risiko", "Risk-off": "Cenderung menghindar", Campuran: "Campuran", "Data kurang": "Data belum cukup" };
 const OVERALL: Record<string, string> = { "Konfluensi risk-on": "Semua pasar searah: berani ambil risiko", "Konfluensi risk-off": "Semua pasar searah: cenderung menghindar", "Divergen antar pasar": "Antar pasar berlawanan arah", Campuran: "Campuran", "Data kurang": "Data belum cukup" };
+type Look = { title: string; pos: string; neg: string; neu: string };
+const LOOK: Record<string, Look> = {
+  "S&P 500": { title: "Bursa Amerika", pos: "Naik: investor global percaya diri", neg: "Turun: investor global waspada", neu: "Datar" },
+  VIX: { title: "Indeks ketakutan (VIX)", pos: "Rendah: pasar tenang", neg: "Tinggi: pasar tegang", neu: "Normal" },
+  "Indeks dolar (DXY)": { title: "Dolar AS", pos: "Melemah: menguntungkan aset berisiko", neg: "Menguat: menekan aset berisiko dan negara berkembang", neu: "Datar" },
+  "Yield AS 10 th": { title: "Bunga obligasi AS", pos: "Turun: biaya modal lebih ringan", neg: "Naik: biaya modal lebih mahal", neu: "Stabil" },
+  Bitcoin: { title: "Bitcoin", pos: "Tren naik", neg: "Tren turun", neu: "Menyamping" },
+  "Breadth kripto 7 hari": { title: "Koin yang ikut naik (7 hari)", pos: "Mayoritas koin naik: kenaikan merata", neg: "Sedikit koin yang naik", neu: "Terbagi rata" },
+  "Altcoin vs BTC 30 hari": { title: "Altcoin lawan Bitcoin", pos: "Altcoin lebih kuat dari Bitcoin", neg: "Altcoin tertinggal dari Bitcoin", neu: "Seimbang" },
+  "Fear & Greed": { title: "Rasa takut atau serakah", pos: "Pelaku pasar serakah", neg: "Pelaku pasar takut", neu: "Netral" },
+  IHSG: { title: "IHSG", pos: "Tren naik", neg: "Tren turun", neu: "Menyamping" },
+  "Breadth IDX hari ini": { title: "Saham yang naik hari ini", pos: "Mayoritas saham naik", neg: "Mayoritas saham turun", neu: "Terbagi rata" },
+  "USD/IDR": { title: "Rupiah", pos: "Menguat: arus asing lebih mudah masuk", neg: "Melemah: menekan arus asing", neu: "Stabil" },
+};
+const STATE = {
+  "Risk-on": { name: "Pasar berani", say: "Investor sedang agresif membeli aset berisiko.", text: "text-up", bg: "bg-up/10 border-up/30", bar: "bg-up", icon: "↗" },
+  "Risk-off": { name: "Pasar hati-hati", say: "Investor cenderung menghindari risiko dan berlindung.", text: "text-down", bg: "bg-down/10 border-down/30", bar: "bg-down", icon: "↘" },
+  Campuran: { name: "Belum searah", say: "Sinyal positif dan negatif seimbang, belum ada arah yang tegas.", text: "text-warn", bg: "bg-warn/10 border-warn/30", bar: "bg-warn", icon: "→" },
+  "Data kurang": { name: "Data belum cukup", say: "Belum bisa dinilai.", text: "text-fg-dim", bg: "bg-raised/40 border-line", bar: "bg-fg-faint", icon: "·" },
+} as const;
+
+function Gauge({ score }: { score: number | null }) {
+  if (score == null) return null;
+  const pos = Math.min(100, Math.max(0, (score + 1) * 50));
+  return (
+    <div>
+      <div className="relative h-2 rounded-full bg-gradient-to-r from-down/60 via-raised to-up/60">
+        <span className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-fg shadow" style={{ left: `${pos}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[10.5px] text-fg-faint"><span>Hati-hati</span><span>Berani</span></div>
+    </div>
+  );
+}
+
+function MarketCard({ r }: { r: Regime }) {
+  const st = STATE[r.label];
+  const sorted = [...r.components].sort((a, b) => b.score - a.score);
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface/70 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div><div className="text-[12px] uppercase tracking-wide text-fg-dim">{r.market}</div><div className={`mt-0.5 text-[20px] font-semibold ${st.text}`}>{st.icon} {st.name}</div></div>
+        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] ${st.bg} ${st.text}`}>{r.n} indikator</span>
+      </div>
+      <Gauge score={r.score} />
+      <p className="text-[12.5px] leading-snug text-fg-dim">{st.say}</p>
+      <ul className="flex flex-col gap-2 border-t border-line/60 pt-3">
+        {sorted.map((c) => {
+          const lk = LOOK[c.name];
+          const tone = c.score > 0.15 ? "up" : c.score < -0.15 ? "down" : "neu";
+          const meaning = lk ? lk[tone === "up" ? "pos" : tone === "down" ? "neg" : "neu"] : c.text;
+          return (
+            <li key={c.name} className="flex items-start gap-2.5">
+              <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${tone === "up" ? "bg-up/15 text-up" : tone === "down" ? "bg-down/15 text-down" : "bg-raised text-fg-faint"}`}>{tone === "up" ? "+" : tone === "down" ? "−" : "·"}</span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-medium">{lk?.title ?? c.name}</div>
+                <div className="text-[12px] text-fg-dim">{meaning}</div>
+                <div className="mt-0.5 text-[11px] text-fg-faint">{c.text}</div>
+              </div>
+            </li>
+          );
+        })}
+        {!r.components.length && <li className="text-[12px] text-fg-faint">Data belum cukup.</li>}
+      </ul>
+    </div>
+  );
+}
+
 const wib = (ms: number | null) => (ms == null ? "–" : new Date(ms).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB");
 const r2 = (x: number | null | undefined) => (x == null ? "–" : x.toFixed(2));
 
@@ -42,20 +107,19 @@ export function IntelView() {
   if (!data) return error ? <Notice error>{error}</Notice> : <div className="panel"><SkeletonRows rows={10} /></div>;
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Suasana pasar saat ini" meta={`${OVERALL[data.overall.label] ?? data.overall.label}${data.stale ? " · data lama" : ""}`}>
-        <div className="space-y-3 p-4">
-          <p className="text-[13px] text-fg-dim">{data.overall.note} <b className="font-medium text-fg">Cara membaca:</b> “berani ambil risiko” berarti investor sedang agresif membeli aset berisiko; “cenderung menghindar” berarti sebaliknya. Tiap penilaian dirinci di bawah beserta sumbernya, dan merupakan informasi riset, bukan saran investasi.</p>
-          <div className="grid gap-3 md:grid-cols-3">
-            {data.regimes.map((r) => (
-              <div key={r.market} className="rounded-lg border border-line/70 p-3">
-                <div className="flex items-center justify-between"><b>{r.market}</b><span className={`rounded border px-2 py-0.5 text-[12px] font-medium ${tone(r.label)}`}>{LABEL[r.label] ?? r.label}{r.score != null ? ` ${r.score >= 0 ? "+" : ""}${r.score.toFixed(2)}` : ""}</span></div>
-                <ul className="mt-2 space-y-1 text-[12.5px] text-fg-dim">
-                  {r.components.map((c) => <li key={c.name}><span className={c.score > 0.15 ? "text-up" : c.score < -0.15 ? "text-down" : "text-fg-faint"}>{c.score >= 0 ? "▲" : "▼"}</span> {c.text}</li>)}
-                  {!r.components.length && <li>Data belum cukup.</li>}
-                </ul>
-              </div>
-            ))}
+      <Panel title="Suasana pasar saat ini" meta={data.stale ? "data lama" : undefined}>
+        <div className="space-y-4 p-4">
+          <div className="rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-4">
+            <div className="text-[18px] font-semibold">{OVERALL[data.overall.label] ?? data.overall.label}</div>
+            <p className="mt-1 text-[13px] text-fg-dim">{data.overall.note}</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-[12px]">
+              <span className="rounded-full border border-up/30 bg-up/10 px-3 py-1 text-up">{data.overall.align} pasar berani</span>
+              <span className="rounded-full border border-warn/30 bg-warn/10 px-3 py-1 text-warn">{data.regimes.filter((r) => r.label === "Campuran").length} belum searah</span>
+              <span className="rounded-full border border-down/30 bg-down/10 px-3 py-1 text-down">{data.overall.against} pasar hati-hati</span>
+            </div>
           </div>
+          <div className="grid gap-3 lg:grid-cols-3">{data.regimes.map((r) => <MarketCard key={r.market} r={r} />)}</div>
+          <p className="text-[11.5px] leading-snug text-fg-faint">Berani berarti investor agresif membeli aset berisiko; hati-hati berarti sebaliknya. Skala dihitung dari rata-rata indikator di atas. Informasi riset, bukan saran investasi.</p>
         </div>
       </Panel>
 

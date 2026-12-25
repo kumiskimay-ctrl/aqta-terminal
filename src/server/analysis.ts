@@ -1,5 +1,6 @@
 import { okxCandles } from "./okxSeries";
 import { getJson } from "./cache";
+import { adx, derivFactors, derivScore, relVolume, rsiDivergence, squeeze, type ExtraFactor } from "@/lib/techExtra";
 
 /**
  * Mesin analisis AQTA: candle (Binance Futures → OKX cadangan), indikator, struktur pasar,
@@ -132,6 +133,9 @@ export interface TfResult {
   resistances: number[];
   notes: string[];
   takerBuy: number | null;
+  adx: number | null;
+  relVol: number | null;
+  squeezePct: number | null;
   source: string;
 }
 
@@ -262,10 +266,39 @@ export function analyzeTf(tf: TfId, set: CandleSet): TfResult {
     } else notes.push(`Taker buy ${(takerBuy * 100).toFixed(1)}%: seimbang`);
   }
 
+  // Kekuatan tren: saat pasar sideways (ADX rendah) sinyal berbasis tren dikurangi karena sering palsu.
+  const adxV = adx(k);
+  if (adxV != null) {
+    if (adxV < 18) {
+      score = Math.round(score * 0.6 * 10) / 10;
+      notes.push(`ADX ${adxV.toFixed(0)}: pasar sideways, sinyal tren dilemahkan`);
+    } else if (adxV >= 28) notes.push(`ADX ${adxV.toFixed(0)}: tren kuat`);
+  }
+  // Konfirmasi volume: pergerakan besar tanpa volume cenderung palsu; dengan volume tinggi lebih bisa dipercaya.
+  const rv = relVolume(k.map((x) => x.v));
+  if (rv != null) {
+    const body = k[n].c - k[n].o;
+    if (rv >= 1.5 && Math.abs(body) > 0.5 * atr) {
+      score += body > 0 ? 1 : -1;
+      notes.push(`Volume ${rv.toFixed(1)}x normal pada candle ${body > 0 ? "naik" : "turun"}: gerakan dikonfirmasi volume`);
+    } else if (rv < 0.7 && ((sh !== null && lastClose > sh) || (sl !== null && lastClose < sl))) {
+      score += lastClose > (sh ?? Infinity) ? -1 : 1;
+      notes.push(`Breakout dengan volume rendah (${rv.toFixed(1)}x): rawan palsu`);
+    }
+  }
+  const dv = rsiDivergence(highs, lows, rsiSeries(c), n);
+  if (dv) {
+    score += dv.dir;
+    notes.push(dv.text);
+  }
+  const sq = squeeze(c);
+  if (sq && sq.pct <= 0.15) notes.push(`Volatilitas terjepit (persentil ${(sq.pct * 100).toFixed(0)}): potensi gerakan besar, arah belum pasti`);
+  score = Math.max(-10, Math.min(10, score));
+
   const supports = lows.slice(-6).map((s) => s.p).filter((p) => p < price).sort((a, b) => b - a).slice(0, 2);
   const resistances = highs.slice(-6).map((s) => s.p).filter((p) => p > price).sort((a, b) => a - b).slice(0, 2);
 
-  return { tf, score, price, rsi, atr, ema50: e50, swingHigh: sh, swingLow: sl, supports, resistances, notes, takerBuy, source: set.source };
+  return { tf, score, price, rsi, atr, ema50: e50, swingHigh: sh, swingLow: sl, supports, resistances, notes, takerBuy, adx: adxV, relVol: rv, squeezePct: sq ? sq.pct : null, source: set.source };
 }
 
 export type Decision = "LONG" | "SHORT" | "WAIT";
@@ -281,6 +314,8 @@ export interface Analysis {
   levels: { entry: number; sl: number; tp: number[]; rr: number[]; riskPct: number } | null;
   warnings: string[];
   derivatives: { fundingPct: number; oiUsd: number | null } | null;
+  /** faktor tambahan di luar indikator harga (derivatif); vote positif = mendukung LONG */
+  extra: ExtraFactor[];
   tfs: { tf: TfId; score: number; rsi: number; notes: string[]; supports: number[]; resistances: number[]; takerBuy: number | null }[];
   scenarios: { bullish: string; bearish: string };
   invalidation: string;
@@ -298,7 +333,36 @@ export async function analyzeCoin(coinIn: string): Promise<Analysis> {
   const sets = await Promise.all(ANALYSIS_TFS.map((t) => fetchCandles(coin, t.id, 300)));
   const res = sets.map((s, i) => analyzeTf(ANALYSIS_TFS[i].id, s));
   const wsum = ANALYSIS_TFS.reduce((s, t) => s + t.weight * 10, 0);
-  const total = res.reduce((s, x, i) => s + ANALYSIS_TFS[i].weight * x.score, 0) / wsum;
+  const techTotal = res.reduce((s, x, i) => s + ANALYSIS_TFS[i].weight * x.score, 0) / wsum;
+
+  // Derivatif Binance: funding, OI (+ perubahan 24 jam), rasio long/short trader teratas. Gagal = dilewati.
+  let derivatives: Analysis["derivatives"] = null;
+  let extra: ExtraFactor[] = [];
+  try {
+    const sym = `${coin}USDT`;
+    const [p, o] = await Promise.all([
+      getJson<{ lastFundingRate: string; markPrice: string }>(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`),
+      getJson<{ openInterest: string }>(`https://fapi.binance.com/fapi/v1/openInterest?symbol=${sym}`),
+    ]);
+    derivatives = { fundingPct: Number(p.lastFundingRate) * 100, oiUsd: Number(o.openInterest) * Number(p.markPrice) };
+    const [hist, top] = await Promise.all([
+      getJson<{ sumOpenInterestValue: string }[]>(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${sym}&period=1h&limit=25`).catch(() => null),
+      getJson<{ longShortRatio: string }[]>(`https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=${sym}&period=1h&limit=1`).catch(() => null),
+    ]);
+    const oi0 = hist && hist.length >= 24 ? Number(hist[0].sumOpenInterestValue) : null;
+    const oi1 = hist && hist.length ? Number(hist[hist.length - 1].sumOpenInterestValue) : null;
+    const h1c = sets[1].bars;
+    const pc0 = h1c.length > 25 ? h1c[h1c.length - 25].c : null;
+    extra = derivFactors({
+      fundingPct: derivatives.fundingPct,
+      oiChange24hPct: oi0 && oi1 ? (oi1 / oi0 - 1) * 100 : null,
+      priceChange24hPct: pc0 ? (h1c[h1c.length - 1].c / pc0 - 1) * 100 : null,
+      topLsRatio: top && top.length ? Number(top[0].longShortRatio) : null,
+    });
+  } catch {
+    /* derivatif Binance tidak tersedia untuk koin/region ini */
+  }
+  const total = Math.max(-1, Math.min(1, techTotal + derivScore(extra)));
   const decision: Decision = total >= 0.25 ? "LONG" : total <= -0.25 ? "SHORT" : "WAIT";
   const sgn = decision === "LONG" ? 1 : -1;
   const agree = decision === "WAIT" ? 0 : res.filter((x) => Math.sign(x.score) === sgn).length / res.length;
@@ -332,18 +396,11 @@ export async function analyzeCoin(coinIn: string): Promise<Analysis> {
     if (decision === "SHORT" && h1.rsi < 25) warnings.push("RSI 1h jenuh jual: entry kejar harga berisiko.");
   }
 
-  let derivatives: Analysis["derivatives"] = null;
-  try {
-    const sym = `${coin}USDT`;
-    const [p, o] = await Promise.all([
-      getJson<{ lastFundingRate: string; markPrice: string }>(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`),
-      getJson<{ openInterest: string }>(`https://fapi.binance.com/fapi/v1/openInterest?symbol=${sym}`),
-    ]);
-    derivatives = { fundingPct: Number(p.lastFundingRate) * 100, oiUsd: Number(o.openInterest) * Number(p.markPrice) };
-    if (decision === "LONG" && derivatives.fundingPct > 0.05) warnings.push("Funding sangat positif: posisi long padat, risiko long squeeze.");
-    if (decision === "SHORT" && derivatives.fundingPct < -0.05) warnings.push("Funding sangat negatif: posisi short padat, risiko short squeeze.");
-  } catch {
-    /* derivatif Binance tidak tersedia untuk koin/region ini */
+  if (derivatives && decision === "LONG" && derivatives.fundingPct > 0.05) warnings.push("Funding sangat positif: posisi long padat, risiko long squeeze.");
+  if (derivatives && decision === "SHORT" && derivatives.fundingPct < -0.05) warnings.push("Funding sangat negatif: posisi short padat, risiko short squeeze.");
+  if (decision !== "WAIT") {
+    for (const f of extra) if (f.name !== "Funding" && f.vote * sgn <= -0.5) warnings.push(f.text);
+    if (res[1].squeezePct != null && res[1].squeezePct <= 0.15) warnings.push("Volatilitas 1h terjepit: gerakan besar mungkin segera datang, arahnya belum pasti.");
   }
 
   const validity: Analysis["validity"] =
@@ -378,16 +435,17 @@ export async function analyzeCoin(coinIn: string): Promise<Analysis> {
     levels,
     warnings,
     derivatives,
+    extra,
     tfs: res.map((x) => ({ tf: x.tf, score: x.score, rsi: Number(x.rsi.toFixed(1)), notes: x.notes, supports: x.supports, resistances: x.resistances, takerBuy: x.takerBuy })),
     scenarios,
     invalidation,
     conclusion,
     method:
-      "Skor konfluensi (EMA, RSI, MACD, market structure, BOS, liquidity sweep, rasio taker-buy) pada 15m/1h/4h/1d dengan bobot 1/2/3/2. SL = 1,5×ATR(1h) atau di balik swing 1h terdekat. TP = 1,5R / 2,5R / 4R. Confidence = kekuatan skor + kesepakatan antar timeframe; bukan peluang menang.",
+      "Skor konfluensi (EMA, RSI, MACD, market structure, BOS, liquidity sweep, rasio taker-buy, kekuatan tren ADX, konfirmasi volume, divergensi RSI) ditambah koreksi posisi derivatif (funding, perubahan open interest, rasio trader besar; maksimal ±0,15) pada 15m/1h/4h/1d dengan bobot 1/2/3/2. SL = 1,5×ATR(1h) atau di balik swing 1h terdekat. TP = 1,5R / 2,5R / 4R. Confidence = kekuatan skor + kesepakatan antar timeframe; bukan peluang menang.",
     limitations: [
       "Order flow memakai rasio taker-buy dari candle, bukan footprint atau orderbook.",
       "Smart Money Concepts disederhanakan (swing, BOS, sweep, FVG).",
-      "Berita dan on-chain dirangkum di tab Ringkasan AI, belum menjadi bagian skor ini.",
+      "Berita dan on-chain dirangkum di tab Ringkasan AI, belum menjadi bagian skor ini; keadaan makro dan whale dinilai di kartu verdict terpadu.",
       "Ini alat bantu keputusan, bukan prediksi dan bukan nasihat keuangan.",
     ],
   };

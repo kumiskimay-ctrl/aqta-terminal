@@ -7,7 +7,6 @@ import { price, timeWib } from "@/lib/format";
 import { useTerminal } from "@/lib/store";
 import dynamic from "next/dynamic";
 import { LazyFallback } from "@/components/LazyFallback";
-import type { ConsensusPayload } from "@/server/consensus";
 import { ConsensusCard } from "./ConsensusCard";
 
 interface TfRow {
@@ -33,6 +32,7 @@ export interface AnalysisData {
   warnings: string[];
   derivatives: { fundingPct: number; oiUsd: number | null } | null;
   tfs: TfRow[];
+  extra: { name: string; vote: number; text: string }[];
   scenarios: { bullish: string; bearish: string };
   invalidation: string;
   conclusion: string;
@@ -41,29 +41,6 @@ export interface AnalysisData {
 }
 
 const DecisionTab = dynamic(() => import("@/components/quant/DecisionTab").then((m) => m.DecisionTab), { loading: LazyFallback });
-
-type Check = { name: string; ok: boolean | null; text: string };
-
-/** Uji validitas sinyal teknikal dari sumber di luar indikator: kesepakatan antar timeframe, mesin quant, dan keadaan sekitar pasar. */
-function validityChecks(a: AnalysisData, cons: ConsensusPayload | null): Check[] {
-  if (a.decision === "WAIT") return [];
-  const want = a.decision === "LONG" ? 1 : -1;
-  const out: Check[] = [];
-  const agree = a.tfs.filter((t) => t.score * want > 0).length;
-  const oppose = a.tfs.filter((t) => t.score * want < 0).length;
-  out.push({ name: "Kesepakatan antar timeframe", ok: oppose === 0 && agree >= 2 ? true : oppose > agree ? false : null, text: `${agree} dari ${a.tfs.length} timeframe searah, ${oppose} berlawanan.` });
-  if (cons?.quant) {
-    const q = cons.quant.decision;
-    out.push({ name: "Bukti statistik masa lalu", ok: q === a.decision ? true : q === "WAIT" ? null : false, text: q === a.decision ? "Mesin statistik menunjuk arah yang sama." : q === "WAIT" ? "Statistik belum menemukan keunggulan yang terbukti untuk arah ini." : "Mesin statistik menunjuk arah berlawanan." });
-  }
-  const ctx = cons?.consensus.context;
-  if (ctx && ctx.stance !== "data kurang" && ctx.dir === a.decision) {
-    for (const f of ctx.factors) out.push({ name: f.name, ok: f.stance === "mendukung" ? true : f.stance === "menentang" ? false : null, text: f.text });
-  } else if (ctx && ctx.stance !== "data kurang") {
-    out.push({ name: "Keadaan sekitar pasar", ok: ctx.stance === "mendukung" ? true : ctx.stance === "menentang" ? false : null, text: ctx.note });
-  }
-  return out;
-}
 
 const tone = (d: string) => (d === "LONG" ? "text-up" : d === "SHORT" ? "text-down" : "text-tick");
 
@@ -74,11 +51,6 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
   const [draft, setDraft] = useState("");
   useEffect(() => setCoin(initialCoin), [initialCoin]);
   const { data, error, loading } = useApi<AnalysisData>(`/api/analyst/analyze?coin=${encodeURIComponent(coin)}`, 60_000);
-
-  const { data: cons } = useApi<ConsensusPayload>(`/api/crypto/consensus?coin=${encodeURIComponent(coin)}`, 120_000);
-  const checks = data ? validityChecks(data, cons ?? null) : [];
-  const okN = checks.filter((c) => c.ok === true).length;
-  const badN = checks.filter((c) => c.ok === false).length;
 
   const paperHref =
     data?.levels && data.decision !== "WAIT"
@@ -146,26 +118,6 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
 
               <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{data.conclusion}</p>
 
-              {checks.length > 0 && (
-                <div className="rounded-2xl border border-line/40 bg-raised/30 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[13px] font-semibold">Uji validitas sinyal · bukan hanya indikator</p>
-                    <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${badN > okN ? "border-down/40 bg-down/10 text-down" : okN > badN ? "border-up/40 bg-up/10 text-up" : "border-warn/40 bg-warn/10 text-warn"}`}>
-                      {okN} mendukung · {badN} menentang · {checks.length - okN - badN} netral
-                    </span>
-                  </div>
-                  <ul className="mt-2 space-y-1.5 text-[12.5px]">
-                    {checks.map((c) => (
-                      <li key={c.name} className="flex gap-2">
-                        <span className={`mt-0.5 w-4 shrink-0 text-center font-bold ${c.ok === true ? "text-up" : c.ok === false ? "text-down" : "text-fg-faint"}`}>{c.ok === true ? "✓" : c.ok === false ? "✕" : "–"}</span>
-                        <span className="text-fg-dim"><b className="text-fg">{c.name}.</b> {c.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2 text-[11.5px] text-fg-faint">Sinyal dianggap lebih bisa dipercaya bila sumber yang berbeda (grafik, statistik, perilaku pelaku besar, keadaan pasar) menunjuk arah yang sama.</p>
-                </div>
-              )}
-
               {data.levels && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {[
@@ -231,6 +183,18 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
             </div>
           )}
         </Panel>
+        {data && data.extra.length > 0 && (
+          <Panel title="Posisi pasar derivatif" meta="menyesuaikan skor">
+            <ul className="space-y-2 p-4 text-[12px]">
+              {data.extra.map((f) => (
+                <li key={f.name} className="flex gap-2">
+                  <span className={`mt-0.5 w-4 shrink-0 text-center font-bold ${f.vote > 0 ? "text-up" : f.vote < 0 ? "text-down" : "text-fg-faint"}`}>{f.vote > 0 ? "▲" : f.vote < 0 ? "▼" : "–"}</span>
+                  <span className="text-fg-dim"><b className="text-fg">{f.name}.</b> {f.text}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
         <Panel title="Metode & batasan">
           <div className="space-y-2 p-4 text-[11.5px] leading-relaxed text-fg-dim">
             {data && <p>{data.method}</p>}

@@ -43,7 +43,7 @@ export function ScoreBar({ score }: { score: number }) {
       <div className="relative h-2.5 rounded-full bg-gradient-to-r from-down/70 via-raised to-up/70">
         <span className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-fg shadow" style={{ left: `${pos}%` }} />
       </div>
-      <div className="mt-1 flex justify-between text-[10.5px] text-fg-faint"><span>Turun</span><span>Netral</span><span>Naik</span></div>
+      <div className="mt-1 flex justify-between text-[10.5px] text-fg-faint"><span>Bear</span><span>Sideways</span><span>Bull</span></div>
     </div>
   );
 }

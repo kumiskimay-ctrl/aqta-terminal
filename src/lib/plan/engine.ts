@@ -386,7 +386,7 @@ export function buildPlan(bars: Bar[], opts: BuildOpts = {}): Plan | null {
     const top = weighted(fBy[st], tilts, st).sort((x, y) => Math.abs(y.score * y.weight) - Math.abs(x.score * x.weight)).slice(0, 2).map((x) => x.note.replace(/\.$/, ""));
     byStyle[st] = {
       score: Math.round(sc), bias, confidence, signal: sg, factors: [...fBy[st], ...tilts],
-      headline: `${bias === "Naik" ? "Condong naik" : bias === "Turun" ? "Condong turun" : "Bergerak menyamping"} untuk ${STYLE_INFO[st].horizon}, keyakinan ${confidence.toLowerCase()}. ${top.join(". ")}.`,
+      headline: `${bias === "Naik" ? "Condong bullish" : bias === "Turun" ? "Condong bearish" : "Sideways"} untuk ${STYLE_INFO[st].horizon}, keyakinan ${confidence.toLowerCase()}. ${top.join(". ")}.`,
     };
   }
   const sw = byStyle.swing;

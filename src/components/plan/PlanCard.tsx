@@ -105,7 +105,7 @@ function Evidence({ p, style }: { p: Plan; style: Style }) {
           <ul className="flex flex-col gap-1.5">
             {factors.filter((f) => (f.group ?? "Lainnya") === g).map((f) => (
               <li key={f.key} className="flex items-start gap-2 text-[12px]">
-                <span className={`mt-0.5 w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${f.score > 0.15 ? "bg-up/15 text-up" : f.score < -0.15 ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{f.score > 0.15 ? "Naik" : f.score < -0.15 ? "Turun" : "Netral"}</span>
+                <span className={`mt-0.5 w-12 shrink-0 rounded px-1.5 py-0.5 text-center text-[10.5px] font-semibold ${f.score > 0.15 ? "bg-up/15 text-up" : f.score < -0.15 ? "bg-down/15 text-down" : "bg-raised text-fg-dim"}`}>{f.score > 0.15 ? "Bull" : f.score < -0.15 ? "Bear" : "Netral"}</span>
                 <span><b className="text-fg">{f.label}.</b> <span className="text-fg-dim">{f.note}</span></span>
               </li>
             ))}
@@ -169,7 +169,7 @@ export function PlanView({ data, style }: { data: PlanData; style: Style }) {
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="rounded-2xl border border-line bg-surface/70 p-4">
           <div className="text-[11.5px] uppercase tracking-wide text-fg-dim">1. Outlook · {STYLE_INFO[style].label}</div>
-          <div className="mt-1 flex items-baseline gap-2"><span className={`text-[24px] font-semibold ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias === "Naik" ? "↗ Naik" : v.bias === "Turun" ? "↘ Turun" : "→ Menyamping"}</span><span className="text-[12px] text-fg-dim">keyakinan {v.confidence.toLowerCase()}</span></div>
+          <div className="mt-1 flex items-baseline gap-2"><span className={`text-[24px] font-semibold ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias === "Naik" ? "↗ Bull" : v.bias === "Turun" ? "↘ Bear" : "→ Sideways"}</span><span className="text-[12px] text-fg-dim">keyakinan {v.confidence.toLowerCase()}</span></div>
           <div className="my-3"><ScoreBar score={v.score} /></div>
           <p className="text-[12.5px] leading-snug text-fg-dim">{v.headline}</p>
         </div>

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/server/auth";
-import { isBlocked, limitedLocal } from "@/server/users";
+import { isBlocked, limited, limitedLocal } from "@/server/users";
 import { hasAccess, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
@@ -14,6 +14,11 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (isPublic(pathname)) {
     // Jalur publik tidak punya sesi: buang header identitas kiriman klien supaya tidak bisa dipakai menyamar.
+    if (pathname.startsWith("/api/auth/")) {
+      // Alur login tanpa sesi: batas per IP lewat Redis (dipakai bersama semua instance), gagal-terbuka bila Redis mati.
+      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "anon";
+      if (await limited("auth", ip, 60, 60)) return NextResponse.json({ error: "Terlalu banyak permintaan." }, { status: 429 });
+    }
     const h = new Headers(req.headers);
     h.delete("x-aqta-user");
     return NextResponse.next({ request: { headers: h } });

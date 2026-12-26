@@ -104,6 +104,12 @@ export async function reserveAiCall(userEmail: string, prewarm = false): Promise
       if (c.globalDaily > 0 && Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0) >= Math.floor(c.globalDaily / 2)) return { code: "budget", message: "Jatah pemanasan harian habis." };
       return null;
     }
+    if (c.globalDaily > 0) {
+      // Pemeriksaan di atas membaca lalu bertindak; lonjakan permintaan bersamaan bisa lolos semua. Hitung reservasi menit ini secara atomik.
+      const burst = await rIncrWindow(`aqta:ai:gburst:${Math.floor(Date.now() / 60_000)}`, 120);
+      const done = Number((await rGet(`aqta:ai:gcalls:${day}`)) ?? 0);
+      if (done + burst > c.globalDaily) return { code: "budget", message: "Kuota panggilan AI harian aplikasi sudah habis. Coba lagi besok (WIB)." };
+    }
     const used = await rIncrWindow(`aqta:ai:user:${hashEmail(userEmail)}:${day}`, 86_400);
     if (used > c.userDaily) return { code: "limit", message: `Batas ${c.userDaily} analisis AI baru per hari sudah tercapai. Hasil yang sudah ada tetap bisa dibuka dari cache.` };
   } catch {

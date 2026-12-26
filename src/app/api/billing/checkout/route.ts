@@ -1,3 +1,4 @@
+import { sessionUser } from "@/server/auth";
 import { NextResponse } from "next/server";
 import { appUrl } from "@/server/auth";
 import { createCheckout, findPlan, paymentReady } from "@/server/billing";
@@ -7,9 +8,8 @@ export const dynamic = "force-dynamic";
 
 /** Email dari header proxy (tidak bisa dipalsukan klien); harga dari env server, bukan dari klien. */
 export async function POST(req: Request) {
-  const raw = req.headers.get("x-aqta-user");
-  if (!raw) return NextResponse.json({ error: "Silakan login lagi." }, { status: 401 });
-  const email = decodeURIComponent(raw);
+  const email = await sessionUser(req);
+  if (!email) return NextResponse.json({ error: "Silakan login lagi." }, { status: 401 });
   const back = (code: string) => NextResponse.redirect(`${appUrl(req)}/langganan?error=${code}`, 303);
   if (!paymentReady()) return back("belum");
   if (await limited("checkout", email, 5, 600)) return back("limit");

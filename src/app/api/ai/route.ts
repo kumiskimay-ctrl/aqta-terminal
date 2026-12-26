@@ -1,3 +1,4 @@
+import { sessionUser } from "@/server/auth";
 import { NextResponse } from "next/server";
 import type { AiResponse } from "@/lib/ai/types";
 import { aiConfig, aiEnabled } from "@/server/ai/config";
@@ -7,10 +8,7 @@ import { buildChat, buildCrypto, buildCorpAction, buildDisclosure, buildForensic
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const who = (req: Request) => {
-  const raw = req.headers.get("x-aqta-user");
-  return raw ? decodeURIComponent(raw) : null;
-};
+const who = (req: Request) => sessionUser(req);
 
 export async function GET() {
   const c = aiConfig();
@@ -19,7 +17,7 @@ export async function GET() {
 
 /** Satu pintu untuk semua fitur AI. Paket data dibuat di server dari data sistem; klien hanya mengirim pilihan dan teks miliknya sendiri. */
 export async function POST(req: Request) {
-  const user = who(req);
+  const user = await who(req);
   if (!user) return NextResponse.json({ error: "Sesi habis." }, { status: 401 });
   const raw = await req.text();
   if (raw.length > 30_000) return NextResponse.json({ ok: false, code: "input", message: "Permintaan terlalu besar." } satisfies AiResponse, { status: 413 });

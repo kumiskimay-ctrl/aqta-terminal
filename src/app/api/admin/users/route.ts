@@ -1,3 +1,4 @@
+import { sessionUser } from "@/server/auth";
 import { NextResponse } from "next/server";
 import { isAdmin, listProfiles, setBlocked } from "@/server/users";
 import { grantDays, paidUntil } from "@/server/billing";
@@ -5,19 +6,16 @@ import { grantDays, paidUntil } from "@/server/billing";
 export const dynamic = "force-dynamic";
 
 /** Hanya admin (ADMIN_EMAILS). Email berasal dari header proxy yang tidak bisa dipalsukan klien. */
-const who = (req: Request) => {
-  const raw = req.headers.get("x-aqta-user");
-  return raw ? decodeURIComponent(raw) : null;
-};
+const who = (req: Request) => sessionUser(req);
 
 export async function GET(req: Request) {
-  if (!isAdmin(who(req))) return NextResponse.json({ error: "Khusus admin." }, { status: 403 });
+  if (!isAdmin(await who(req))) return NextResponse.json({ error: "Khusus admin." }, { status: 403 });
   const users = await listProfiles();
   return NextResponse.json({ users: await Promise.all(users.map(async (u) => ({ ...u, paidUntil: await paidUntil(u.email) }))) });
 }
 
 export async function POST(req: Request) {
-  const me = who(req);
+  const me = await who(req);
   if (!isAdmin(me)) return NextResponse.json({ error: "Khusus admin." }, { status: 403 });
   const b = (await req.json().catch(() => null)) as { email?: unknown; blocked?: unknown; addDays?: unknown } | null;
   const valid = !!b && typeof b.email === "string" && /^[^@\s]+@[^@\s]+$/.test(b.email);

@@ -22,7 +22,7 @@ export const aiConfig = () => {
     model: process.env.AI_MODEL || (gateway ? "anthropic/claude-haiku-5.5" : provider === "anthropic" ? "claude-haiku-5-5" : ""),
     userDaily: Math.floor(num(process.env.AI_USER_DAILY_LIMIT, free || gateway ? 8 : 20)),
     /** batas panggilan LLM baru per hari untuk seluruh aplikasi; melindungi kuota tingkat gratis. 0 = tanpa batas */
-    globalDaily: Math.floor(num(process.env.AI_DAILY_CALL_LIMIT, free || gateway ? 200 : 0)),
+    globalDaily: Math.floor(num(process.env.AI_DAILY_CALL_LIMIT, free || gateway ? 200 : 2000)),
     dailyBudgetUsd: num(process.env.AI_DAILY_BUDGET_USD, free ? 1e9 : 2),
     priceInPerMTok: num(process.env.AI_PRICE_IN_PER_MTOK, free ? 0 : gateway ? 0.1 : 1),
     priceOutPerMTok: num(process.env.AI_PRICE_OUT_PER_MTOK, free ? 0 : gateway ? 0.5 : 5),

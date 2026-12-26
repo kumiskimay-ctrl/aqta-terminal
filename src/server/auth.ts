@@ -172,3 +172,13 @@ export async function exchangeCode(opts: {
     picture: typeof payload.picture === "string" ? payload.picture : undefined,
   };
 }
+
+/**
+ * Email pengguna untuk rute API: diverifikasi ulang dari cookie sesi (JWT), bukan dipercaya dari header.
+ * Header x-aqta-user hanya untuk server component; rute yang mengubah data atau memakai kuota memakai ini.
+ */
+export async function sessionUser(req: Request): Promise<string | null> {
+  const m = /(?:^|;\s*)aqta_session=([^;]+)/.exec(req.headers.get("cookie") ?? "");
+  const s = await readSession(m ? decodeURIComponent(m[1]) : undefined);
+  return s?.email ?? null;
+}

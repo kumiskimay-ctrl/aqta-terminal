@@ -1,3 +1,4 @@
+import { sessionUser } from "@/server/auth";
 import { NextResponse } from "next/server";
 import { aiExtractPromises } from "@/server/ai/extract";
 
@@ -5,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  const raw = req.headers.get("x-aqta-user");
+  const raw = await sessionUser(req);
   if (!raw) return NextResponse.json({ error: "Sesi habis." }, { status: 401 });
   const body = await req.text();
   if (body.length > 60_000) return NextResponse.json({ ok: false, message: "Teks terlalu panjang untuk AI. Tempel per bagian (maks ±30.000 karakter)." }, { status: 413 });
@@ -19,5 +20,5 @@ export async function POST(req: Request) {
   const year = Number(b.tahun);
   if (text.trim().length < 40 || !Number.isInteger(year) || year < 2000 || year > 2100)
     return NextResponse.json({ ok: false, message: "Isi teks dokumen dan tahun dokumen." }, { status: 400 });
-  return NextResponse.json(await aiExtractPromises(decodeURIComponent(raw), text, year));
+  return NextResponse.json(await aiExtractPromises(raw, text, year));
 }

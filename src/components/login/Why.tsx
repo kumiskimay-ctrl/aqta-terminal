@@ -1,4 +1,4 @@
-import { Eye, Gauge, Languages, Layers3, ShieldAlert, Sparkles, X, Check, type LucideIcon } from "lucide-react";
+import { Eye, Gauge, Languages, Layers3, ShieldAlert, Hexagon, X, Check, type LucideIcon } from "lucide-react";
 
 /** Bagian "kenapa platform ini": manfaat bagi pengguna, tanpa angka pasar dan tanpa klaim hasil. */
 
@@ -43,7 +43,7 @@ export function Why({ toolCount }: { toolCount: number }) {
               </ul>
             </div>
             <div className="rounded-2xl border border-tick/40 bg-gradient-to-br from-tick/15 via-tick/5 to-transparent p-4 shadow-[0_0_40px_-20px_var(--color-tick)]">
-              <p className="flex items-center gap-1.5 text-[13px] font-bold text-tick"><Sparkles className="h-3.5 w-3.5" aria-hidden />Dengan AQUANT CORE</p>
+              <p className="flex items-center gap-1.5 text-[13px] font-bold text-tick"><Hexagon className="h-3.5 w-3.5" aria-hidden />Dengan AQUANT CORE</p>
               <ul className="mt-3 flex flex-col gap-2.5">
                 {AFTER.map((t) => (
                   <li key={t} className="flex gap-2 text-[13px] leading-snug text-fg"><Check className="mt-0.5 h-4 w-4 shrink-0 text-tick" aria-hidden />{t}</li>

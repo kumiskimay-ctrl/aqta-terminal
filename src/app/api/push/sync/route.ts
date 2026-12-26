@@ -1,10 +1,10 @@
-import { cleanAlerts, cleanPrefs, removeSub, upsertSub, vapidReady } from "@/server/push";
+import { cleanAlerts, cleanPrefs, isPushEndpoint, removeSub, upsertSub, vapidReady } from "@/server/push";
 
 export const dynamic = "force-dynamic";
 
 function validSub(s: unknown): s is { endpoint: string; keys: { p256dh: string; auth: string } } {
   const o = s as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
-  return !!o && typeof o.endpoint === "string" && o.endpoint.startsWith("https://") && typeof o.keys?.p256dh === "string" && typeof o.keys?.auth === "string";
+  return !!o && typeof o.endpoint === "string" && isPushEndpoint(o.endpoint) && typeof o.keys?.p256dh === "string" && typeof o.keys?.auth === "string";
 }
 
 export async function POST(req: Request) {
@@ -12,7 +12,8 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as { subscription?: unknown; prefs?: unknown; alerts?: unknown } | null;
   if (!b || !validSub(b.subscription)) return Response.json({ error: "Langganan tidak valid." }, { status: 400 });
   const raw = req.headers.get("x-aqta-user");
-  await upsertSub(b.subscription, cleanPrefs(b.prefs), cleanAlerts(b.alerts), raw ? decodeURIComponent(raw) : undefined);
+  try { await upsertSub(b.subscription, cleanPrefs(b.prefs), cleanAlerts(b.alerts), raw ? decodeURIComponent(raw) : undefined); }
+  catch (e) { return Response.json({ error: e instanceof Error ? e.message : "gagal" }, { status: 429 }); }
   return Response.json({ ok: true });
 }
 

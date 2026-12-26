@@ -2,6 +2,17 @@ import { createHash } from "node:crypto";
 import { sendNotification, setVapidDetails } from "web-push";
 import { rDel, rGet, rSadd, rSet, rSmembers, rMget, rSrem } from "./redis";
 
+/** Hanya layanan push milik browser yang boleh dihubungi server. Tanpa ini, pengguna mana pun bisa menyuruh server mengirim POST ke host pilihannya (SSRF). */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^web\.push\.apple\.com$/, /(^|\.)push\.apple\.com$/];
+export function isPushEndpoint(raw: unknown): raw is string {
+  if (typeof raw !== "string" || raw.length > 600) return false;
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  return u.protocol === "https:" && !u.username && !u.password && (u.port === "" || u.port === "443") && PUSH_HOSTS.some((r) => r.test(u.hostname));
+}
+export const MAX_SUBS_PER_OWNER = 5;
+const ownerKey = (o: string) => `aqta:push:own:${createHash("sha256").update(o.toLowerCase()).digest("hex").slice(0, 24)}`;
+
 /** Notifikasi latar belakang (Web Push). Satu langganan per perangkat; preferensi dan alert harga disimpan di server. */
 export interface PushPrefs {
   whale: { on: boolean; minUsd: number };
@@ -50,9 +61,16 @@ export function cleanAlerts(a: unknown): PushAlert[] {
 
 export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: PushAlert[], owner?: string): Promise<void> {
   const h = hashOf(sub.endpoint);
+  if (!isPushEndpoint(sub.endpoint)) throw new Error("endpoint push tidak diizinkan");
   const old = await rGet(key(h));
   const prev = old ? (JSON.parse(old) as PushSub) : null;
   const now = Date.now();
+  const who = owner ?? prev?.owner;
+  if (who && !prev) {
+    const own = await rSmembers(ownerKey(who)).catch(() => [] as string[]);
+    if (own.length >= MAX_SUBS_PER_OWNER) throw new Error("batas perangkat tercapai");
+  }
+  if (who) await rSadd(ownerKey(who), h);
   const rec: PushSub = {
     sub, prefs, alerts,
     seen: prev?.seen ?? { whaleT: now, posT: now, buzzAt: now, last: {} },
@@ -62,7 +80,7 @@ export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: P
   await rSet(key(h), JSON.stringify(rec));
   await rSadd(SET, h);
 }
-export async function removeSub(endpoint: string): Promise<void> { const h = hashOf(endpoint); await rDel(key(h)); await rSrem(SET, h).catch(() => {}); }
+export async function removeSub(endpoint: string): Promise<void> { const h = hashOf(endpoint); const raw = await rGet(key(h)).catch(() => null); const o = raw ? (JSON.parse(raw) as PushSub).owner : undefined; if (o) await rSrem(ownerKey(o), h).catch(() => {}); await rDel(key(h)); await rSrem(SET, h).catch(() => {}); }
 export async function loadSub(h: string): Promise<PushSub | null> { const r = await rGet(key(h)); return r ? (JSON.parse(r) as PushSub) : null; }
 export async function saveSub(h: string, rec: PushSub): Promise<void> { await rSet(key(h), JSON.stringify(rec)); }
 
@@ -78,15 +96,17 @@ export async function loadSubs(): Promise<[string, PushSub][]> {
 /** Kirim satu notifikasi. Mengembalikan false bila langganan sudah mati (harus dihapus). */
 export async function sendPush(s: PushSub, payload: { title: string; body: string; url: string; tag: string }): Promise<boolean> {
   init();
-  try { await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "normal" }); return true; }
+  if (!isPushEndpoint(s.sub.endpoint)) return false; // langganan lama dengan host tak dikenal dibuang
+  try { await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "normal", timeout: 8000 }); return true; }
   catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) return false; return true; }
 }
 
 /** Seperti sendPush tetapi mengembalikan hasil asli dari layanan push browser (untuk diagnosis). */
 export async function sendPushDetailed(s: PushSub, payload: { title: string; body: string; url: string; tag: string }): Promise<{ ok: boolean; dead: boolean; status: number | null; detail: string }> {
   init();
+  if (!isPushEndpoint(s.sub.endpoint)) return { ok: false, dead: true, status: null, detail: "host tidak diizinkan" };
   try {
-    const r = await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "high" });
+    const r = await sendNotification(s.sub, JSON.stringify(payload), { TTL: 3600, urgency: "high", timeout: 8000 });
     return { ok: r.statusCode >= 200 && r.statusCode < 300, dead: false, status: r.statusCode, detail: "" };
   } catch (e) {
     const x = e as { statusCode?: number; body?: string; message?: string };

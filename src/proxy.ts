@@ -4,16 +4,20 @@ import { isBlocked, limitedLocal } from "@/server/users";
 import { hasAccess, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
-/** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, alur OAuth, dan /api/cron (dijaga CRON_SECRET, bukan sesi). */
-const PUBLIC = ["/login", "/harga", "/privacy", "/terms", "/api/auth/", "/api/cron/", "/api/billing/notify"];
 /** Tetap bisa dibuka walau langganan belum aktif. */
 const UNPAID_OK = ["/langganan", "/api/billing/checkout"];
 
 import { CDN_CACHE, isSharedApi } from "@/lib/sharedApi";
+import { isPublic } from "@/lib/publicPaths";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
+  if (isPublic(pathname)) {
+    // Jalur publik tidak punya sesi: buang header identitas kiriman klien supaya tidak bisa dipakai menyamar.
+    const h = new Headers(req.headers);
+    h.delete("x-aqta-user");
+    return NextResponse.next({ request: { headers: h } });
+  }
 
   const session = await readSession(req.cookies.get(SESSION_COOKIE)?.value);
   if (session && (await isBlocked(session.email))) {

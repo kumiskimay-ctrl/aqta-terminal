@@ -16,6 +16,6 @@ Dari pembacaan kode (491 file, 126 rute API). Tidak mencakup env produksi, uji b
 | 8 | Endpoint riset hanya cache memori | Selesai lewat cache bersama (`cached` kini membaca Redis lebih dulu) |
 | 9 | Kuota Upstash | Pencacah ada: `redisCommandsToday` di respons /api/cron/health (dihitung per instance, disetor tiap menit; instance yang idle bisa kurang hitung sedikit). Bandingkan dengan batas paket di konsol Upstash |
 | 10 | Regulasi dan lisensi data | Belum: perlu konsultasi hukum pasar modal; cek ketentuan CoinGecko/Yahoo |
-| 11 | Pagar login sebelum nilai terlihat | Belum: butuh keputusan produk (halaman demo publik) |
+| 11 | Pagar login sebelum nilai terlihat | Sebagian: halaman publik /harga kini menampilkan cuplikan 8 koin teratas dari salinan cron (tanpa sesi, tanpa AI; tersembunyi bila data >1 jam). Belum ada demo interaktif atau SEO |
 
 Nice-to-have: berkas liar dihapus; sisanya (pecah file besar, validasi skema, pusatkan kunci Redis beku, lint, tampilan kartu mobile) belum.

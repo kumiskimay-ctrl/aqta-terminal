@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bitcoin, Check, Globe, Landmark } from "lucide-react";
 import { Contact } from "@/components/legal/Contact";
 import { LogoFull } from "@/components/Logo";
+import { MarketPreview } from "@/components/MarketPreview";
 import { REFUND_POLICY } from "@/lib/contact";
 import { PLANS } from "@/server/billing";
 
@@ -69,6 +70,8 @@ export default function HargaPage() {
           Mulai dari {rp(MONTHLY)}
         </a>
       </section>
+
+      <MarketPreview />
 
       <section id="fitur">
         <h2 className="text-center text-2xl font-bold text-fg">Dua pasar, dipisah rapi</h2>

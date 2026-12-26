@@ -25,3 +25,11 @@ IDX hanya menerbitkan PDF (halaman Data Kepemilikan Saham), dan situsnya dijaga 
 - Atau kirim satu berkas: `INGEST_TOKEN=... node scripts/collector/kirim-kepemilikan.mjs "Data Kepemilikan Saham ....pdf"`
 - Atau `--url <alamat PDF>` bila Anda punya tautan langsung yang tidak ditantang Cloudflare.
 Server menyimpan 12 laporan terakhir; tab Struktur pemilik memuatnya untuk semua pengguna.
+
+## Tugas harian lengkap tanpa AI (gratis): `idx-harian.mjs`
+Menggantikan tugas terjadwal Claude (langkah A ringkasan saham, broker dan arus asing; B pemilik >5%; C laporan keuangan). Memakai Chromium sungguhan di komputer sendiri.
+- Pasang sekali: `npm i playwright && npx playwright install chromium`
+- Jalankan: `APP_URL=https://aquant-labs.vercel.app CRON_SECRET=... node scripts/collector/idx-harian.mjs` (atau hanya `A`, `B`, `C` sebagai argumen)
+- Jadwal hari kerja setelah bursa tutup: cron `40 18 * * 1-5` (jam komputer WIB) atau Task Scheduler Windows.
+- Kode keluar 3 = Cloudflare menantang; skrip berhenti dan tidak melewatinya. Jangan jalankan dari GitHub Actions: IP datacenter hampir pasti ditolak.
+- Token tulis tidak boleh ditulis di dalam berkas atau di-commit; isi lewat variabel lingkungan `CRON_SECRET`.

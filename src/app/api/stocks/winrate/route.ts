@@ -1,3 +1,4 @@
+import { WINRATE_KEY } from "@/server/frozenKeys";
 import { NextResponse } from "next/server";
 import { buildPanel } from "@/lib/stocks/factorLab";
 import { liveSignals, runWinRateLab } from "@/lib/stocks/winRateLab";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET() {
-  const hit = await rGet("aqta:winrate:v2");
+  const hit = await rGet(WINRATE_KEY);
   if (hit) {
     try {
       const frozen = JSON.parse(hit) as ReturnType<typeof runWinRateLab> & { at?: number };
@@ -22,6 +23,6 @@ export async function GET() {
   if (r.status === "error") return NextResponse.json(r);
   if (r.status !== "ready") return NextResponse.json({ status: "building", progress: r.progress });
   const out = { ...runWinRateLab(buildPanel(r.px)), at: Date.now() };
-  await rSet("aqta:winrate:v2", JSON.stringify(out));
+  await rSet(WINRATE_KEY, JSON.stringify(out));
   return NextResponse.json({ status: "ready", ...out });
 }

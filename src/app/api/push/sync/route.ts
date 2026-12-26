@@ -1,5 +1,5 @@
 import { sessionUser } from "@/server/auth";
-import { cleanAlerts, cleanPrefs, isPushEndpoint, removeSub, upsertSub, vapidReady } from "@/server/push";
+import { PushRejected, cleanAlerts, cleanPrefs, isPushEndpoint, removeSub, upsertSub, vapidReady } from "@/server/push";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,11 @@ export async function POST(req: Request) {
   if (!b || !validSub(b.subscription)) return Response.json({ error: "Langganan tidak valid." }, { status: 400 });
   const who = await sessionUser(req);
   try { await upsertSub(b.subscription, cleanPrefs(b.prefs), cleanAlerts(b.alerts), who ?? undefined); }
-  catch (e) { return Response.json({ error: e instanceof Error ? e.message : "gagal" }, { status: 429 }); }
+  catch (e) {
+    if (e instanceof PushRejected) return Response.json({ error: e.message }, { status: 429 });
+    console.error("[push] sinkron gagal:", e);
+    return Response.json({ error: "Notifikasi belum bisa diaktifkan sekarang. Coba lagi nanti." }, { status: 503 });
+  }
   return Response.json({ ok: true });
 }
 

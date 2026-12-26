@@ -14,3 +14,8 @@ test("jalur publik: batas segmen", () => {
   for (const p of ["/login", "/harga", "/privacy", "/terms", "/api/auth/google/callback", "/api/cron/push", "/api/billing/notify", "/harga/x"]) assert.equal(isPublic(p), true, p);
   for (const p of ["/hargaX", "/login-apa-saja", "/termsx", "/api/billing/notifyx", "/api/billing/checkout", "/api/ai", "/"]) assert.equal(isPublic(p), false, p);
 });
+
+test("penolakan push memakai kelas aman-tampil, galat sistem tidak", async () => {
+  const { PushRejected, upsertSub } = await import("../src/server/push.ts");
+  await assert.rejects(upsertSub({ endpoint: "https://evil.example/x", keys: { p256dh: "a", auth: "b" } }, {}, []), PushRejected);
+});

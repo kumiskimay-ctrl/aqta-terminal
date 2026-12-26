@@ -59,16 +59,19 @@ export function cleanAlerts(a: unknown): PushAlert[] {
   });
 }
 
+/** Penolakan yang aman ditampilkan ke pelanggan (bukan galat sistem). */
+export class PushRejected extends Error {}
+
 export async function upsertSub(sub: PushSub["sub"], prefs: PushPrefs, alerts: PushAlert[], owner?: string): Promise<void> {
   const h = hashOf(sub.endpoint);
-  if (!isPushEndpoint(sub.endpoint)) throw new Error("endpoint push tidak diizinkan");
+  if (!isPushEndpoint(sub.endpoint)) throw new PushRejected("endpoint push tidak diizinkan");
   const old = await rGet(key(h));
   const prev = old ? (JSON.parse(old) as PushSub) : null;
   const now = Date.now();
   const who = owner ?? prev?.owner;
   if (who && !prev) {
     const own = await rSmembers(ownerKey(who)).catch(() => [] as string[]);
-    if (own.length >= MAX_SUBS_PER_OWNER) throw new Error("batas perangkat tercapai");
+    if (own.length >= MAX_SUBS_PER_OWNER) throw new PushRejected("Batas perangkat untuk notifikasi sudah tercapai.");
   }
   if (who) await rSadd(ownerKey(who), h);
   const rec: PushSub = {

@@ -78,7 +78,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </dl>
 
         <section className="mt-12" aria-label="Prinsip AQUANT CORE"><Principles /></section>
-        <div className="mt-20"><Why toolCount={TOOL_COUNT} /></div>
+        <div className="mt-20"><Why toolCount={TOOL_COUNT} eco={ECO_COUNTS} /></div>
         <div className="mt-20"><About /></div>
         <div className="mt-20"><VerdictFlow /></div>
         <div className="mt-20"><ToolCatalog /></div>

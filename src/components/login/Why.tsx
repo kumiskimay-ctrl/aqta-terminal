@@ -22,7 +22,7 @@ const CARDS: { icon: LucideIcon; t: string; d: string }[] = [
   { icon: Eye, t: "Bisa diperiksa", d: "Waktu data, metode, dan batas ditampilkan di tiap halaman. Anda tidak diminta percaya begitu saja." },
 ];
 
-export function Why({ toolCount }: { toolCount: number }) {
+export function Why({ toolCount, eco }: { toolCount: number; eco: { id: string; name: string; n: number }[] }) {
   return (
     <section aria-labelledby="kenapa">
       <div className="max-w-2xl">
@@ -53,13 +53,25 @@ export function Why({ toolCount }: { toolCount: number }) {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-tick/30 bg-gradient-to-br from-tick/15 to-surface/40 p-5 backdrop-blur sm:p-6 lg:col-span-2">
-          <Layers3 className="h-7 w-7 text-tick" aria-hidden />
-          <div className="mt-6">
-            <p className="font-mono text-[44px] font-extrabold leading-none text-tick sm:text-[52px]">{toolCount}</p>
-            <p className="mt-2 text-[14px] font-bold">alat dalam satu akun</p>
-            <p className="mt-1 text-[12.5px] leading-snug text-fg-dim">Pindah antar pasar tanpa pindah aplikasi, tanpa membayar belasan langganan terpisah.</p>
+        <div className="relative overflow-hidden rounded-3xl border border-tick/30 bg-gradient-to-br from-tick/15 via-surface/50 to-surface/40 p-5 backdrop-blur sm:p-6 lg:col-span-2">
+          <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-tick/15 blur-3xl" />
+          <div className="relative flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-tick/15 text-tick ring-1 ring-tick/30"><Layers3 className="h-5 w-5" aria-hidden /></span>
+            <p className="text-[14px] font-bold leading-tight">Satu akun,<br />dua ruang kerja</p>
           </div>
+          <p className="relative mt-5 flex items-baseline gap-2">
+            <span className="font-mono text-[56px] font-extrabold leading-none tracking-tight text-tick">{toolCount}</span>
+            <span className="text-[14px] font-semibold text-fg-dim">alat</span>
+          </p>
+          <ul className="relative mt-4 flex flex-col gap-2.5">
+            {eco.map((e) => (
+              <li key={e.id}>
+                <div className="flex items-baseline justify-between text-[12.5px]"><span className="font-semibold">{e.name.replace("AQUANT ", "")}</span><span className="font-mono text-fg-dim">{e.n}</span></div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas/60"><div className="h-full rounded-full bg-gradient-to-r from-tick-2 to-tick" style={{ width: `${Math.round((e.n / toolCount) * 100)}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+          <p className="relative mt-4 text-[12.5px] leading-snug text-fg-dim">Pindah antar pasar tanpa pindah aplikasi dan tanpa belasan langganan terpisah.</p>
         </div>
 
         {CARDS.map(({ icon: I, t, d }) => (

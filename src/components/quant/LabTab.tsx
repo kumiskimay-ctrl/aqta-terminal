@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyError } from "@/lib/clientError";
 import { Notice, Panel } from "@/components/ui";
 import type { QuantReport, StrategyId } from "@/server/quant/report";
 import { ReportView } from "./ReportView";
@@ -50,7 +51,7 @@ export function LabTab({ allowed, initial, coin, coinB, autorun = false }: { all
       if (!r.ok || body.error) throw new Error(body.error ?? `Gagal (${r.status})`);
       setRep(body);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Backtest gagal");
+      setErr(friendlyError(e, "Backtest belum bisa dijalankan. Coba lagi sebentar lagi."));
       setRep(null);
     }
     setBusy(false);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { friendlyError } from "@/lib/clientError";
 import Link from "next/link";
 import { DataTable, Kpi, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
 import type { DecisionRow, QuantDecision } from "@/server/quant/decision";
@@ -29,7 +30,7 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
       if (!r.ok || b.error) throw new Error(b.error ?? "gagal");
       setScan(b);
     } catch (e) {
-      setScanErr(e instanceof Error ? e.message : "gagal");
+      setScanErr(friendlyError(e, "Pemindaian belum bisa dijalankan. Coba lagi sebentar lagi."));
     }
     setScanBusy(false);
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { friendlyError } from "@/lib/clientError";
 import { useState } from "react";
 import { DataTable, Kpi, MiniSpark, Notice, Panel, type Column } from "@/components/ui";
 import type { BtResult, BtTrade } from "@/server/analysis";
@@ -30,7 +31,7 @@ export function Backtest() {
       if (!r.ok || body.error) throw new Error(body.error ?? `Gagal (${r.status})`);
       setRes(body);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Backtest gagal");
+      setErr(friendlyError(e, "Backtest belum bisa dijalankan. Coba lagi sebentar lagi."));
       setRes(null);
     }
     setBusy(false);

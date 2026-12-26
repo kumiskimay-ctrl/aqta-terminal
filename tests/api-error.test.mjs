@@ -24,3 +24,21 @@ test("rute API pelanggan tidak mengirim e.message ke respons JSON", () => {
   }
   assert.deepEqual(bad, []);
 });
+
+import { friendlyError } from "../src/lib/clientError.ts";
+
+test("friendlyError menyembunyikan galat browser/HTTP, meneruskan kalimat server", () => {
+  const fb = "Belum bisa dimuat.";
+  assert.equal(friendlyError(new TypeError("Failed to fetch"), fb), fb);
+  assert.equal(friendlyError(new SyntaxError("Unexpected token < in JSON"), fb), fb);
+  assert.equal(friendlyError(new Error("Gagal (502)"), fb), fb);
+  assert.equal(friendlyError(new Error("Permintaan gagal (500)"), fb), fb);
+  assert.equal(friendlyError("x", fb), fb);
+  assert.equal(friendlyError(new Error("Kode saham tidak dikenali."), fb), "Kode saham tidak dikenali.");
+});
+
+test("komponen klien tidak menampilkan e.message mentah dari fetch", () => {
+  const files = ["wallet/OnChainFlow", "tools/Backtest", "quant/LabTab", "quant/DecisionTab", "quant/MarketTabs", "stocks/FlowView"];
+  const bad = files.map((n) => `src/components/${n}.tsx`).filter((f) => /instanceof Error \? e\.message/.test(readFileSync(f, "utf8")));
+  assert.deepEqual(bad, []);
+});

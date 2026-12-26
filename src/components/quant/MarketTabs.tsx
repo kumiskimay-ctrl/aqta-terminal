@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { friendlyError } from "@/lib/clientError";
 import { DataTable, Kpi, Notice, Panel, freshness, useApi, type Column } from "@/components/ui";
 import type { CarryData, CarryRow, PairRow, PairScan, Availability } from "@/server/quant/market";
 import type { VolAnalysis } from "@/server/quant/vol";
@@ -23,7 +24,7 @@ export function PairsTab() {
       if (!r.ok || b.error) throw new Error(b.error ?? "gagal");
       setScan(b);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "gagal");
+      setErr(friendlyError(e, "Data belum bisa dimuat. Coba lagi sebentar lagi."));
     }
     setBusy(false);
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { friendlyError } from "@/lib/clientError";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { Icon } from "@/components/icons";
 import { Notice, Panel, SkeletonRows, Tabs } from "@/components/ui";
@@ -131,7 +132,7 @@ export default function OnChainFlow() {
       setSnap(body);
       setError(null);
     } catch (e) {
-      if (!silent) setError(e instanceof Error ? e.message : "Server terminal tidak menjawab.");
+      if (!silent) setError(friendlyError(e, "Data belum bisa dimuat. Coba lagi sebentar lagi."));
     } finally {
       setLoading(false);
     }

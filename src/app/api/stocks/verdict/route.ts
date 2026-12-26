@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { loadBoard, loadVerdict } from "@/server/verdictData";
 
 export const dynamic = "force-dynamic";
@@ -11,5 +12,5 @@ export async function GET(req: NextRequest) {
     if (!/^[A-Z]{4}$/.test(code)) return NextResponse.json({ error: "Kode saham tidak valid." }, { status: 400 });
     const r = await loadVerdict(code);
     return r.value ? NextResponse.json({ ...r.value, stale: r.stale }) : NextResponse.json({ error: "Saham tidak ditemukan." }, { status: 404 });
-  } catch (e) { return NextResponse.json({ error: `Penilaian belum bisa dihitung: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 }); }
+  } catch (e) { return NextResponse.json({ error: logAndSanitize("stocks-verdict", e, "Penilaian belum bisa dihitung. Coba lagi sebentar lagi.") }, { status: 502 }); }
 }

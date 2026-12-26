@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { loadDetail } from "@/server/stockDetail";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,6 @@ export async function GET(req: Request) {
     if (!d) return NextResponse.json({ error: `Kode ${code} tidak ditemukan di data IDX saat ini.` }, { status: 404 });
     return NextResponse.json(d);
   } catch (e) {
-    return NextResponse.json({ error: `Data IDX belum bisa dimuat: ${e instanceof Error ? e.message : "gagal"}` }, { status: 502 });
+    return NextResponse.json({ error: logAndSanitize("stocks-detail", e, "Data IDX belum bisa dimuat. Coba lagi sebentar lagi.") }, { status: 502 });
   }
 }

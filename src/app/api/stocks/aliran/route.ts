@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { unpackDay } from "@/lib/stocks/flowAuto";
 import { flowChain, type Dot } from "@/lib/stocks/flowChain";
@@ -32,5 +33,5 @@ export async function GET() {
       return { ...out, inflow: out.inflow.map((w) => enrich(w, 1)), outflow: out.outflow.map((w) => enrich(w, -1)), sectors: [...sec].map(([sector, net]) => ({ sector, net })).sort((a, b) => b.net - a.net) };
     });
     return NextResponse.json({ ...r.value, stale: r.stale });
-  } catch (e) { return NextResponse.json({ error: `Aliran dana belum bisa dihitung: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 }); }
+  } catch (e) { return NextResponse.json({ error: logAndSanitize("stocks-aliran", e, "Aliran dana belum bisa dihitung. Coba lagi sebentar lagi.") }, { status: 502 }); }
 }

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { buildPlan, type Plan } from "@/lib/plan/engine";
 import { idxRound } from "@/lib/plan/idx";
 import { readyPanel } from "@/server/factorData";
@@ -61,6 +62,6 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ market: m, symbol: s, name: r.value.name, sector: r.value.sector, at: r.at, stale: r.stale, plan: r.value.plan } satisfies PlanData);
   } catch (e) {
-    return NextResponse.json({ error: `Rencana ${s} belum bisa dibuat: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 });
+    return NextResponse.json({ error: logAndSanitize("plan", e, `Rencana ${s} belum bisa dibuat. Coba lagi sebentar lagi.`) }, { status: 502 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { loadDossier } from "@/server/dossier";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,6 @@ export async function GET(req: NextRequest) {
     if (!r) return NextResponse.json({ error: `Kode ${code} tidak ditemukan di data IDX saat ini.` }, { status: 404 });
     return NextResponse.json(r);
   } catch (e) {
-    return NextResponse.json({ error: `Dossier ${code} gagal disusun: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 });
+    return NextResponse.json({ error: logAndSanitize("stocks-dossier", e, `Dossier ${code} belum bisa disusun. Coba lagi sebentar lagi.`) }, { status: 502 });
   }
 }

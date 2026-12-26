@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { buildPlan } from "@/lib/plan/engine";
 import { idxRound } from "@/lib/plan/idx";
 import { avgValue, coinLong, cryptoContext, stockFast } from "@/server/planContext";
@@ -82,6 +83,6 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ status: "ready", market: m, at: r.at, rows: r.value, counts: count(r.value), note: "Candle harian perpetual OKX, ditambah funding, sentimen Fear & Greed, dan kekuatan terhadap BTC. Kripto bergerak 24 jam, jadi level bisa berubah cepat." } satisfies BoardData & { status: string });
   } catch (e) {
-    return NextResponse.json({ error: `Papan sinyal belum bisa dibuat: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 });
+    return NextResponse.json({ error: logAndSanitize("plan-board", e, "Papan sinyal belum bisa dibuat. Coba lagi sebentar lagi.") }, { status: 502 });
   }
 }

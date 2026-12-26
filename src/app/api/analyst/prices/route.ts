@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { cached, getJson } from "@/server/cache";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,6 @@ export async function GET(req: NextRequest) {
     for (const c of coins) out[c] = r.value.prices[c] ?? r.value.prices[`1000${c}`] ?? null;
     return Response.json({ at: r.at, stale: r.stale, source: r.value.source, prices: out });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "sumber harga gagal";
-    return Response.json({ error: message }, { status: 502 });
+    return Response.json({ error: logAndSanitize("analyst-prices", e, "Harga belum bisa dimuat. Coba lagi sebentar lagi.") }, { status: 502 });
   }
 }

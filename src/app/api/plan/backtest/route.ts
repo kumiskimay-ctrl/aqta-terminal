@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { cached } from "@/server/cache";
 import { loadOhlc } from "@/server/stockOhlc";
 import { okxCandles } from "@/server/okxSeries";
@@ -37,6 +38,6 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ ...r.value, at: r.at } satisfies BacktestData);
   } catch (e) {
-    return NextResponse.json({ error: `Uji historis belum bisa dihitung: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 });
+    return NextResponse.json({ error: logAndSanitize("plan-backtest", e, "Uji historis belum bisa dihitung. Coba lagi sebentar lagi.") }, { status: 502 });
   }
 }

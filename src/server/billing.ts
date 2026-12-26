@@ -37,22 +37,27 @@ export async function grantDays(email: string, days: number): Promise<number> {
 
 /** Cache per proses agar tidak memanggil Redis di setiap permintaan. */
 const cache = new Map<string, { until: number; at: number }>();
-export async function hasAccess(email: string): Promise<boolean> {
-  if (isAdmin(email)) return true;
+/** "unknown" = status bayar tidak bisa dipastikan (Redis gagal dan belum pernah dicek di instance ini). Jangan dianggap aktif. */
+export async function accessState(email: string): Promise<"yes" | "no" | "unknown"> {
+  if (isAdmin(email)) return "yes";
   const k = email.toLowerCase();
   const now = Date.now();
   const hit = cache.get(k);
   // Aktif: cek ulang tiap 10 menit. Belum aktif: tiap 5 detik supaya pembayaran cepat terasa.
-  if (hit && now - hit.at < (hit.until > now ? 600_000 : 5_000)) return hit.until > now;
+  if (hit && now - hit.at < (hit.until > now ? 600_000 : 5_000)) return hit.until > now ? "yes" : "no";
   try {
     const until = await paidUntil(email);
     if (cache.size > 5000) cache.clear();
     cache.set(k, { until, at: now });
-    return until > now;
+    return until > now ? "yes" : "no";
   } catch {
-    // Redis sakit: jangan mengunci pelanggan yang sudah membayar.
-    return hit ? hit.until > now : true;
+    // Redis sakit: pelanggan yang statusnya pernah diketahui tetap dilayani sampai masa berlakunya; yang tidak diketahui tidak diloloskan.
+    return hit ? (hit.until > now ? "yes" : "no") : "unknown";
   }
+}
+
+export async function hasAccess(email: string): Promise<boolean> {
+  return (await accessState(email)) === "yes";
 }
 
 interface Order { email: string; amount: number; days: number; at: number }

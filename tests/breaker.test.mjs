@@ -36,3 +36,16 @@ test("cached: saat sumber istirahat, data terakhir yang valid tetap dipakai", as
   assert.equal(b.stale, true);
   assert.deepEqual(b.value, { v: 1 });
 });
+
+import { put, snapshot } from "../src/server/cache.ts";
+test("snapshot: memakai salinan penjadwal tanpa memanggil sumber", async () => {
+  const key = `snap:${Math.random()}`;
+  await put(key, { v: 7 });
+  let calls = 0;
+  const r = await snapshot(key, 1000, async () => { calls++; return { v: 9 }; });
+  assert.deepEqual(r.value, { v: 7 });
+  assert.equal(calls, 0);
+  const r2 = await snapshot(`snap:kosong:${Math.random()}`, 1000, async () => { calls++; return { v: 9 }; });
+  assert.deepEqual(r2.value, { v: 9 });
+  assert.equal(calls, 1);
+});

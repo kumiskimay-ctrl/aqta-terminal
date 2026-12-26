@@ -142,3 +142,13 @@ export function failure(error: unknown): Response {
   const message = error instanceof Error ? error.message : "sumber data gagal dihubungi";
   return Response.json({ error: message }, { status: 502, headers: { "cache-control": "no-store" } });
 }
+
+/**
+ * Data yang sama untuk semua pengguna dan diisi penjadwal: utamakan salinan di Redis selama umurnya < maxAge (default 20 menit),
+ * sehingga jalur pengguna tidak menghubungi sumber gratis sama sekali. Bila penjadwal tertinggal, jatuh ke `cached` biasa.
+ */
+export async function snapshot<T>(key: string, ttlMs: number, load: () => Promise<T>, maxAgeMs = 20 * 60_000): Promise<Cached<T>> {
+  const s = await peek<T>(key).catch(() => null);
+  if (s && Date.now() - s.at < maxAgeMs) return { value: s.value, at: s.at, stale: false };
+  return cached(key, ttlMs, load);
+}

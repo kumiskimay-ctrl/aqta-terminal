@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/server/auth";
 import { isBlocked, limited, limitedLocal } from "@/server/users";
-import { hasAccess, paywallOn } from "@/server/billing";
+import { accessState, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
 /** Tetap bisa dibuka walau langganan belum aktif. */
@@ -32,9 +32,18 @@ export async function proxy(req: NextRequest) {
   if (session && pathname.startsWith("/api/") && limitedLocal(`api:${session.email}`, 900, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak permintaan. Coba lagi sebentar." }, { status: 429 });
   }
-  if (session && paywallOn() && !UNPAID_OK.includes(pathname) && !(await hasAccess(session.email))) {
-    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Langganan belum aktif. Buka /langganan." }, { status: 402 });
-    return NextResponse.redirect(new URL("/langganan", req.url));
+  if (session && paywallOn() && !UNPAID_OK.includes(pathname)) {
+    const st = await accessState(session.email);
+    if (st === "unknown") {
+      const msg = "Status langganan sementara tidak bisa diperiksa. Coba lagi sebentar.";
+      return pathname.startsWith("/api/")
+        ? NextResponse.json({ error: msg }, { status: 503, headers: { "retry-after": "15" } })
+        : new NextResponse(msg, { status: 503, headers: { "retry-after": "15", "content-type": "text/plain; charset=utf-8" } });
+    }
+    if (st === "no") {
+      if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Langganan belum aktif. Buka /langganan." }, { status: 402 });
+      return NextResponse.redirect(new URL("/langganan", req.url));
+    }
   }
   if (session) {
     // Teruskan email ke server component lewat header yang tidak bisa dipalsukan klien.

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { DataTable, Kpi, MiniSpark, Notice, Panel, type Column } from "@/components/ui";
 import type { BtResult, BtTrade } from "@/server/analysis";
@@ -77,6 +78,10 @@ export function Backtest() {
           <p className="text-[11.5px] text-fg-dim">{strat.desc}</p>
         </div>
       </Panel>
+      <Notice>
+        Backtest ini untuk eksplorasi cepat: satu rangkaian data, tanpa data uji terpisah, jadi hasil yang bagus bisa kebetulan. Untuk pembuktian yang lebih ketat (uji walk-forward, koreksi percobaan berulang, dan vonis ada atau tidaknya keunggulan), gunakan{" "}
+        <Link href="/quant?tab=lab" className="font-semibold text-tick underline-offset-2 hover:underline">Uji Strategi di Quant Lab</Link>.
+      </Notice>
       {err && <Notice error>{err}</Notice>}
       {res && (
         <>

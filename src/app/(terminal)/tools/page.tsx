@@ -16,7 +16,7 @@ type Tab = "calc" | "journal" | "alerts" | "backtest" | "paper";
 const TABS: [Tab, string][] = [
   ["calc", "Kalkulator"],
   ["paper", "Paper Trading"],
-  ["backtest", "Backtest"],
+  ["backtest", "Backtest cepat"],
   ["journal", "Jurnal"],
   ["alerts", "Alert harga"],
 ];

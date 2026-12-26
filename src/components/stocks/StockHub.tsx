@@ -3,7 +3,9 @@
 import { Suspense, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { median } from "@/lib/stocks/market";
-import { Notice } from "@/components/ui";
+import { Notice, useApi } from "@/components/ui";
+import type { PlanData } from "@/app/api/plan/route";
+import type { Verdict } from "@/lib/stocks/verdict";
 import { PlanCard } from "@/components/plan/PlanCard";
 import { BarangView } from "./BarangView";
 import { ChartView } from "./ChartView";
@@ -55,6 +57,12 @@ function Inner() {
   const v = ALL.some(([id]) => id === params.get("v")) ? (params.get("v") as string) : "nilai";
   const row = data?.rows.find((r) => r.code === code) ?? null;
   const sektor = params.get("sektor") ?? row?.sector ?? "";
+  const okCode = /^[A-Z]{4}$/.test(code);
+  const { data: planD } = useApi<PlanData>(okCode ? `/api/plan?m=stock&s=${code}` : null, 300_000);
+  const { data: verD } = useApi<{ verdict: Verdict }>(okCode ? `/api/stocks/verdict?code=${code}` : null, 300_000);
+  const planSig = planD?.plan.signal.id ?? null;
+  const stance = verD?.verdict.stance ?? null;
+  const clash = planSig && stance && ((["beli", "beli-kecil"].includes(planSig) && stance === "Condong negatif") || (["hindari", "jual"].includes(planSig) && stance === "Condong positif"));
   const peers = useMemo(() => (data && sektor ? data.rows.filter((r) => r.sector === sektor) : []), [data, sektor]);
   const rank = useMemo(() => {
     if (!row || row.m1 == null) return null;
@@ -110,6 +118,11 @@ function Inner() {
         )}
       </div>
 
+      {clash && (
+        <Notice>
+          Dua penilaian berbeda arah dan itu wajar: rencana trading di bawah membaca harga, arus pelaku, dan fundamental untuk jangka beberapa hari sampai minggu, sedangkan Penilaian ({stance?.toLowerCase()}) merangkum kualitas bisnis, valuasi, dan risiko untuk jangka lebih panjang. Bila berbeda, kurangi ukuran posisi dan sesuaikan dengan jangka waktu Anda.
+        </Notice>
+      )}
       <PlanCard key={code} market="stock" symbol={code} />
 
       <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface/60 p-3">

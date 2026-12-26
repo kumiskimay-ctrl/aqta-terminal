@@ -1,4 +1,4 @@
-import { Ban, Brain, Coins, Layers, Scissors, ShieldCheck, Telescope, Waypoints, type LucideIcon } from "lucide-react";
+import { Ban, Brain, Check, ChevronDown, Coins, Layers, Scissors, ShieldCheck, Telescope, Waypoints, type LucideIcon } from "lucide-react";
 
 /** Dua bagian halaman login: cara satu verdict dibentuk, dan bagaimana klaim diuji. Tanpa angka pasar: hanya angka metode yang tercatat di dokumentasi backtest. */
 
@@ -7,6 +7,13 @@ const ENGINES: { icon: LucideIcon; name: string; what: string }[] = [
   { icon: Brain, name: "Quant", what: "Statistik masa lalu: apakah pola seperti ini dulu benar-benar menghasilkan?" },
   { icon: Waypoints, name: "Konteks pasar", what: "Keadaan sekitar: ekonomi dunia, suasana pasar kripto, seberapa ramai taruhan satu arah, dan gerak pemain besar." },
 ];
+
+const OUTCOMES = [
+  { id: "NAIK", sub: "Long", cls: "border-up/40 bg-up/10 text-up" },
+  { id: "TURUN", sub: "Short", cls: "border-down/40 bg-down/10 text-down" },
+  { id: "TUNGGU", sub: "Wait", cls: "border-warn/40 bg-warn/10 text-warn" },
+] as const;
+const EXTRAS = ["Tingkat keyakinan", "Alasan", "Kemungkinan lain", "Tanda kapan penilaian gugur"];
 
 const TESTS: { icon: LucideIcon; t: string; d: string }[] = [
   { icon: Layers, t: "Ujian dengan soal baru", d: "40% data terbaru sengaja disimpan dan tidak dipakai untuk menyetel apa pun. Angka yang tampil berasal dari bagian itu." },
@@ -26,20 +33,39 @@ export function VerdictFlow() {
         </p>
         <p className="mt-3 max-w-md text-[13px] text-fg-faint">AI hanya menjelaskan hasilnya dengan bahasa sederhana. Ia tidak bisa mengubah keputusannya.</p>
       </div>
-      <div className="rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur">
-        <ul className="grid gap-3 sm:grid-cols-3">
+      <div className="relative overflow-hidden rounded-3xl border border-line/40 bg-surface/50 p-4 backdrop-blur sm:p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-tick/10 blur-3xl" />
+        <p className="relative text-[12.5px] font-semibold text-fg-dim">Tiga pemeriksaan berjalan bersamaan</p>
+        <ul className="relative mt-3 flex flex-col gap-2.5">
           {ENGINES.map(({ icon: I, name, what }) => (
-            <li key={name} className="rounded-2xl border border-line/40 bg-canvas/40 p-3">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-tick/15 text-tick ring-1 ring-tick/30"><I className="h-4 w-4" aria-hidden /></span>
-              <p className="mt-2 text-[13.5px] font-bold">{name}</p>
-              <p className="mt-0.5 text-[12px] leading-snug text-fg-dim">{what}</p>
+            <li key={name} className="group flex items-start gap-3 rounded-2xl border border-line/40 bg-canvas/50 p-3.5 transition-colors duration-300 hover:border-tick/40">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-tick/25 to-tick/5 text-tick ring-1 ring-tick/30"><I className="h-5 w-5" aria-hidden /></span>
+              <div className="min-w-0">
+                <p className="text-[14px] font-bold leading-tight">{name}</p>
+                <p className="mt-1 text-[12.5px] leading-snug text-fg-dim">{what}</p>
+              </div>
             </li>
           ))}
         </ul>
-        <div aria-hidden className="mx-auto my-2 h-6 w-px bg-gradient-to-b from-tick/60 to-transparent" />
-        <div className="rounded-2xl border border-tick/40 bg-tick/10 p-3 text-center">
-          <p className="text-[13px] font-bold text-tick">Hasil: NAIK (LONG), TURUN (SHORT), atau TUNGGU (WAIT)</p>
-          <p className="mt-0.5 text-[12px] text-fg-dim">lengkap dengan tingkat keyakinan, alasan, kemungkinan lain, dan tanda kapan penilaian ini gugur</p>
+        <div aria-hidden className="relative my-1 flex flex-col items-center">
+          <span className="h-5 w-px bg-gradient-to-b from-line to-tick/70" />
+          <ChevronDown className="-mt-1 h-4 w-4 text-tick" />
+        </div>
+        <div className="relative rounded-2xl border border-tick/40 bg-gradient-to-br from-tick/15 via-tick/5 to-transparent p-4 shadow-[0_0_40px_-18px_var(--color-tick)]">
+          <p className="text-[12.5px] font-semibold text-fg-dim">Hasil akhir, salah satu dari</p>
+          <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+            {OUTCOMES.map((o) => (
+              <div key={o.id} className={`rounded-xl border px-2 py-2.5 ${o.cls}`}>
+                <p className="text-[15px] font-extrabold leading-none tracking-tight sm:text-[17px]">{o.id}</p>
+                <p className="mt-1 text-[11px] leading-tight opacity-80">{o.sub}</p>
+              </div>
+            ))}
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {EXTRAS.map((x) => (
+              <li key={x} className="inline-flex items-center gap-1 rounded-full bg-canvas/60 px-2.5 py-1 text-[11.5px] text-fg-dim ring-1 ring-line/50"><Check className="h-3 w-3 text-tick" aria-hidden />{x}</li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

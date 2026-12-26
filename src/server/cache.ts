@@ -1,4 +1,5 @@
 import { rGet, rSetEx } from "@/server/redis";
+import { breakerOpen, tripBreaker } from "@/server/breaker";
 
 /** Cache memori per proses: menahan panggilan ke API gratis agar tidak kena rate limit. */
 const store = new Map<string, { at: number; value: unknown }>();
@@ -21,8 +22,8 @@ const LG_TTL = 3 * 24 * 3600;
 const LG_MAX = 900_000;
 const lgWritten = new Map<string, number>();
 
-function saveLastGood(key: string, at: number, value: unknown) {
-  if (Date.now() - (lgWritten.get(key) ?? 0) < 120_000) return;
+function saveLastGood(key: string, at: number, value: unknown, ttlMs = 120_000) {
+  if (Date.now() - (lgWritten.get(key) ?? 0) < Math.min(120_000, Math.max(30_000, ttlMs))) return;
   lgWritten.set(key, Date.now());
   try {
     const body = JSON.stringify({ at, value });
@@ -49,6 +50,14 @@ export async function peekFresh<T>(key: string, maxAgeMs: number): Promise<{ val
 export async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<Cached<T>> {
   const hit = store.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return { value: hit.value as T, at: hit.at, stale: false };
+  // Instance baru (dingin) memakai salinan bersama di Redis bila masih segar, alih-alih ikut menggedor sumber gratis.
+  if (!inflight.has(key)) {
+    const shared = await loadLastGood<T>(key);
+    if (shared && Date.now() - shared.at < ttlMs) {
+      store.set(key, { at: shared.at, value: shared.value });
+      return { value: shared.value, at: shared.at, stale: false };
+    }
+  }
   try {
     // Permintaan bersamaan untuk kunci yang sama berbagi satu pemuatan (hemat kuota API gratis).
     let pending = inflight.get(key) as Promise<T> | undefined;
@@ -61,7 +70,7 @@ export async function cached<T>(key: string, ttlMs: number, load: () => Promise<
     if (fresh && fresh.value === value) return { value, at: fresh.at, stale: false };
     const at = Date.now();
     store.set(key, { at, value });
-    saveLastGood(key, at, value);
+    saveLastGood(key, at, value, ttlMs);
     return { value, at, stale: false };
   } catch (error) {
     if (hit) return { value: hit.value as T, at: hit.at, stale: true };
@@ -96,6 +105,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** GET JSON. Percobaan ulang singkat untuk 429/5xx/jaringan (hormati Retry-After, maks 2,5 detik). */
 export async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   let last: Error = new Error("gagal");
+  const host = new URL(url).host;
+  if (await breakerOpen(host)) throw new Error(`${host} menjawab 429 (istirahat sementara)`);
   for (let i = 0; i < 3; i++) {
     try {
       const res = await fetch(url, {
@@ -105,12 +116,17 @@ export async function getJson<T>(url: string, init: RequestInit = {}): Promise<T
         signal: AbortSignal.timeout(12_000),
       });
       if (res.ok) return (await res.json()) as T;
-      last = new Error(`${new URL(url).host} menjawab ${res.status}`);
+      last = new Error(`${host} menjawab ${res.status}`);
+      if (res.status === 429) {
+        const ra429 = Number(res.headers.get("retry-after"));
+        tripBreaker(host, Number.isFinite(ra429) && ra429 > 0 ? ra429 : 60);
+        throw last;
+      }
       if (res.status !== 429 && res.status < 500) throw last;
       const ra = Number(res.headers.get("retry-after"));
       await wait(Math.min(2500, (Number.isFinite(ra) && ra > 0 ? ra * 1000 : 600 * (i + 1)) + Math.random() * 250));
     } catch (e) {
-      if (e === last) { if (!/menjawab (429|5\d\d)/.test(last.message)) throw last; }
+      if (e === last) { if (!/menjawab 5\d\d/.test(last.message)) throw last; }
       else { last = e instanceof Error ? e : last; await wait(400 * (i + 1)); }
     }
   }

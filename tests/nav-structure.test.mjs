@@ -14,7 +14,7 @@ test("id menu unik di seluruh navigasi", () => {
 test("tiap tab Stocks muncul tepat sekali", () => {
   const tabs = stocksTabs().map(([id]) => id);
   assert.equal(new Set(tabs).size, tabs.length);
-  assert.ok(tabs.length >= 38);
+  assert.ok(tabs.length >= 37);
 });
 
 test("semua tab yang dirender halaman /stocks terjangkau dari menu", () => {
@@ -39,8 +39,8 @@ test("setiap pintasan 'Saya ingin' menuju tautan yang ada di menu", () => {
 
 test("peta fitur sama dengan menu dan pencarian bekerja", () => {
   assert.equal(featureGroups("stocks").flatMap((g) => g.items).length, countFeatures("stocks"));
-  const broker = featureGroups("stocks").flatMap((g) => g.items).filter((l) => matches(l, "BROKER"));
-  assert.ok(broker.length >= 2);
+  const broker = featureGroups("stocks").flatMap((g) => g.items).filter((l) => matches(l, "EAGLE"));
+  assert.ok(broker.length >= 1);
   assert.ok(matches({ id: "x", label: "A", href: "/" }, "  "));
 });
 

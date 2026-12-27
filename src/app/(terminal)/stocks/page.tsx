@@ -12,7 +12,6 @@ import { LazyFallback } from "@/components/LazyFallback";
 const IdxScreener = dynamic(() => import("@/components/markets/IdxScreener").then((m) => m.IdxScreener), { loading: LazyFallback });
 const MacroView = dynamic(() => import("@/components/macro/MacroView").then((m) => m.MacroView), { loading: LazyFallback });
 const AiView = dynamic(() => import("@/components/stocks/AiView").then((m) => m.AiView), { loading: LazyFallback });
-const BrokerView = dynamic(() => import("@/components/stocks/BrokerView").then((m) => m.BrokerView), { loading: LazyFallback });
 const FactorView = dynamic(() => import("@/components/stocks/FactorView").then((m) => m.FactorView), { loading: LazyFallback });
 const EventView = dynamic(() => import("@/components/stocks/EventView").then((m) => m.EventView), { loading: LazyFallback });
 const DossierView = dynamic(() => import("@/components/stocks/DossierView").then((m) => m.DossierView), { loading: LazyFallback });
@@ -65,7 +64,6 @@ const MODULES: { name: string; desc: string; status: Status }[] = [
   { name: "Eagle Eye", desc: "Konfluensi lintas alat untuk semua saham likuid: Penilaian, Quant, Insider, pola dana, asing, sektor, setup. Bobot mengikuti bukti statistik tiap alat; meja analisis memuat bandarmologi dan inventory broker.", status: "Tersedia" },
   { name: "Aliran Dana", desc: "Feed ala on-chain dari ringkasan harian IDX: asing masuk/keluar, penyerapan, transaksi blok, dompet saham, tersambung ke KSEI dan Penilaian. Nilai asing perkiraan; butuh minimal 5 hari data ingest.", status: "Tersedia" },
   { name: "Hitung Barang", desc: "Otomatis memperkirakan lot yang bersih diakumulasi atau didistribusi (volume dan arah harga) dan membandingkannya dengan pembagian saham KSEI (pemegang >5% dan sisa beredar, batas atas). Perkiraan, bukan identitas bandar.", status: "Tersedia" },
-  { name: "Broker Activity, Bandarmology, Retail Behavior", desc: "Tab Broker: transaksi tiap broker per hari (peringkat, porsi, ukuran rata-rata transaksi, lonjakan), broker stalker (pola satu broker dari hari ke hari), dan inventory asing per saham. Tab Broker Flow berisi inventory dan broker pengendali, broker stalker, fase aliran dana, HAKA/HAKI, rotasi sektor, dan musiman; bagian yang butuh broker summary per saham atau tick menunggu feed EOD (penerima data sudah siap, mode simulasi berlabel untuk mencoba). Tab Bandar & ritel mendeteksi pola akumulasi, distribusi, jejak pelaku besar, dan ritel dari harga, volume, ukuran transaksi, dan arus asing (deteksi pola, bukan identitas pelaku). Broker summary PER SAHAM (siapa menumpuk saham apa) butuh data berlisensi dan tidak ditampilkan agar tidak menyesatkan.", status: "Sebagian" },
   { name: "Conglomerate Mapping", desc: "Peta anak usaha tiap emiten dari profil IDX (tab Peta grup) dan pemegang saham di atas 5% dari KSEI: siapa pemilik besar, asing atau lokal, portofolio satu investor lintas emiten, dan perubahan harian (tab Pemilik saham). Grup keluarga yang memakai banyak entitas berbeda tidak otomatis tergabung.", status: "Tersedia" },
   { name: "D. Sector Intelligence", desc: "Kekuatan relatif, breadth, PER/PBV median, dan fase tiap sektor dari data screener.", status: "Tersedia" },
   { name: "E. Valuation", desc: "Otomatis: DCF, reverse DCF, PER/PBV sektor, PBV wajar (ROE), skenario Bear/Base/Bull; asumsi sistem ditampilkan dan bisa diubah di mode lanjutan.", status: "Tersedia" },
@@ -133,7 +131,6 @@ function StocksInner() {
       {tab === "plan" && <PlanBoard initialMarket="stock" lockMarket onOpenStock={(c) => router.push(`/stocks?tab=saham&kode=${c}`)} />}
       {tab === "volume" && <VolumeView />}
       {tab === "arus" && <FlowView />}
-      {tab === "broker" && <BrokerView />}
       {tab === "peluang" && <OpportunityView />}
       {tab === "valuasi" && <ValuationView />}
       {tab === "forensik" && <ForensicsView />}

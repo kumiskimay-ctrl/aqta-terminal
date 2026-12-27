@@ -133,7 +133,6 @@ function Inner() {
           <button className="btn" onClick={() => router.push(`/stocks?tab=eagle&kode=${code}`)}>Eagle Eye</button>
           <button className="btn" onClick={() => router.push(`/stocks?tab=insider`)}>Insider flow</button>
           <button className="btn" onClick={() => router.push(`/stocks?tab=intel`)}>Intel lanjutan</button>
-          <button className="btn" onClick={() => router.push(`/stocks?tab=broker&v=inventory&kode=${code}`)}>Inventory asing</button>
         </div>
       </div>
 

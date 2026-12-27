@@ -11,10 +11,10 @@ test("katalog login = semua tautan menu aplikasi (tidak bisa berbeda)", () => {
   assert.ok(CATALOG.every((e) => e.groups.every((g) => g.entries.flatMap((x) => x.items).length === g.count)));
 });
 
-test("alat dan fitur dipisah: 65 alat, fitur = isi submenu", () => {
-  assert.equal(TOOLS_TOTAL, 65);
+test("alat dan fitur dipisah: 64 alat, fitur = isi submenu", () => {
+  assert.equal(TOOLS_TOTAL, 64);
   assert.equal(CATALOG.find((e) => e.id === "crypto").tools, 31);
-  assert.equal(CATALOG.find((e) => e.id === "stocks").tools, 34);
+  assert.equal(CATALOG.find((e) => e.id === "stocks").tools, 33);
   assert.equal(TOOLS_TOTAL + FEATURES_TOTAL, CATALOG_TOTAL);
 });
 

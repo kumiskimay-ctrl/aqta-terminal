@@ -255,7 +255,6 @@ export const STOCKS_NAV: NavCategory[] = [
       L("s-arus", "Arus asing", "/stocks?tab=arus", ArrowLeftRight, "Beli dan jual investor asing per saham"),
       L("s-aliran", "Aliran Dana", "/stocks?tab=aliran", Wallet, "Lonjakan dana masuk dan keluar, ala on-chain"),
       L("s-barang", "Hitung Barang", "/stocks?tab=barang", Layers, "Perkiraan barang yang diakumulasi atau dilepas"),
-      L("s-broker", "Broker", "/stocks?tab=broker", Radar, "Transaksi tiap broker dan lonjakannya"),
       L("s-sinyal", "Bandar & ritel", "/stocks?tab=sinyal", Eye, "Pola akumulasi, distribusi, dan ritel yang ramai"),
       L("s-insider", "Insider Flow", "/stocks?tab=insider", Fish, "Siapa menambah dan melepas di antara pemegang besar"),
     ],

@@ -61,3 +61,12 @@ test("pintasan bar bawah HP memakai kelompok dan tautan yang ada", () => {
     assert.ok(hrefs.has(href), `tautan ${href} tidak ada di menu`);
   }
 });
+
+import { readFileSync as _rf } from "node:fs";
+test("IntelView: tab Lintas emiten tanpa input hubungan manual", () => {
+  const src = _rf(new URL("../src/components/stocks/IntelView.tsx", import.meta.url), "utf8");
+  const a = src.indexOf("function Linkage(");
+  const b = src.indexOf("function Anomaly(");
+  const seg = src.slice(a, b);
+  assert.ok(!/<input|<select|aqta\.intel\.rels|propagate\(/.test(seg), "Lintas emiten tidak boleh meminta pelanggan mengetik hubungan");
+});

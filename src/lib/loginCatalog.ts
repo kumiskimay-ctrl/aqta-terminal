@@ -76,7 +76,7 @@ const PLAIN: Record<string, string> = {
   "s-ai-hub": "Ringkasan pasar, analisis saham, tanya jawab, dan pengumuman perusahaan.",
   "s-narasi": "Cerita yang sedang ramai dibandingkan dengan kenyataan bisnisnya.",
   "s-janji": "Janji manajemen dibandingkan dengan hasil sebenarnya.",
-  "s-intel": "Simulasi dampak kejadian ekonomi dan keterkaitan antar perusahaan.",
+  "s-intel": "Simulasi dampak kejadian ekonomi, pemilik saham yang sama antar perusahaan, dan anomali laporan.",
   "s-quant": "Skor gabungan yang diuji: apakah saham berskor tinggi benar-benar lebih baik dari rata-rata?",
   "s-faktor": "Ciri saham apa yang dulu terbukti menang bulan berikutnya.",
   "s-event": "Apa yang biasanya terjadi setelah kejadian serupa di masa lalu.",

@@ -12,7 +12,7 @@ const STY: Record<Lv, { card: string; chip: string; label: string; Icon: typeof 
   na: { card: "border-line/50", chip: "bg-canvas/60 text-fg-faint", label: "Tidak berlaku", Icon: Minus },
 };
 
-/** Forensik satu periode dari fundamental otomatis. Beneish/Piotroski penuh ada di mode lanjutan (dua tahun). */
+/** Forensik satu periode dari fundamental otomatis. Beneish/Piotroski penuh menunggu data dua tahun otomatis. */
 export function AutoForensicsPanel({ d }: { d: Detail }) {
   const f = d.forensics;
   const any = f.checks.some((c) => c.level !== "na");

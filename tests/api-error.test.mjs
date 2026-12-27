@@ -42,3 +42,10 @@ test("komponen klien tidak menampilkan e.message mentah dari fetch", () => {
   const bad = files.map((n) => `src/components/${n}.tsx`).filter((f) => /instanceof Error \? e\.message/.test(readFileSync(f, "utf8")));
   assert.deepEqual(bad, []);
 });
+
+test("Forensik pelanggan tidak punya input manual", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("src/components/stocks/ForensicsView.tsx", "utf8");
+  assert.ok(!/<input\b/.test(src), "ForensicsView tidak boleh berisi input manual");
+  assert.ok(!/SAMPLE|angka fiktif/.test(src), "tidak boleh ada data contoh fiktif");
+});

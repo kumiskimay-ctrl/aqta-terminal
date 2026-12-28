@@ -2,7 +2,7 @@
 
 const T = "var(--color-tick)";
 const L = "var(--color-line)";
-const S = "var(--color-surface)";
+const S = "var(--color-panel)";
 const UP = "var(--color-up)";
 const DN = "var(--color-down)";
 const WN = "var(--color-warn)";

@@ -5,7 +5,7 @@ import { failure } from "@/server/cache";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-const STRATS: Strategy[] = ["ema_cross", "rsi_revert", "breakout"];
+const STRATS: Strategy[] = ["ema_cross", "rsi_revert", "breakout", "combo"];
 const TFS: TfId[] = ["15m", "1h", "4h", "1d"];
 const clamp = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 

@@ -7,19 +7,19 @@ import { DataTable, Kpi, MiniSpark, Notice, Panel, type Column } from "@/compone
 import type { BtResult, BtTrade } from "@/server/analysis";
 import { Field, fmt, toneOf } from "./shared";
 
-const STRATS: { id: string; name: string; desc: string; fast: string; slow: string }[] = [
-  { id: "ema_cross", name: "EMA Cross", desc: "Beli saat EMA cepat memotong naik EMA lambat, keluar saat berbalik.", fast: "20", slow: "50" },
-  { id: "rsi_revert", name: "RSI Mean Reversion", desc: "Beli saat RSI < 30, keluar saat RSI > 50 (short kebalikannya bila diaktifkan).", fast: "14", slow: "50" },
-  { id: "breakout", name: "Breakout Donchian", desc: "Beli saat close menembus high N candle terakhir; keluar saat menembus low N candle.", fast: "20", slow: "50" },
+const RULES = [
+  ["Tren", "EMA 20 di atas EMA 50 (beli) atau di bawahnya (short)."],
+  ["Pemicu", "Harga penutupan menembus titik tertinggi 20 candle terakhir (short: titik terendah)."],
+  ["Filter jenuh", "RSI antara 50 dan 78, supaya tidak membeli saat sudah terlalu panas."],
+  ["Keluar", "Harga menembus titik terendah 10 candle, atau tren EMA berbalik, atau kena stop ATR."],
 ];
 
 /** Backtest pada candle historis nyata. Sinyal di close, eksekusi di open candle berikutnya (tanpa lookahead). */
 export function Backtest() {
-  const [f, setF] = useState({ coin: "BTC", tf: "1h", strategy: "ema_cross", fast: "20", slow: "50", fee: "0.05", slip: "0.02", atrStop: "0", short: false });
+  const [f, setF] = useState({ coin: "BTC", tf: "1h", strategy: "combo", fast: "20", slow: "50", fee: "0.05", slip: "0.02", atrStop: "3", short: false });
   const [res, setRes] = useState<BtResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const strat = STRATS.find((s) => s.id === f.strategy)!;
 
   const run = async () => {
     setBusy(true);
@@ -50,7 +50,7 @@ export function Backtest() {
     <div className="flex flex-col gap-3">
       <Panel title="Pengaturan backtest">
         <div className="space-y-3 p-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="Koin" value={f.coin} onChange={(v) => setF({ ...f, coin: v })} />
             <label className="block text-[11.5px] text-fg-dim">
               Timeframe
@@ -58,25 +58,23 @@ export function Backtest() {
                 {["15m", "1h", "4h", "1d"].map((t) => <option key={t}>{t}</option>)}
               </select>
             </label>
-            <label className="col-span-2 block text-[11.5px] text-fg-dim">
-              Strategi
-              <select className="input mt-1 h-9 w-full" value={f.strategy} onChange={(e) => { const s = STRATS.find((x) => x.id === e.target.value)!; setF({ ...f, strategy: s.id, fast: s.fast, slow: s.slow }); }}>
-                {STRATS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <Field label={f.strategy === "breakout" ? "Periode N" : f.strategy === "rsi_revert" ? "Periode RSI (tetap 14)" : "EMA cepat"} value={f.fast} onChange={(v) => setF({ ...f, fast: v })} />
-            <Field label="EMA lambat" value={f.slow} onChange={(v) => setF({ ...f, slow: v })} />
             <Field label="Fee per sisi" value={f.fee} onChange={(v) => setF({ ...f, fee: v })} suffix="%" />
             <Field label="Slippage" value={f.slip} onChange={(v) => setF({ ...f, slip: v })} suffix="%" />
           </div>
           <div className="flex flex-wrap items-end gap-4">
-            <Field label="Stop ATR (0 = tanpa stop)" value={f.atrStop} onChange={(v) => setF({ ...f, atrStop: v })} suffix="×ATR" />
+            <Field label="Stop ATR (0 = tanpa stop, bawaan 3)" value={f.atrStop} onChange={(v) => setF({ ...f, atrStop: v })} suffix="×ATR" />
             <label className="flex items-center gap-2 pb-2 text-[12.5px]">
               <input type="checkbox" checked={f.short} onChange={(e) => setF({ ...f, short: e.target.checked })} /> Izinkan short
             </label>
             <button type="button" className="btn btn-primary h-9" onClick={run} disabled={busy}>{busy ? "Menghitung…" : "Jalankan backtest"}</button>
           </div>
-          <p className="text-[11.5px] text-fg-dim">{strat.desc}</p>
+          <div className="rounded-xl bg-canvas/50 p-3">
+            <div className="text-[13px] font-semibold">Strategi: Tren Terkonfirmasi <span className="font-normal text-fg-dim">(gabungan EMA Cross, Breakout Donchian, dan RSI)</span></div>
+            <ul className="mt-2 grid gap-1.5 text-[12.5px] sm:grid-cols-2">
+              {RULES.map(([t, d]) => <li key={t}><b className="text-fg">{t}:</b> <span className="text-fg-dim">{d}</span></li>)}
+            </ul>
+            <p className="mt-2 text-[11.5px] text-fg-faint">Angka aturan ditetapkan dari praktik umum, tidak disetel dari hasil backtest, supaya tidak menyesuaikan diri dengan masa lalu.</p>
+          </div>
         </div>
       </Panel>
       <Notice>

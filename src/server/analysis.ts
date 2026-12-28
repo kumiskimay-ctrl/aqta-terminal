@@ -452,7 +452,7 @@ export async function analyzeCoin(coinIn: string): Promise<Analysis> {
 }
 
 /* ---------------- backtest ---------------- */
-export type Strategy = "ema_cross" | "rsi_revert" | "breakout";
+export type Strategy = "ema_cross" | "rsi_revert" | "breakout" | "combo";
 export interface BtParams {
   coin: string;
   tf: TfId;
@@ -511,6 +511,25 @@ export async function runBacktest(p: BtParams): Promise<BtResult> {
       }
       if (pos === 1 && rsi[i] > 50) return 0;
       if (pos === -1 && rsi[i] < 50) return 0;
+      return null;
+    }
+    if (p.strategy === "combo") {
+      // Tren terkonfirmasi: masuk hanya bila tiga syarat searah (tren EMA, tembus Donchian N, RSI tidak jenuh);
+      // keluar bila harga tembus Donchian 10 candle berlawanan atau tren EMA berbalik.
+      const X = 10;
+      if (i < N + 1) return null;
+      const hiN = Math.max(...k.slice(i - N, i).map((x) => x.h));
+      const loN = Math.min(...k.slice(i - N, i).map((x) => x.l));
+      const hiX = Math.max(...k.slice(i - X, i).map((x) => x.h));
+      const loX = Math.min(...k.slice(i - X, i).map((x) => x.l));
+      const up = fast[i] > slow[i], down = fast[i] < slow[i];
+      if (pos === 0) {
+        if (up && c[i] > hiN && rsi[i] >= 50 && rsi[i] <= 78) return 1;
+        if (down && c[i] < loN && rsi[i] <= 50 && rsi[i] >= 22 && p.allowShort) return -1;
+        return null;
+      }
+      if (pos === 1 && (c[i] < loX || down)) return 0;
+      if (pos === -1 && (c[i] > hiX || up)) return 0;
       return null;
     }
     // breakout Donchian N

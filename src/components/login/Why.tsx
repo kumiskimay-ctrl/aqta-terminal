@@ -1,4 +1,3 @@
-import { OrderArt } from "./Art";
 import { Eye, Gauge, Languages, Layers3, ShieldAlert, Hexagon, X, Check, type LucideIcon } from "lucide-react";
 
 /** Bagian "kenapa platform ini": manfaat bagi pengguna, tanpa angka pasar dan tanpa klaim hasil. */
@@ -26,13 +25,11 @@ const CARDS: { icon: LucideIcon; t: string; d: string }[] = [
 export function Why({ toolCount, eco }: { toolCount: number; eco: { id: string; name: string; n: number }[] }) {
   return (
     <section aria-labelledby="kenapa">
-      <div className="flex flex-wrap items-center justify-between gap-6">
       <div className="max-w-2xl">
         <h2 id="kenapa" className="text-[26px] font-extrabold leading-tight tracking-tight sm:text-[34px]">Kenapa memakai AQUANT CORE?</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-fg-dim">Karena keputusan yang baik butuh gambaran utuh, bukan potongan-potongan. Dan gambaran utuh seharusnya tidak memakan waktu berjam-jam setiap hari.</p>
       </div>
-      <div className="hidden w-[300px] shrink-0 md:block"><OrderArt /></div>
-      </div>
+
 
       <div className="mt-8 grid gap-4 lg:grid-cols-6">
         <div className="relative overflow-hidden rounded-3xl border border-line/40 bg-surface/50 p-5 backdrop-blur sm:p-6 lg:col-span-4">

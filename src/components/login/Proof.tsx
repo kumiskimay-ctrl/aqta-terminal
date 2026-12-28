@@ -1,4 +1,3 @@
-import { ConvergeArt, SplitArt } from "./Art";
 import { Ban, Brain, Check, ChevronDown, Coins, Layers, Scissors, ShieldCheck, Telescope, Waypoints, type LucideIcon } from "lucide-react";
 
 /** Dua bagian halaman login: cara satu verdict dibentuk, dan bagaimana klaim diuji. Tanpa angka pasar: hanya angka metode yang tercatat di dokumentasi backtest. */
@@ -33,7 +32,6 @@ export function VerdictFlow() {
           Satu indikator mudah menipu. Di AQUANT CORE, arah baru diberikan kalau dua cara menilai (grafik harga dan statistik) sepakat. Lalu sistem memeriksa keadaan sekitar. Kalau keadaan sekitar berlawanan, tingkat keyakinan diturunkan dan alasannya ditulis, supaya Anda tahu kenapa.
         </p>
         <p className="mt-3 max-w-md text-[13px] text-fg-faint">AI hanya menjelaskan hasilnya dengan bahasa sederhana. Ia tidak bisa mengubah keputusannya.</p>
-        <div className="mt-6 hidden lg:block"><ConvergeArt /></div>
       </div>
       <div className="relative overflow-hidden rounded-3xl border border-line/40 bg-surface/50 p-4 backdrop-blur sm:p-6">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-tick/10 blur-3xl" />
@@ -77,13 +75,11 @@ export function VerdictFlow() {
 export function Proof() {
   return (
     <section aria-labelledby="bukti">
-      <div className="flex flex-wrap items-center justify-between gap-6">
       <div className="max-w-2xl">
         <h2 id="bukti" className="text-[24px] font-extrabold tracking-tight sm:text-[30px]">Diuji, bukan sekadar diklaim</h2>
         <p className="mt-2 text-[14.5px] leading-relaxed text-fg-dim">Klaim “strategi ini untung” gampang dibuat. Di sini setiap uji mengikuti standar yang sama dan hasilnya disimpan permanen, sehingga tidak bisa dipoles setelah dilihat.</p>
       </div>
-      <div className="hidden w-[360px] shrink-0 md:block"><SplitArt /></div>
-      </div>
+
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {TESTS.map(({ icon: I, t, d }) => (
           <li key={t} className="rounded-2xl border border-line/40 bg-surface/50 p-4 backdrop-blur transition duration-300 hover:border-tick/50">

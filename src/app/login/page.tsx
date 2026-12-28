@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { CryptoScene, StocksScene } from "@/components/login/Art";
-import { HowFlow } from "@/components/login/HowFlow";
+import { ToolShowcase } from "@/components/login/ToolShowcase";
 import { Why } from "@/components/login/Why";
 import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
@@ -63,18 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         </section>
 
-        <div className="mt-10"><HowFlow /></div>
-
-        <div className="mx-auto mt-6 grid max-w-4xl gap-4 md:grid-cols-2">
-          <a href="#alat-crypto" className="group overflow-hidden rounded-3xl border border-wallet/30 bg-surface/50 p-3 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-wallet/60">
-            <CryptoScene />
-            <div className="px-2 pb-2 pt-3"><p className="text-[16px] font-extrabold text-wallet">AQUANT CRYPTO</p><p className="mt-0.5 text-[13px] leading-snug text-fg-dim">Paus, likuidasi, derivatif, on-chain, dan DeFi. Pasar yang buka 24 jam, dibaca lewat arus uangnya.</p></div>
-          </a>
-          <a href="#alat-stocks" className="group overflow-hidden rounded-3xl border border-tick/30 bg-surface/50 p-3 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-tick/60">
-            <StocksScene />
-            <div className="px-2 pb-2 pt-3"><p className="text-[16px] font-extrabold text-tick">AQUANT STOCKS</p><p className="mt-0.5 text-[13px] leading-snug text-fg-dim">Saham Bursa Efek Indonesia: laporan keuangan, valuasi, pemilik, dan aliran dana asing.</p></div>
-          </a>
-        </div>
+        <div className="mt-10"><ToolShowcase /></div>
 
         <nav aria-label="Lompat ke bagian" className="mx-auto mt-8 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">
           <a href="#apa" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Apa ini</a>

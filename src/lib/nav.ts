@@ -240,6 +240,7 @@ export const STOCKS_NAV: NavCategory[] = [
       L("s-saham", "Analisis saham", "/stocks?tab=saham", Microscope, "Semua analisis satu saham di satu tempat"),
       L("s-detail", "Detail saham", "/stocks?tab=detail", ScanSearch, "Profil, kuantitatif, fundamental, dan peringkat sektor"),
       L("s-dossier", "Dossier", "/stocks?tab=dossier", FileCheck2, "Satu halaman per emiten: harga, pemilik, grup, arus asing"),
+      L("s-selaras", "Cek Kesepakatan", "/stocks?tab=selaras", Scale, "Penilaian, rencana trading, dan Eagle Eye untuk satu saham: searah atau berlawanan"),
       L("s-nilai", "Penilaian", "/stocks?tab=nilai", Scale, "Rangkuman dari delapan sisi, lengkap dengan risikonya"),
       L("s-lapkeu", "Laporan Keuangan", "/stocks?tab=lapkeu", BarChart3, "Laba, neraca, arus kas per kuartal dengan pemeriksaan kualitas"),
       L("s-val", "Valuasi", "/stocks?tab=valuasi", Calculator, "DCF, reverse DCF, PER/PBV sektor, skenario bear-base-bull"),

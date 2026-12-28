@@ -18,6 +18,7 @@ const DossierView = dynamic(() => import("@/components/stocks/DossierView").then
 const BarangView = dynamic(() => import("@/components/stocks/BarangView").then((m) => m.BarangView), { loading: LazyFallback });
 const AliranView = dynamic(() => import("@/components/stocks/AliranView").then((m) => m.AliranView), { loading: LazyFallback });
 const StatementsView = dynamic(() => import("@/components/stocks/StatementsView").then((m) => m.StatementsView), { loading: LazyFallback });
+const AgreementView = dynamic(() => import("@/components/stocks/AgreementView").then((m) => m.AgreementView), { loading: LazyFallback });
 const EagleView = dynamic(() => import("@/components/stocks/EagleView").then((m) => m.EagleView), { loading: LazyFallback });
 const WinRateView = dynamic(() => import("@/components/stocks/WinRateView").then((m) => m.WinRateView), { loading: LazyFallback });
 const InsiderView = dynamic(() => import("@/components/stocks/InsiderView").then((m) => m.InsiderView), { loading: LazyFallback });
@@ -114,6 +115,7 @@ function StocksInner() {
       <HowTo tab={tab} title={TABS.find(([id]) => id === tab)?.[1]} />
       {tab === "meja" && <TradingDesk />}
       {tab === "eagle" && <EagleView />}
+      {tab === "selaras" && <AgreementView />}
       {tab === "aliran" && <AliranView />}
       {tab === "barang" && <BarangView />}
       {tab === "lapkeu" && <StatementsView />}

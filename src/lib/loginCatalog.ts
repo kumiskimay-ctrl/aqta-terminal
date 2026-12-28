@@ -71,6 +71,7 @@ const PLAIN: Record<string, string> = {
   "s-kepemilikan": "Siapa saja pemilik 1% atau lebih, dan bagaimana mereka saling terhubung.",
   "s-pemilik": "Pemegang di atas 5% per saham atau per investor, dan perubahannya.",
   "s-grup": "Peta induk dan anak usaha antar perusahaan.",
+  "s-selaras": "Membandingkan beberapa alat untuk satu saham: sepakat atau berlawanan.",
   "s-eagle": "Saham yang didukung banyak alat analisis sekaligus.",
   "s-opp": "Daftar saham layak dilirik, lengkap dengan alasan dan risikonya.",
   "s-ai-hub": "Ringkasan pasar, analisis saham, tanya jawab, dan pengumuman perusahaan.",

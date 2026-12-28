@@ -85,12 +85,21 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
     });
   }, [data, setAcct]);
 
-  const open = () => {
+  const open = async () => {
     const coin = f.coin.trim().toUpperCase().replace(/USDT$/, "");
-    const px = prices[coin];
+    if (!/^[A-Z0-9]{1,15}$/.test(coin)) return setMsg("Tulis kode koin, misalnya BTC atau SOL.");
+    let px = prices[coin];
+    if (px == null) {
+      // Harga belum sempat termuat (baru mengganti koin): ambil langsung sekali.
+      try {
+        const r = await fetch(`/api/analyst/prices?coins=${coin}`, { cache: "no-store" });
+        const j = (await r.json()) as { prices?: Record<string, number | null> };
+        px = j.prices?.[coin] ?? null;
+      } catch { px = null; }
+    }
     const margin = num(f.margin);
     const lev = Math.min(Math.max(num(f.lev), 1), 50);
-    if (px == null) return setMsg("Harga belum tersedia untuk koin ini.");
+    if (px == null) return setMsg(`Harga ${coin} belum ditemukan. Periksa kode koinnya (contoh: BTC, ETH, SOL) lalu coba lagi.`);
     if (margin <= 0) return setMsg("Margin harus lebih dari 0.");
     const notional = margin * lev;
     const feeOpen = notional * FEE;

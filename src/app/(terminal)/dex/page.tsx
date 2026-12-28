@@ -219,6 +219,7 @@ function PoolList({ kind, onOpen }: { kind: "trending" | "new" | "top"; onOpen: 
           </div>
         </div>
         {!data && !error && <SkeletonRows rows={10} />}
+        {data?.source === "cadangan" && <Notice>Sumber data utama sedang padat, jadi daftar ini disusun dari sumber kedua. Cakupannya lebih sempit dan urutannya perkiraan. Daftar lengkap kembali otomatis dalam beberapa menit.</Notice>}
         {error && !data && <Notice error>{error}</Notice>}
         {data && <DataTable rows={rows} columns={cols} rowKey={(r) => r.id} onSelect={(r) => onOpen(r.network, r.address)} />}
       </Panel>

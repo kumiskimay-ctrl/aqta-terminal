@@ -39,7 +39,7 @@ export async function GET() {
       if (profiles.status === "fulfilled") profiles.value.forEach((p) => add(p.chainId, p.tokenAddress, "profil baru"));
       if (trending.status === "fulfilled") trending.value.forEach((t) => add(t.chain, t.address, "trending"));
       if (fresh.status === "fulfilled") fresh.value.forEach((t) => add(t.chain, t.address, "pool baru"));
-      if (!src.size) throw new Error("DexScreener dan GeckoTerminal tidak terjangkau");
+      if (!src.size) throw new Error("Data memecoin belum bisa dimuat. Coba lagi sebentar lagi");
 
       const list = [...src.values()].slice(0, 240);
       const pairs = await pairsFor(list);

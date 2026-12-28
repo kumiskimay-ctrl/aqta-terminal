@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { CryptoScene, HeroConcept, StocksScene } from "@/components/login/Art";
+import { CryptoScene, StocksScene } from "@/components/login/Art";
+import { HowFlow } from "@/components/login/HowFlow";
 import { Why } from "@/components/login/Why";
 import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
@@ -62,7 +63,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         </section>
 
-        <div className="mt-8"><HeroConcept /></div>
+        <div className="mt-10"><HowFlow /></div>
 
         <div className="mx-auto mt-6 grid max-w-4xl gap-4 md:grid-cols-2">
           <a href="#alat-crypto" className="group overflow-hidden rounded-3xl border border-wallet/30 bg-surface/50 p-3 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-wallet/60">

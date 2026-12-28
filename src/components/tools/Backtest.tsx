@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { friendlyError } from "@/lib/clientError";
 import { useState } from "react";
+import { MIN_TRADES, smallSample, wilson95 } from "@/lib/btSample";
 import { DataTable, Kpi, MiniSpark, Notice, Panel, type Column } from "@/components/ui";
 import type { BtResult, BtTrade } from "@/server/analysis";
 import { Field, fmt, toneOf } from "./shared";
@@ -82,12 +83,13 @@ export function Backtest() {
         <Link href="/quant?tab=lab" className="font-semibold text-tick underline-offset-2 hover:underline">Uji Strategi di Quant Lab</Link>.
       </Notice>
       {err && <Notice error>{err}</Notice>}
+      {res && smallSample(res.stats.trades) && <Notice>Hanya {res.stats.trades} trade, kurang dari {MIN_TRADES}. Terlalu sedikit untuk menyimpulkan: win rate dan profit factor di bawah bisa murni kebetulan.</Notice>}
       {res && (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
             <Kpi label="Return strategi" value={`${res.stats.returnPct.toFixed(1)}%`} accent={toneOf(res.stats.returnPct)} />
             <Kpi label="Buy & hold" value={`${res.stats.buyHoldPct.toFixed(1)}%`} accent={toneOf(res.stats.buyHoldPct)} />
-            <Kpi label="Win rate" value={`${res.stats.winRate.toFixed(0)}%`} sub={`${res.stats.trades} trade`} />
+            <Kpi label="Win rate" value={`${res.stats.winRate.toFixed(0)}%`} sub={(() => { const n = res.stats.trades, w = Math.round((res.stats.winRate / 100) * n), ci = wilson95(w, n); return ci ? `${n} trade · rentang 95%: ${(ci[0] * 100).toFixed(0)}–${(ci[1] * 100).toFixed(0)}%` : `${n} trade`; })()} />
             <Kpi label="Profit factor" value={res.stats.profitFactor == null ? "∞" : res.stats.profitFactor.toFixed(2)} />
             <Kpi label="Max drawdown" value={`-${res.stats.maxDrawdownPct.toFixed(1)}%`} accent="text-down" />
             <Kpi label="Rata-rata/trade" value={`${res.stats.avgTradePct.toFixed(2)}%`} accent={toneOf(res.stats.avgTradePct)} />

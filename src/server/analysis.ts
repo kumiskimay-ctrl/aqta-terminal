@@ -1,4 +1,5 @@
 import { okxCandles } from "./okxSeries";
+import { stopFillPrice } from "@/lib/stopFill";
 import { getJson } from "./cache";
 import { adx, derivFactors, derivScore, relVolume, rsiDivergence, squeeze, type ExtraFactor } from "@/lib/techExtra";
 
@@ -561,7 +562,7 @@ export async function runBacktest(p: BtParams): Promise<BtResult> {
   for (let i = warm; i < k.length - 1; i++) {
     if (pos !== 0 && p.atrStop > 0) {
       const hit = pos === 1 ? k[i].l <= stop : k[i].h >= stop;
-      if (hit) close(i, stop, "Stop ATR");
+      if (hit) close(i, stopFillPrice(pos, stop, k[i].o), "Stop ATR");
     }
     const s = signal(i, pos);
     if (s !== null && s !== pos) {

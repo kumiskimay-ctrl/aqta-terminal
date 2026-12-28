@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { CryptoScene, StocksScene } from "@/components/login/Art";
+import { CryptoScene, HeroConcept, StocksScene } from "@/components/login/Art";
 import { Why } from "@/components/login/Why";
 import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
@@ -62,7 +62,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         </section>
 
-        <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
+        <div className="mt-8"><HeroConcept /></div>
+
+        <div className="mx-auto mt-6 grid max-w-4xl gap-4 md:grid-cols-2">
           <a href="#alat-crypto" className="group overflow-hidden rounded-3xl border border-wallet/30 bg-surface/50 p-3 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-wallet/60">
             <CryptoScene />
             <div className="px-2 pb-2 pt-3"><p className="text-[16px] font-extrabold text-wallet">AQUANT CRYPTO</p><p className="mt-0.5 text-[13px] leading-snug text-fg-dim">Paus, likuidasi, derivatif, on-chain, dan DeFi. Pasar yang buka 24 jam, dibaca lewat arus uangnya.</p></div>

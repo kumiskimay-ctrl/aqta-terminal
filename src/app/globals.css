@@ -340,3 +340,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .art-scene .art-rise { animation: art-rise 6s ease-in-out infinite; }
 .art-scene .art-draw { stroke-dasharray: 520; animation: art-draw 2.6s ease-out 0.3s both; }
 @media (prefers-reduced-motion: reduce) { .art-scene * { animation: none !important; } }
+@keyframes art-flow { to { stroke-dashoffset: -28; } }
+.art-scene .art-flow { animation: art-flow 1.6s linear infinite; }
+@media (max-width: 639px) { .art-scene .art-lbl { display: none; } }

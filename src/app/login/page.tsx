@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
-import { ToolShowcase } from "@/components/login/ToolShowcase";
 import { Why } from "@/components/login/Why";
 import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
@@ -61,8 +60,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, setiap analisis dilengkapi bukti dan penjelasan dalam bahasa sederhana.
           </p>
         </section>
-
-        <div className="mt-10"><ToolShowcase /></div>
 
         <nav aria-label="Lompat ke bagian" className="mx-auto mt-8 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">
           <a href="#apa" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Apa ini</a>

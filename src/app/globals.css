@@ -326,3 +326,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .panel-title > span:first-child { flex: 1 1 auto; min-width: 0; }
   .panel-meta { flex-basis: 100%; white-space: normal; overflow: visible; }
 }
+
+
+/* Ilustrasi halaman login: gerak halus, mati bila pengguna meminta gerak dikurangi */
+@keyframes art-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes art-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
+@keyframes art-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+@keyframes art-rise { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-4px); } }
+@keyframes art-draw { from { stroke-dashoffset: 520; } to { stroke-dashoffset: 0; } }
+.art-scene .art-float { animation: art-float 5s ease-in-out infinite; }
+.art-scene .art-twinkle { animation: art-twinkle 3.4s ease-in-out infinite; }
+.art-scene .art-pulse { animation: art-pulse 3s ease-in-out infinite; }
+.art-scene .art-rise { animation: art-rise 6s ease-in-out infinite; }
+.art-scene .art-draw { stroke-dasharray: 520; animation: art-draw 2.6s ease-out 0.3s both; }
+@media (prefers-reduced-motion: reduce) { .art-scene * { animation: none !important; } }

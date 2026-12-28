@@ -14,38 +14,6 @@ const Defs = ({ id }: { id: string }) => (
   </defs>
 );
 
-/** Hero: dua pasar dan konteks bertemu di satu inti. */
-export function HeroArt() {
-  const node = (x: number, y: number, label: string, kind: "coin" | "bars" | "globe") => (
-    <g transform={`translate(${x} ${y})`}>
-      <circle r="34" fill={S} stroke={T} strokeOpacity="0.5" strokeWidth="1.5" />
-      <circle r="34" fill="url(#hero-g)" />
-      {kind === "coin" && <g fill="none" stroke={T} strokeWidth="2" strokeLinecap="round"><circle r="12" /><path d="M-4 -5h6a3 3 0 0 1 0 6h-6m0 0h7a3 3 0 0 1 0 6h-7M-1 -9v3M-1 7v3" /></g>}
-      {kind === "bars" && <g fill={T}><rect x="-14" y="2" width="6" height="12" rx="1.5" opacity=".6" /><rect x="-4" y="-6" width="6" height="20" rx="1.5" opacity=".85" /><rect x="6" y="-14" width="6" height="28" rx="1.5" /></g>}
-      {kind === "globe" && <g fill="none" stroke={T} strokeWidth="2" strokeLinecap="round"><circle r="13" /><ellipse rx="5.5" ry="13" /><path d="M-13 0h26" /></g>}
-      <text y="54" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--color-fg)">{label}</text>
-    </g>
-  );
-  return (
-    <svg viewBox="0 0 720 260" role="img" aria-label="Kripto, saham, dan konteks pasar bertemu menjadi satu keputusan" className="mx-auto h-auto w-full max-w-3xl">
-      <Defs id="hero" />
-      <ellipse cx="360" cy="120" rx="170" ry="110" fill="url(#hero-r)" />
-      {[[110, 90], [360, 38], [610, 90]].map(([x, y], i) => (
-        <path key={i} d={`M${x} ${y + 36} C ${x} 160, 330 150, 360 168`} fill="none" stroke={T} strokeOpacity="0.55" strokeWidth="1.6" strokeDasharray="4 6" />
-      ))}
-      {node(110, 80, "Kripto", "coin")}
-      {node(360, 34, "Konteks", "globe")}
-      {node(610, 80, "Saham BEI", "bars")}
-      <g transform="translate(360 182)">
-        <circle r="30" fill={S} stroke={T} strokeWidth="2" />
-        <circle r="30" fill="url(#hero-g)" />
-        <path d="M-11 0l7 7 15-15" fill="none" stroke={T} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-        <text y="52" textAnchor="middle" fontSize="13" fontWeight="800" fill={T}>Satu keputusan</text>
-      </g>
-    </svg>
-  );
-}
-
 /** Kenapa: kekacauan belasan jendela menjadi satu jendela tertata. */
 export function OrderArt() {
   return (
@@ -114,6 +82,88 @@ export function SplitArt() {
       <text x="135" y="122" textAnchor="middle" fontSize="12" fill="var(--color-fg-dim)">dipakai untuk belajar</text>
       <text x="339" y="122" textAnchor="middle" fontSize="12" fontWeight="700" fill={T}>disimpan untuk ujian akhir</text>
       <g transform="translate(339 18)"><rect x="-9" y="-2" width="18" height="14" rx="3" fill={T} /><path d="M-5 -2v-4a5 5 0 0 1 10 0v4" fill="none" stroke={T} strokeWidth="2" /></g>
+    </svg>
+  );
+}
+
+const CY = "var(--color-wallet)";
+const VI = "var(--color-violet)";
+
+/** Adegan kripto: koin inti dengan orbit, token melayang, paus yang muncul dari ombak, dan rantai blok. */
+export function CryptoScene() {
+  return (
+    <svg viewBox="0 0 360 240" role="img" aria-label="Ilustrasi kripto: koin dengan orbit token, paus, dan rantai blok" className="art-scene h-auto w-full">
+      <defs>
+        <linearGradient id="cs-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={VI} stopOpacity="0.28" /><stop offset="1" stopColor={CY} stopOpacity="0.08" /></linearGradient>
+        <radialGradient id="cs-core" cx="40%" cy="35%" r="70%"><stop offset="0" stopColor={CY} /><stop offset="1" stopColor={VI} /></radialGradient>
+        <radialGradient id="cs-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor={CY} stopOpacity="0.5" /><stop offset="1" stopColor={CY} stopOpacity="0" /></radialGradient>
+        <clipPath id="cs-clip"><rect width="360" height="240" rx="24" /></clipPath>
+      </defs>
+      <g clipPath="url(#cs-clip)">
+        <rect width="360" height="240" fill="url(#cs-bg)" />
+        {[[30, 30], [300, 24], [334, 90], [70, 80], [250, 56], [20, 140], [210, 22]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 1.8 : 1.1} fill="#fff" className="art-twinkle" style={{ animationDelay: `${i * 0.5}s` }} opacity=".7" />)}
+        <circle cx="180" cy="100" r="86" fill="url(#cs-glow)" />
+        <g transform="rotate(-16 180 100)"><ellipse cx="180" cy="100" rx="128" ry="36" fill="none" stroke={CY} strokeOpacity=".55" strokeWidth="1.4" strokeDasharray="3 6" /></g>
+        <g transform="rotate(22 180 100)"><ellipse cx="180" cy="100" rx="104" ry="28" fill="none" stroke={VI} strokeOpacity=".6" strokeWidth="1.4" strokeDasharray="3 6" /></g>
+        <g className="art-float"><circle cx="64" cy="124" r="10" fill={S} stroke={CY} strokeWidth="1.6" /><path d="M60 124h8M64 120v8" stroke={CY} strokeWidth="1.6" strokeLinecap="round" /></g>
+        <g className="art-float" style={{ animationDelay: "-2s" }}><circle cx="292" cy="72" r="9" fill={S} stroke={VI} strokeWidth="1.6" /><path d="M292 66l4 6-4 6-4-6z" fill={VI} opacity=".8" /></g>
+        <g className="art-float" style={{ animationDelay: "-4s" }}><circle cx="250" cy="138" r="7" fill={S} stroke={CY} strokeWidth="1.5" /><circle cx="250" cy="138" r="2.5" fill={CY} /></g>
+        <g className="art-pulse" transform="translate(180 100)">
+          <path d="M0-36l31 18v36L0 36l-31-18v-36z" fill="url(#cs-core)" stroke="#fff" strokeOpacity=".35" strokeWidth="1.5" />
+          <path d="M0-20l17 10v20L0 20l-17-10v-20z" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M0-9l7 4v10l-7 4-7-4v-10z" fill="#fff" fillOpacity=".9" />
+        </g>
+        <path d="M0 196 C 40 186, 70 206, 110 196 S 180 186, 220 196 S 300 206, 360 194 V240 H0Z" fill={CY} opacity=".16" />
+        <path d="M0 212 C 50 204, 80 220, 130 212 S 210 204, 250 212 S 320 220, 360 210 V240 H0Z" fill={VI} opacity=".22" />
+        <g className="art-rise">
+          <path d="M262 214 C 262 192, 266 176, 270 164 C 258 162, 246 154, 242 142 C 254 150, 264 152, 272 152 C 280 152, 290 150, 302 142 C 298 154, 286 162, 274 164 C 278 176, 282 192, 282 214 Z" fill={S} stroke={CY} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M262 214 C 262 192, 266 176, 270 164 C 258 162, 246 154, 242 142 C 254 150, 264 152, 272 152 C 280 152, 290 150, 302 142 C 298 154, 286 162, 274 164 C 278 176, 282 192, 282 214 Z" fill={CY} opacity=".22" />
+        </g>
+        <ellipse cx="272" cy="214" rx="26" ry="5" fill="none" stroke={CY} strokeOpacity=".7" strokeWidth="1.4" /><ellipse cx="272" cy="214" rx="40" ry="8" fill="none" stroke={CY} strokeOpacity=".35" strokeWidth="1.2" />
+        <g transform="translate(40 206)" fill="none" stroke={VI} strokeWidth="3" strokeLinecap="round"><rect x="0" y="0" width="30" height="16" rx="8" /><rect x="22" y="0" width="30" height="16" rx="8" stroke={CY} /></g>
+      </g>
+    </svg>
+  );
+}
+
+/** Adegan saham BEI: cakrawala gedung dengan lilin harga, kaca pembesar di laporan keuangan, dan donat kepemilikan. */
+export function StocksScene() {
+  const bars: [number, number, number][] = [[18, 70, 40], [62, 110, 34], [100, 84, 30], [134, 138, 40], [178, 98, 34], [216, 124, 30], [250, 92, 36], [290, 66, 30]];
+  return (
+    <svg viewBox="0 0 360 240" role="img" aria-label="Ilustrasi saham: gedung bursa, grafik harga, laporan keuangan, dan struktur pemilik" className="art-scene h-auto w-full">
+      <defs>
+        <linearGradient id="ss-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={T} stopOpacity="0.22" /><stop offset="1" stopColor={WN} stopOpacity="0.08" /></linearGradient>
+        <radialGradient id="ss-sun" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor={WN} stopOpacity=".55" /><stop offset="1" stopColor={WN} stopOpacity="0" /></radialGradient>
+        <linearGradient id="ss-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={T} stopOpacity=".5" /><stop offset="1" stopColor={T} stopOpacity=".06" /></linearGradient>
+        <clipPath id="ss-clip"><rect width="360" height="240" rx="24" /></clipPath>
+      </defs>
+      <g clipPath="url(#ss-clip)">
+        <rect width="360" height="240" fill="url(#ss-bg)" />
+        <circle cx="262" cy="64" r="56" fill="url(#ss-sun)" />
+        <circle cx="262" cy="64" r="20" fill={WN} opacity=".85" className="art-pulse" />
+        {bars.map(([x, h, w], i) => (
+          <g key={x}>
+            <rect x={x} y={214 - h} width={w} height={h} rx="3" fill="url(#ss-b)" stroke={T} strokeOpacity=".45" />
+            {Array.from({ length: Math.floor(h / 18) }).map((_, r) => (
+              <g key={r}>{[0, 1].map((c) => <rect key={c} x={x + 7 + c * (w / 2 - 3)} y={214 - h + 9 + r * 18} width="6" height="7" rx="1.5" fill={(i + r + c) % 5 === 0 ? WN : T} opacity={(i + r + c) % 3 === 0 ? 0.9 : 0.3} />)}</g>
+            ))}
+          </g>
+        ))}
+        <rect x="134" y="62" width="4" height="14" fill={T} /><path d="M136 62v-10" stroke={T} strokeWidth="2" strokeLinecap="round" />
+        <path d="M14 168 L 70 150 L 112 158 L 160 120 L 204 132 L 252 90 L 306 54" fill="none" stroke={T} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="art-draw" />
+        <circle cx="306" cy="54" r="5" fill={T} className="art-pulse" />
+        <rect x="0" y="214" width="360" height="26" fill="var(--color-canvas)" opacity=".55" />
+        <g transform="translate(36 40)">
+          <circle r="22" fill={S} stroke={L} strokeWidth="1.5" />
+          <circle r="14" fill="none" stroke={T} strokeWidth="9" strokeDasharray="38 88" transform="rotate(-90)" />
+          <circle r="14" fill="none" stroke={WN} strokeWidth="9" strokeDasharray="22 88" strokeDashoffset="-40" transform="rotate(-90)" />
+          <circle r="14" fill="none" stroke={CY} strokeWidth="9" strokeDasharray="20 88" strokeDashoffset="-64" transform="rotate(-90)" />
+        </g>
+        <g className="art-float" transform="translate(300 160)">
+          <rect x="-32" y="-30" width="48" height="62" rx="6" fill={S} stroke={L} strokeWidth="1.5" /><path d="M-24-18h28M-24-8h20M-24 2h26M-24 12h14" stroke={L} strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="12" cy="14" r="17" fill={S} fillOpacity=".7" stroke={T} strokeWidth="3" /><path d="M24 26l12 12" stroke={T} strokeWidth="4" strokeLinecap="round" /><path d="M5 14l5 5 9-10" fill="none" stroke={T} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      </g>
     </svg>
   );
 }

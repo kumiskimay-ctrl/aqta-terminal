@@ -1,6 +1,6 @@
 import { BellRing, Building2, FlaskConical, Gauge, Landmark, Radar, type LucideIcon } from "lucide-react";
 import { PLANS } from "@/server/billing";
-import { GoogleButton } from "./GoogleButton";
+import { GoogleButton, TrustNote } from "./GoogleButton";
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
@@ -79,6 +79,7 @@ export function PricingTeaser() {
         <GoogleButton size="lg" label="Mulai dengan Google" />
         <a href="/harga" className="inline-flex h-13 items-center rounded-full border border-line-strong px-6 text-[14.5px] font-semibold text-fg transition hover:border-tick/50">Lihat rincian harga</a>
       </div>
+      <TrustNote className="mx-auto mt-4 max-w-md text-left" />
     </section>
   );
 }
@@ -89,6 +90,7 @@ export function FinalCta() {
       <h2 id="mulai" className="mx-auto max-w-2xl text-[28px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Siap membaca pasar dengan lebih tenang?</h2>
       <p className="mx-auto mt-3 max-w-md text-[15px] text-fg-dim">Masuk dengan satu klik. Tanpa kata sandi baru, tanpa impor data.</p>
       <div className="mt-7"><GoogleButton size="lg" /></div>
+      <TrustNote className="mx-auto mt-4 max-w-md text-left" />
       <p className="mt-4 text-[12px] text-fg-faint">Bukan saran investasi. Keputusan tetap di tangan Anda.</p>
     </section>
   );

@@ -3,7 +3,7 @@ import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { Why } from "@/components/login/Why";
 import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
-import { GoogleButton, TrustNote } from "@/components/login/GoogleButton";
+import { GoogleButton } from "@/components/login/GoogleButton";
 import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/Showcase";
 import { ECO_COUNTS, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 

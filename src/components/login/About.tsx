@@ -25,6 +25,7 @@ const NOT: string[] = [
 ];
 
 const FAQ: [string, string][] = [
+  ["Apakah masuk dengan Google ini aman?", "Aman. Tombolnya membuka halaman resmi Google (alamat accounts.google.com), bukan formulir milik kami, jadi kata sandi Google Anda tidak pernah kami lihat. Kami hanya menerima nama dan alamat email untuk membuat akun. Kami tidak bisa membaca email, kontak, atau berkas Anda, dan kami tidak meminta kata sandi, PIN, atau data kartu."],
   ["Apakah gratis?", "Lihat halaman harga untuk paket langganan dan kontak. Masuk memakai akun Google, tanpa kata sandi baru."],
   ["Apakah saya harus mengisi data sendiri?", "Tidak. Data pasar terisi otomatis. Satu-satunya yang Anda isi adalah hal pribadi, seperti catatan jurnal atau rencana trading."],
   ["Seberapa baru datanya?", "Tiap halaman menampilkan waktu pembaruan datanya. Harga diperbarui berkala sepanjang bursa buka, dan data resmi bursa diperbarui setiap hari bursa."],

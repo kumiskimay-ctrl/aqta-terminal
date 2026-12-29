@@ -3,3 +3,7 @@ aquantcore.com {
 	encode zstd gzip
 	reverse_proxy aqta:3000
 }
+
+www.aquantcore.com {
+	redir https://aquantcore.com{uri} permanent
+}

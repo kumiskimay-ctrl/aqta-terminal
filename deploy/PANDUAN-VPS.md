@@ -3,7 +3,7 @@
 Vercel tetap dibiarkan hidup sampai langkah 8 lolos.
 
 1. **Server:** Ubuntu 24.04, minimal 2 inti dan 4 GB (8 GB untuk pelanggan berbayar). Buka port 22, 80, 443.
-2. **DNS:** A record `aquantcore.com` -> IP server.
+2. **DNS:** di DomaiNesia, A record `aquantcore.com` dan `www` -> IP server (ganti dari IP Vercel saat server sudah siap).
 3. **Di server:**
    ```bash
    sudo apt update && sudo apt install -y git curl

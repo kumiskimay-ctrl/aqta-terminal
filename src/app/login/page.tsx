@@ -14,6 +14,14 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+const JSONLD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": "https://aquantcore.com/#org", name: "AQUANT CORE", alternateName: ["AQUANTCORE", "Aquant Core"], url: "https://aquantcore.com", logo: "https://aquantcore.com/icon.png", sameAs: ["https://www.instagram.com/aquantcore/"] },
+    { "@type": "WebSite", "@id": "https://aquantcore.com/#web", url: "https://aquantcore.com", name: "AQUANT CORE", alternateName: "AQUANTCORE", inLanguage: "id-ID", publisher: { "@id": "https://aquantcore.com/#org" } },
+  ],
+};
+
 const ERRORS: Record<string, string> = {
   blokir: "Akun ini ditangguhkan. Hubungi pemilik terminal.",
   limit: "Terlalu banyak percobaan login. Coba lagi beberapa menit lagi.",
@@ -29,6 +37,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="relative min-h-dvh overflow-x-hidden">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSONLD) }} />
       <div aria-hidden className="login-grid pointer-events-none absolute inset-x-0 top-0 h-[44rem] opacity-40" />
       <div aria-hidden className="login-blob pointer-events-none absolute -top-40 left-[8%] h-[28rem] w-[28rem] rounded-full bg-tick/20 blur-3xl" />
       <div aria-hidden className="login-blob login-blob-2 pointer-events-none absolute -top-24 right-[6%] h-[24rem] w-[24rem] rounded-full bg-[#3b82f6]/15 blur-3xl" />

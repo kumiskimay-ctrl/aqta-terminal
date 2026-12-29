@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
 import { Contact } from "@/components/legal/Contact";
 
-export const metadata: Metadata = { title: "Kebijakan privasi · AQUANT CORE" };
+export const metadata: Metadata = { title: "Kebijakan privasi · AQUANT CORE", alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (

@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/LegalPage";
 import { Contact } from "@/components/legal/Contact";
 import { REFUND_POLICY } from "@/lib/contact";
 
-export const metadata: Metadata = { title: "Ketentuan layanan · AQUANT CORE" };
+export const metadata: Metadata = { title: "Ketentuan layanan · AQUANT CORE", alternates: { canonical: "/terms" } };
 
 export const dynamic = "force-dynamic";
 

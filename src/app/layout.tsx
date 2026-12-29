@@ -14,11 +14,11 @@ export const metadata: Metadata = {
   title: { default: "AQUANT CORE: terminal riset kripto dan saham Indonesia", template: "%s" },
   description: DESC,
   applicationName: "AQUANT CORE",
-  keywords: ["AQUANT CORE", "terminal kripto", "analisis saham", "saham IDX", "riset kripto", "analisis teknikal", "whale", "likuidasi"],
+  keywords: ["AQUANT CORE", "aquantcore", "aquantcore.com", "terminal kripto", "analisis saham", "saham IDX", "riset kripto", "analisis teknikal", "whale", "likuidasi"],
   appleWebApp: { capable: true, title: "AQUANT CORE", statusBarStyle: "black-translucent" },
   openGraph: { type: "website", siteName: "AQUANT CORE", locale: "id_ID", url: SITE_URL, title: "AQUANT CORE: terminal riset kripto dan saham Indonesia", description: DESC },
-  twitter: { card: "summary", title: "AQUANT CORE", description: DESC },
-  alternates: { canonical: "/" },
+  twitter: { card: "summary_large_image", title: "AQUANT CORE", description: DESC },
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
   robots: { index: true, follow: true },
 };
 

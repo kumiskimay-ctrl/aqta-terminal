@@ -7,7 +7,7 @@ import { REFUND_POLICY } from "@/lib/contact";
 import { PLANS } from "@/server/billing";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Harga · AQUANT CORE" };
+export const metadata: Metadata = { title: "Harga · AQUANT CORE", description: "Harga langganan AQUANT CORE mulai Rp50.000 per bulan: terminal riset kripto dan saham Indonesia. Paket berjangka, tanpa tagihan otomatis.", alternates: { canonical: "/harga" } };
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const MONTHLY = PLANS[0].price;

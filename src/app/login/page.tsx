@@ -4,7 +4,6 @@ import { Why } from "@/components/login/Why";
 import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
 import { GoogleButton } from "@/components/login/GoogleButton";
-import { SignalDemo } from "@/components/login/SignalDemo";
 import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/Showcase";
 import { ECO_COUNTS, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
@@ -48,27 +47,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
 
-        <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-10">
-          <div className="text-center lg:text-left">
-            <p className="inline-flex items-center gap-2 rounded-full border border-tick/30 bg-tick/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-tick">
-              <span className="login-ping relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-tick opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-tick" /></span>
-              {TOOL_COUNT} alat riset dalam satu akun
-            </p>
-            <h1 className="mt-5 text-[36px] font-extrabold leading-[1.06] tracking-tight sm:text-[54px]">
-              Tahu <span className="login-text">kenapa</span> sebuah aset layak dilirik, sebelum Anda beli.
-            </h1>
-            <p className="mx-auto mt-5 max-w-xl text-[16.5px] leading-relaxed text-fg-dim lg:mx-0">
-              Terminal riset kripto dan saham Indonesia yang menjawab tiga hal: layak masuk atau tunggu, di harga berapa, dan risikonya sebesar apa. Semuanya dengan alasan dalam bahasa sederhana.
-            </p>
-            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row lg:justify-start sm:justify-center">
-              <GoogleButton size="lg" label="Masuk dengan Google" />
-              <a href="/harga" className="inline-flex h-13 items-center rounded-full border border-line-strong px-6 text-[14.5px] font-semibold text-fg transition hover:border-tick/50">Lihat harga</a>
-            </div>
-            <ul className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-[12.5px] text-fg-dim lg:justify-start">
-              {["Masuk satu klik", "Data terisi otomatis", "Tanpa tagihan otomatis"].map((t) => <li key={t} className="flex items-center gap-1.5"><span aria-hidden className="text-tick">✓</span>{t}</li>)}
-            </ul>
-          </div>
-          <SignalDemo />
+        <section className="mx-auto max-w-3xl text-center">
+          <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-tick/30 bg-tick/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-tick">
+            <span className="login-ping relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-tick opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-tick" /></span>
+            {TOOL_COUNT} alat dalam satu akun
+          </p>
+          <h1 className="mt-5 text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[52px]">
+            Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-fg-dim">
+            Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, setiap analisis dilengkapi bukti dan penjelasan dalam bahasa sederhana.
+          </p>
         </section>
 
         <nav aria-label="Lompat ke bagian" className="mx-auto mt-12 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">

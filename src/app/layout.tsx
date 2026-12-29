@@ -7,11 +7,11 @@ const ui = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-ui", displa
 const data = JetBrains_Mono({ subsets: ["latin"], variable: "--font-data", display: "swap" });
 
 export const SITE_URL = "https://aquantcore.com";
-const DESC = "AQUANT CORE: terminal riset kripto dan saham Indonesia dalam satu akun. Satu keputusan dari analisis teknikal, statistik, dan konteks pasar, lengkap dengan alasan dan batas risikonya.";
+const DESC = "AQUANTCORE (AQUANT CORE): terminal riset kripto dan saham Indonesia dalam satu akun. Satu keputusan dari analisis teknikal, statistik, dan konteks pasar, lengkap dengan alasan dan batas risikonya.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "AQUANT CORE: terminal riset kripto dan saham Indonesia", template: "%s" },
+  title: { default: "AQUANTCORE (AQUANT CORE): terminal riset kripto dan saham Indonesia", template: "%s" },
   description: DESC,
   applicationName: "AQUANT CORE",
   keywords: ["AQUANT CORE", "aquantcore", "aquantcore.com", "terminal kripto", "analisis saham", "saham IDX", "riset kripto", "analisis teknikal", "whale", "likuidasi"],

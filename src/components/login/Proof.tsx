@@ -118,17 +118,24 @@ const TERMS: [string, string][] = [
 
 export function Glossary() {
   return (
-    <section aria-labelledby="istilah">
-      <h2 id="istilah" className="text-[24px] font-extrabold tracking-tight sm:text-[30px]">Istilah singkat</h2>
-      <p className="mt-2 text-[14.5px] text-fg-dim">Tidak perlu hafal. Di dalam aplikasi, istilah ini juga dijelaskan di tempatnya.</p>
-      <dl className="mt-6 grid gap-3 sm:grid-cols-2">
+    <section aria-labelledby="istilah" className="rounded-3xl border border-line/40 bg-surface/40 p-5 sm:p-7">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="istilah" className="text-[20px] font-extrabold tracking-tight sm:text-[24px]">Baru di dunia investasi? Tenang.</h2>
+          <p className="mt-1 text-[13.5px] text-fg-dim">Ketuk istilah untuk arti singkatnya. Di dalam aplikasi, istilah juga dijelaskan di tempatnya.</p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-col gap-2">
         {TERMS.map(([t, d]) => (
-          <div key={t} className="rounded-2xl border border-line/40 bg-surface/50 p-4 backdrop-blur">
-            <dt className="text-[14px] font-bold text-tick">{t}</dt>
-            <dd className="mt-1 text-[13px] leading-snug text-fg-dim">{d}</dd>
-          </div>
+          <details key={t} className="group rounded-xl border border-line/40 bg-canvas/40 px-4 py-2.5 open:border-tick/30">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-semibold text-fg [&::-webkit-details-marker]:hidden">
+              {t}
+              <ChevronDown className="h-4 w-4 shrink-0 text-fg-faint transition group-open:rotate-180" aria-hidden />
+            </summary>
+            <p className="pt-1.5 text-[13px] leading-snug text-fg-dim">{d}</p>
+          </details>
         ))}
-      </dl>
+      </div>
     </section>
   );
 }

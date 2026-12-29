@@ -6,11 +6,20 @@ import "./globals.css";
 const ui = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
 const data = JetBrains_Mono({ subsets: ["latin"], variable: "--font-data", display: "swap" });
 
+export const SITE_URL = "https://aquantcore.com";
+const DESC = "AQUANT CORE: terminal riset kripto dan saham Indonesia dalam satu akun. Satu keputusan dari analisis teknikal, statistik, dan konteks pasar, lengkap dengan alasan dan batas risikonya.";
+
 export const metadata: Metadata = {
-  title: "AQUANT CORE",
-  description: "Terminal riset pribadi untuk kripto, saham, dan makro.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "AQUANT CORE: terminal riset kripto dan saham Indonesia", template: "%s" },
+  description: DESC,
+  applicationName: "AQUANT CORE",
+  keywords: ["AQUANT CORE", "terminal kripto", "analisis saham", "saham IDX", "riset kripto", "analisis teknikal", "whale", "likuidasi"],
   appleWebApp: { capable: true, title: "AQUANT CORE", statusBarStyle: "black-translucent" },
-  robots: { index: false, follow: false },
+  openGraph: { type: "website", siteName: "AQUANT CORE", locale: "id_ID", url: SITE_URL, title: "AQUANT CORE: terminal riset kripto dan saham Indonesia", description: DESC },
+  twitter: { card: "summary", title: "AQUANT CORE", description: DESC },
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {

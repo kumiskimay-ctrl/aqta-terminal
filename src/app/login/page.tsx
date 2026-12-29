@@ -5,7 +5,12 @@ import { About, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
 import { ECO_COUNTS, Principles, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
-export const metadata: Metadata = { title: "Masuk · AQUANT CORE" };
+export const metadata: Metadata = {
+  title: "AQUANT CORE: terminal riset kripto dan saham Indonesia",
+  description: "Masuk ke AQUANT CORE: satu akun untuk riset kripto dan saham Indonesia, dengan keputusan yang disertai alasan, tingkat keyakinan, dan batas risiko.",
+  alternates: { canonical: "/login" },
+  robots: { index: true, follow: true },
+};
 
 const ERRORS: Record<string, string> = {
   blokir: "Akun ini ditangguhkan. Hubungi pemilik terminal.",

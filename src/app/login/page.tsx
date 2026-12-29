@@ -8,7 +8,7 @@ import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/S
 import { ECO_COUNTS, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = {
-  title: "AQUANTCORE (AQUANT CORE): terminal riset kripto dan saham Indonesia",
+  title: "AQUANT CORE: terminal riset kripto dan saham Indonesia",
   description: "Masuk ke AQUANT CORE: satu akun untuk riset kripto dan saham Indonesia, dengan keputusan yang disertai alasan, tingkat keyakinan, dan batas risiko.",
   alternates: { canonical: "/login" },
   robots: { index: true, follow: true },

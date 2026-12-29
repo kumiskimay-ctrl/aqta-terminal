@@ -9,9 +9,12 @@ const UNPAID_OK = ["/langganan", "/api/billing/checkout"];
 
 import { CDN_CACHE, isSharedApi } from "@/lib/sharedApi";
 import { isPublic } from "@/lib/publicPaths";
+import { legacyHostRedirect } from "@/lib/legacyHost";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const moved = legacyHostRedirect(req.headers.get("host"), req.method, pathname, req.nextUrl.search);
+  if (moved) return NextResponse.redirect(moved, 308);
   if (isPublic(pathname)) {
     // Jalur publik tidak punya sesi: buang header identitas kiriman klien supaya tidak bisa dipakai menyamar.
     if (pathname.startsWith("/api/auth/")) {

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ECO_COOKIE, ECO_MAX_AGE } from "@/lib/ecosystem";
 import { getPrefs } from "@/server/userStore";
 import { isBlocked, recordLogin } from "@/server/users";
+import { isLocalIdentity } from "@/server/localAccounts";
 import {
   OAUTH_COOKIE,
   SESSION_COOKIE,
@@ -47,7 +48,8 @@ export async function GET(req: NextRequest) {
     return fail(req, "google");
   }
 
-  if (!profile.emailVerified || !isAllowed(profile.email)) {
+  // Domain akun situs tidak boleh dipakai lewat Google, supaya identitas akun situs tidak bisa dipalsukan.
+  if (!profile.emailVerified || isLocalIdentity(profile.email) || !isAllowed(profile.email)) {
     console.warn(`[auth] ditolak: ${profile.email}`);
     return fail(req, "ditolak");
   }

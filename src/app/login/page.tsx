@@ -45,7 +45,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <header className="sticky top-0 z-20 border-b border-line/30 bg-canvas/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 lg:px-10">
           <span className="flex items-center gap-2.5"><LogoMark size={30} /><LogoWordmark size={14} /></span>
-          <div className="flex items-center gap-2"><a href="/harga" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Harga</a><GoogleButton size="sm" label="Masuk" /></div>
+          <div className="flex items-center gap-2"><a href="/harga" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Harga</a><a href="#akun" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Daftar</a><GoogleButton size="sm" label="Masuk" /></div>
         </div>
       </header>
 

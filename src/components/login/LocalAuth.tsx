@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /** Daftar dan masuk dengan ID + kata sandi, untuk pelanggan yang tidak mau memakai Google. */
 export function LocalAuth() {
@@ -8,6 +8,14 @@ export function LocalAuth() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const sync = () => { if (window.location.hash === "#akun") setOpen(true); };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +35,12 @@ export function LocalAuth() {
 
   const input = "h-11 w-full rounded-xl border border-line-strong bg-canvas/70 px-3.5 text-[14px] text-fg placeholder:text-fg-faint focus:border-tick/60 focus:outline-none";
   return (
-    <div id="akun" className="mx-auto mt-8 max-w-sm scroll-mt-24 rounded-3xl border border-line/50 bg-canvas/50 p-5 text-left backdrop-blur">
+    <div id="akun" className="mx-auto mt-6 max-w-sm scroll-mt-24 text-center">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="akun-form" className="text-[13px] font-semibold text-fg-dim underline decoration-line-strong underline-offset-4 transition hover:text-fg">
+        {open ? "Tutup" : "Masuk atau daftar dengan ID dan kata sandi"}
+      </button>
+      {open && (
+    <div id="akun-form" className="mt-4 rounded-2xl border border-line/50 bg-canvas/50 p-5 text-left">
       <div role="tablist" aria-label="Akun situs" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface/70 p-1 text-[13px] font-semibold">
         {(["daftar", "masuk"] as const).map((m) => (
           <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); }} className={`rounded-xl py-2 transition ${mode === m ? "bg-tick/15 text-tick ring-1 ring-tick/40" : "text-fg-dim hover:text-fg"}`}>
@@ -52,6 +65,8 @@ export function LocalAuth() {
           <p className="text-[11.5px] leading-snug text-fg-faint">Lupa kata sandi? Hubungi pemilik terminal lewat kontak di <a href="/harga" className="underline">halaman harga</a>.</p>
         )}
       </form>
+    </div>
+      )}
     </div>
   );
 }

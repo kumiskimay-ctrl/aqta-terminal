@@ -87,14 +87,13 @@ export function PricingTeaser() {
 
 export function FinalCta() {
   return (
-    <section aria-labelledby="mulai" className="relative overflow-hidden rounded-[2rem] border border-tick/30 bg-gradient-to-br from-tick/15 via-surface/60 to-wallet/10 px-6 py-12 text-center sm:px-12">
-      <h2 id="mulai" className="mx-auto max-w-2xl text-[28px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Siap membaca pasar dengan lebih tenang?</h2>
-      <p className="mx-auto mt-3 max-w-md text-[15px] text-fg-dim">Masuk dengan satu klik lewat Google, atau buat akun dengan ID dan kata sandi. Tanpa impor data.</p>
-      <div className="mt-7"><GoogleButton size="lg" /></div>
-      <TrustNote className="mx-auto mt-4 max-w-md text-left" />
-      <div className="mx-auto mt-8 flex max-w-sm items-center gap-3 text-[12px] text-fg-faint"><span className="h-px flex-1 bg-line/60" />atau tanpa Google<span className="h-px flex-1 bg-line/60" /></div>
+    <section aria-labelledby="mulai" className="mx-auto max-w-xl border-t border-line/40 pt-12 text-center">
+      <h2 id="mulai" className="text-[22px] font-bold leading-snug tracking-tight sm:text-[26px]">Mulai membaca pasar dengan lebih tenang</h2>
+      <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-fg-dim">Masuk satu klik lewat Google. Tanpa impor data.</p>
+      <div className="mt-6"><GoogleButton size="lg" /></div>
+      <TrustNote className="mx-auto mt-4 max-w-sm text-left" />
       <LocalAuth />
-      <p className="mt-6 text-[12px] text-fg-faint">Bukan saran investasi. Keputusan tetap di tangan Anda.</p>
+      <p className="mt-8 text-[12px] text-fg-faint">Bukan saran investasi. Keputusan tetap di tangan Anda.</p>
     </section>
   );
 }

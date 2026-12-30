@@ -92,12 +92,9 @@ function Evidence({ p, style }: { p: Plan; style: Style }) {
   const groups = [...new Set(factors.map((f) => f.group ?? "Lainnya"))].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
   return (
     <div className="rounded-xl bg-canvas/50 p-3">
-      <div className="mb-1 text-[12.5px] font-medium">Kenapa sinyal ini? <span className="font-normal text-fg-dim">Bobot menyesuaikan gaya {STYLE_INFO[style].label.toLowerCase()}</span></div>
-      <div className="mb-3 flex h-2 overflow-hidden rounded-full bg-raised" role="img" aria-label="Komposisi bobot skor">
-        {mix.map((m) => <span key={m.group} className={GROUP_COLOR[m.group] ?? "bg-fg-dim"} style={{ width: `${m.share * 100}%` }} title={`${m.group}: ${(m.share * 100).toFixed(0)}% bobot`} />)}
-      </div>
+      <div className="mb-1 text-[12.5px] font-medium">Kenapa sinyal ini? <span className="font-normal text-fg-dim">Penilaian menyesuaikan gaya {STYLE_INFO[style].label.toLowerCase()}</span></div>
       <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-        {mix.map((m) => <span key={m.group} className="inline-flex items-center gap-1 text-fg-dim"><i className={`inline-block h-2 w-2 rounded-sm ${GROUP_COLOR[m.group] ?? "bg-fg-dim"}`} />{m.group} {(m.share * 100).toFixed(0)}% <b className={m.score > 0.15 ? "text-up" : m.score < -0.15 ? "text-down" : "text-fg-dim"}>{m.score > 0.15 ? "naik" : m.score < -0.15 ? "turun" : "netral"}</b></span>)}
+        {mix.map((m) => <span key={m.group} className="inline-flex items-center gap-1 text-fg-dim"><i className={`inline-block h-2 w-2 rounded-sm ${GROUP_COLOR[m.group] ?? "bg-fg-dim"}`} />{m.group} <b className={m.score > 0.15 ? "text-up" : m.score < -0.15 ? "text-down" : "text-fg-dim"}>{m.score > 0.15 ? "naik" : m.score < -0.15 ? "turun" : "netral"}</b></span>)}
       </div>
       {groups.map((g) => (
         <div key={g} className="mb-2.5 last:mb-0">

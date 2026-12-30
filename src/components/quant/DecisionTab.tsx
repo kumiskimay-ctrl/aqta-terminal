@@ -74,7 +74,7 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
           {loading && <span className="text-[11.5px] text-fg-dim">menghitung (memuat histori penuh)…</span>}
         </div>}
         {error && <Notice error>{error}</Notice>}
-        {!d && !error && <Notice>Memuat histori harian, funding, taker flow, lalu mengestimasi bobot faktor dan kalibrasi probabilitas…</Notice>}
+        {!d && !error && <Notice>Memuat histori harian, funding, taker flow, lalu menilai faktor dan mengkalibrasi probabilitas…</Notice>}
         {d && (
           <div className="space-y-4 p-4">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -121,7 +121,6 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
                   <Stat k="Jarak SL" v={`${d.levels.slPct.toFixed(2)}%`} />
                   <Stat k="Risiko per trade" v={`${d.sizing.riskPctEquity.toFixed(2)}% ekuitas`} />
                   <Stat k="Ukuran posisi (notional)" v={`${d.sizing.positionPctEquity.toFixed(0)}% ekuitas`} />
-                  <Stat k="Kelly penuh / dipakai (¼)" v={`${pc(d.sizing.kellyFull, 1)} / ${pc(d.sizing.kellyUsed, 1)}`} />
                   <p className="pt-1 text-[11px] text-fg-dim">{d.sizing.note}</p>
                 </div>
               </div>
@@ -156,24 +155,22 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
 
       {d && (
         <div className="grid gap-3 xl:grid-cols-2">
-          <Panel title="Faktor & bobot dinamis" meta="IC bergulir 730 hari, penalti korelasi">
+          <Panel title="Faktor yang dipakai" meta="hanya yang terbukti prediktif">
             <div className="overflow-x-auto">
               <table className="w-full text-[12px]">
-                <thead className="text-left text-fg-dim"><tr><th className="px-3 py-1.5">Faktor</th><th className="text-right">z kini</th><th className="text-right">IC</th><th className="text-right">t (NW)</th><th className="pr-3 text-right">Bobot</th></tr></thead>
+                <thead className="text-left text-fg-dim"><tr><th className="px-3 py-1.5">Faktor</th><th className="text-right">Kondisi kini</th><th className="pr-3 text-right">Dipakai</th></tr></thead>
                 <tbody>
                   {d.factors.map((f) => (
                     <tr key={f.id} className="border-t border-line/60" title={f.note}>
                       <td className="px-3 py-1">{f.name}</td>
                       <td className={`text-right font-mono ${tone(f.z)}`}>{f2(f.z)}</td>
-                      <td className="text-right font-mono">{fin(f.ic) ? f.ic.toFixed(3) : "–"}</td>
-                      <td className="text-right font-mono">{fin(f.icT) ? f.icT.toFixed(1) : "–"}</td>
-                      <td className={`pr-3 text-right font-mono ${f.weight === 0 ? "text-fg-faint" : tone(f.weight)}`}>{f.weight === 0 ? "0 (diabaikan)" : f.weight.toFixed(3)}</td>
+                      <td className={`pr-3 text-right ${f.weight === 0 ? "text-fg-faint" : "text-fg"}`}>{f.weight === 0 ? "diabaikan" : "ya"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Faktor tanpa bukti prediktif (|t| &lt; 1) otomatis berbobot 0. Faktor berkorelasi tinggi saling mengurangi bobot (anti double-counting). Semua IC dihitung hanya dari hasil yang sudah diketahui.</p>
+            <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Faktor yang belum terbukti prediktif otomatis diabaikan, dan faktor yang saling tumpang tindih tidak dihitung dua kali. Semua penilaian hanya memakai hasil yang sudah diketahui.</p>
           </Panel>
           <Panel title="Kalibrasi probabilitas dari histori" meta={`${d.sampleBars} bar sejak ${day(d.firstDate)}`}>
             <div className="overflow-x-auto">
@@ -192,7 +189,7 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Hasil sinyal historis yang SUDAH selesai (bobot faktor waktu itu hanya memakai data sebelum sinyal). Win-rate disusutkan ke 50% sesuai sampel efektif (n/horizon) untuk menahan optimisme akibat seleksi. {d.disclaimer}</p>
+            <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Hasil sinyal historis yang SUDAH selesai (penilaian saat itu hanya memakai data sebelum sinyal). Win rate disesuaikan ke arah 50% untuk menahan optimisme akibat seleksi. {d.disclaimer}</p>
           </Panel>
           <Panel title="Rezim pasar">
             <RegimeCards r={d.regime} />
@@ -205,7 +202,7 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
               ) : null}
               {d.tail ? <Kpi label="Rugi hari terburuk (ES)" value={pc(d.tail.es5, 1)} accent="text-down" sub={`rata-rata 5% hari terburuk · 1%: ${pc(d.tail.es1, 1)}`} /> : null}
               {d.redundancy ? <Kpi label="Faktor independen" value={`${d.redundancy.effective.toFixed(1)} / ${d.redundancy.active}`} sub="efektif / aktif (redundansi)" /> : null}
-              {d.calibrated?.pEdge != null ? <Kpi label="P(edge > 0)" value={pc(d.calibrated.pEdge, 0)} sub="posterior Bayes, bukan p-value" /> : null}
+              {d.calibrated?.pEdge != null ? <Kpi label="P(edge > 0)" value={pc(d.calibrated.pEdge, 0)} sub="peluang edge positif, bukan jaminan" /> : null}
             </div>
             <div className="border-t border-line/70 px-4 py-3 text-[12px]">
               <p className="leading-relaxed"><b>Cocok:</b> {d.regime.recommended.join(" · ")}</p>

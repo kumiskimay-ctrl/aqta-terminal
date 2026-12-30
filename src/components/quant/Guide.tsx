@@ -18,7 +18,7 @@ export const GUIDE: Record<Exclude<QTab, "start">, { name: string; what: string;
   },
   portfolio: {
     name: "Portofolio Multi-Strategi",
-    what: "Menggabungkan beberapa strategi Quant Lab menjadi satu portofolio dengan bobot yang disesuaikan risikonya (risk parity), lalu menguji apakah penggabungan itu terbukti lebih baik dari bobot sama.",
+    what: "Menggabungkan beberapa strategi Quant Lab menjadi satu portofolio dengan pembagian porsi yang disesuaikan risikonya, lalu menguji apakah penggabungan itu terbukti lebih baik dari porsi sama.",
     use: "Pilih koin. Strategi yang gagal dimuat dicantumkan apa adanya.",
     read: "Cek dulu vonis di atas. Kalau gabungan tidak untung, metode bobot tidak akan memperbaikinya. Selisih Sharpe yang CI95-nya mencakup 0 berarti tidak ada bukti.",
     limit: "Bobot sama sering sulit dikalahkan. Hasil hanya sebagus strategi di dalamnya, dan sampel OOS pendek memberi CI yang lebar.",
@@ -74,7 +74,7 @@ export const GUIDE: Record<Exclude<QTab, "start">, { name: string; what: string;
   },
   lab: {
     name: "Uji Strategi (Backtest Lab)",
-    what: "Menjalankan uji historis penuh untuk satu strategi: walk-forward di luar sampel, Monte Carlo, dan koreksi bias pemilihan parameter.",
+    what: "Menjalankan uji historis penuh untuk satu strategi di data yang tidak dipakai untuk menyetel strategi, lengkap dengan simulasi risiko dan koreksi bias pemilihan.",
     use: "Pilih strategi dan koin, atur fee serta slippage sesuai bursa yang kamu pakai, lalu jalankan.",
     read: "Pegang angka periode uji dan lihat kurva ekuitas serta drawdown terburuk. Strategi dengan hasil bagus tetapi drawdown yang tidak sanggup kamu tanggung tetap tidak cocok.",
     limit: "Backtest tidak memodelkan semua kondisi nyata (likuiditas tipis, gangguan bursa).",

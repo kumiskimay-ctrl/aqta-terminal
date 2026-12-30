@@ -56,7 +56,7 @@ export function PromiseView() {
           <li>Target “maksimal” (mis. biaya, NPL): kelebihan dihitung sebagai kekurangan. Anggaran (capex): toleransi 5% ke atas maupun ke bawah.</li>
           <li>Kejadian: tepat waktu 100, sebagian 50, terlambat 40, gagal 0.</li>
           <li>Target yang diturunkan di tengah jalan: dinilai terhadap target awal, lalu dikali 0,8.</li>
-          <li>Skor = rata-rata berbobot; tiap tahun lebih lama berbobot 0,8 kali. Minimal 3 janji dinilai.</li>
+          <li>Skor memberi bobot lebih besar pada janji yang lebih baru. Minimal 3 janji dinilai.</li>
           <li>Keyakinan: tinggi ≥10 janji dalam ≥3 tahun; sedang ≥5 janji dalam ≥2 tahun; selain itu rendah.</li>
           <li>Skor hanya seakurat butir yang dipilih dan diisi. Memilih janji yang berhasil saja akan membuatnya menipu. {DISCLAIMER}</li>
         </ul>

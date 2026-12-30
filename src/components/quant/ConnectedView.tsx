@@ -80,8 +80,8 @@ export function ConnectedTab({ coin }: { coin: string }) {
         </div>
         <ul className="space-y-1 px-4 pb-4 text-[11.5px] text-fg-faint">
           {study.notes.map((n, i) => <li key={i}>{n}</li>)}
-          <li>IC = korelasi peringkat antara z-score lapisan (180 hari, hanya data sampai hari itu) dan return setelah lag. p dari uji permutasi geser sirkular. Terkonfirmasi bukan jaminan untung. Sharpe aturan = posisi searah z-score (maks. 1×) memakai return harian pada lag itu, di data uji, setelah biaya 5 bps; jadi baris dengan lag sama menunjukkan angka sama walau horizonnya beda.</li>
-          <li>Kolom "Peluang naik" = peluang return positif ketika z-score ekstrem (&gt; 2), dibandingkan peluang dasar. Dihitung dari sampel yang ditipiskan tiap horizon.</li>
+          <li>IC mengukur seberapa konsisten sebuah lapisan mendahului pergerakan harga, hanya dengan data sampai hari itu. Terkonfirmasi bukan jaminan untung. Sharpe aturan dihitung di data uji setelah biaya, jadi hubungan yang nyata belum tentu cukup besar untuk menutup biaya.</li>
+          <li>Kolom "Peluang naik" = peluang harga naik ketika sinyal lapisan sedang ekstrem, dibandingkan peluang dasar.</li>
         </ul>
       </Panel>
     </div>

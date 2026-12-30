@@ -71,7 +71,7 @@ export function ReportView({ r }: { r: QuantReport }) {
           </Panel>
 
           {r.mc && (
-            <Panel title="Simulasi 1.000 kemungkinan hasil" meta={`${r.mc.sims} simulasi · blok ${r.mc.blockLen} · seed ${r.mc.seed}`}>
+            <Panel title="Simulasi 1.000 kemungkinan hasil" meta={`${r.mc.sims} simulasi`}>
               <div className="grid gap-3 p-4 lg:grid-cols-2">
                 <div>
                   <Lines log series={[{ name: "P95", values: r.mc.fan.p95, color: "up", dash: true }, { name: "Median", values: r.mc.fan.p50, color: "tick" }, { name: "P5", values: r.mc.fan.p5, color: "down", dash: true }]} />
@@ -90,25 +90,8 @@ export function ReportView({ r }: { r: QuantReport }) {
       )}
 
       <details className="panel px-4 py-3">
-        <summary className="cursor-pointer text-[13px] font-semibold">Detail teknis <span className="ml-2 text-[12px] font-normal text-fg-dim">kestabilan parameter, walk-forward, rezim volatilitas</span></summary>
+        <summary className="cursor-pointer text-[13px] font-semibold">Detail teknis <span className="ml-2 text-[12px] font-normal text-fg-dim">uji bertahap dan rezim volatilitas</span></summary>
       <div className="mt-3 grid gap-3 xl:grid-cols-2">
-        <Panel title="Sensitivitas parameter (seluruh sampel)" meta={`${pc(r.sensitivity.fractionNearBest, 0)} grid ≥ 50% dari terbaik`}>
-          <DataTable rows={r.sensitivity.rows} columns={rowCols} rowKey={(x) => x.id} initialSort={{ key: "sh", dir: -1 }} />
-          <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Kinerja in-sample ini hanya untuk melihat kestabilan. Edge yang kokoh terlihat sebagai dataran luas, bukan satu puncak tajam.</p>
-        </Panel>
-        <Panel title="Ablation (parameter modal, seluruh sampel)">
-          <div className="divide-y divide-line/60">
-            {r.ablation.map((a) => (
-              <div key={a.name} className="flex items-center justify-between gap-3 px-4 py-2 text-[12.5px]">
-                <span>{a.name}</span>
-                <span className="font-mono">
-                  Sharpe {f2(a.sharpe)} <span className={tone(a.dSharpe)}>({a.dSharpe >= 0 ? "+" : ""}{f2(a.dSharpe)})</span> · DD {pc(a.mdd, 0)}
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Komponen yang dihapus tanpa mengubah Sharpe berarti tidak berkontribusi (jangan dihitung sebagai bukti).</p>
-        </Panel>
         <Panel title="Kinerja per rezim volatilitas (OOS)">
           <div className="divide-y divide-line/60">
             {r.regimes.map((g) => (
@@ -125,13 +108,12 @@ export function ReportView({ r }: { r: QuantReport }) {
           <div className="max-h-64 overflow-auto">
             <table className="w-full text-[12px]">
               <thead className="sticky top-0 bg-panel text-left text-fg-dim">
-                <tr><th className="px-3 py-1.5">Uji (indeks bar)</th><th>Parameter</th><th className="text-right">Sharpe IS/bar</th><th className="pr-3 text-right">Sharpe OOS/bar</th></tr>
+                <tr><th className="px-3 py-1.5">Periode uji</th><th className="text-right">Sharpe IS/bar</th><th className="pr-3 text-right">Sharpe OOS/bar</th></tr>
               </thead>
               <tbody>
                 {r.wfo.folds.map((f) => (
                   <tr key={f.testStart} className="border-t border-line/60">
                     <td className="px-3 py-1 font-mono text-fg-dim">{f.testStart}–{f.testEnd}</td>
-                    <td className="font-mono">{f.chosen}</td>
                     <td className="text-right font-mono">{f2(f.isSharpe, 3)}</td>
                     <td className={`pr-3 text-right font-mono ${tone(f.oosSharpe)}`}>{f2(f.oosSharpe, 3)}</td>
                   </tr>
@@ -145,33 +127,12 @@ export function ReportView({ r }: { r: QuantReport }) {
 
       </details>
 
-      <Panel title="Spesifikasi strategi (dapat ditelusuri)" meta={`${r.spec.family} · ${r.version}`}>
-        <div className="grid gap-4 p-4 text-[12px] lg:grid-cols-2">
-          <div>
-            <p className="mb-1 font-semibold">Formula</p>
-            <ul className="list-disc space-y-1 pl-5 font-mono text-[11.5px] text-fg-dim">{r.spec.formula.map((x) => <li key={x}>{x}</li>)}</ul>
-            <p className="mt-3 mb-1 font-semibold">Aturan entry / exit</p>
-            <ul className="list-disc space-y-1 pl-5 text-fg-dim">{r.spec.rules.map((x) => <li key={x}>{x}</li>)}</ul>
-            <p className="mt-3 mb-1 font-semibold">Stop loss</p>
-            <p className="text-fg-dim">{r.spec.stop}</p>
-          </div>
-          <div>
-            <p className="mb-1 font-semibold">Biaya & asumsi eksekusi</p>
-            <ul className="list-disc space-y-1 pl-5 text-fg-dim">
-              <li>Fee {r.costs.feeBps} bps + slippage {r.costs.slipBps} bps per sisi. {r.costs.note}</li>
-              <li>{r.audit.execution}</li>
-              {r.spec.assumptions.map((x) => <li key={x}>{x}</li>)}
-            </ul>
-            <p className="mt-3 mb-1 font-semibold">Data (asal-usul)</p>
-            <ul className="space-y-0.5 font-mono text-[11px] text-fg-dim">
-              {r.data.slice(0, 6).map((d) => (
-                <li key={d.source + d.symbol}>{d.symbol} · {d.source} · {day(d.first)} → {day(d.last)} · {d.bars} bar · celah {d.gaps}</li>
-              ))}
-              {r.data.length > 6 && <li>… dan {r.data.length - 6} seri lain</li>}
-            </ul>
-            <p className="mt-3 text-[11px] text-fg-dim">Grid {r.audit.grid} kombinasi · seed {r.audit.seed} · {r.audit.ppy} bar/tahun. Hasil dapat direproduksi dengan data yang sama.</p>
-          </div>
-        </div>
+      <Panel title="Asumsi biaya dan eksekusi">
+        <ul className="list-disc space-y-1 p-4 pl-9 text-[12px] text-fg-dim">
+          <li>Fee {r.costs.feeBps} bps + slippage {r.costs.slipBps} bps per sisi. {r.costs.note}</li>
+          <li>{r.audit.execution}</li>
+          {r.spec.assumptions.map((x) => <li key={x}>{x}</li>)}
+        </ul>
       </Panel>
     </div>
   );

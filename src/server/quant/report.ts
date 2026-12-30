@@ -135,7 +135,7 @@ function assemble(x: Ctx, cost: Costs): QuantReport {
   const base: Omit<QuantReport, "oos" | "buyHold" | "wfo" | "cv" | "mc" | "dsr" | "sensitivity" | "ablation" | "regimes" | "equity" | "current" | "verdict" | "inSampleBest"> = {
     version: CODE_VERSION,
     at: Date.now(),
-    spec: { id: x.spec.id, name: x.spec.name, family: x.spec.family, formula: x.spec.formula, rules: x.spec.rules, stop: x.spec.stop, assumptions: x.spec.assumptions },
+    spec: { id: x.spec.id, name: x.spec.name, family: x.spec.family, formula: [], rules: [], stop: "", assumptions: x.spec.assumptions },
     request: x.req,
     costs: { ...cost, note: "Biaya per sisi = fee + slippage (bps) × |perubahan bobot|; funding perpetual dihitung terpisah dari data nyata." },
     data: x.prov,

@@ -189,11 +189,10 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
           </div>
         </section>
         <details>
-          <summary className="cursor-pointer font-semibold">Angka lengkap dan rumus</summary>
+          <summary className="cursor-pointer font-semibold">Angka lengkap</summary>
           <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
             {stats.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line/60 py-1"><dt className="text-fg-dim">{k}</dt><dd className="text-right font-mono">{v}</dd></div>)}
           </dl>
-          <p className="mt-3 text-xs text-fg-faint">Porsi beli = 4% + 55% × skor murah² (disesuaikan volatilitas) + 15% bila harga 20% di bawah puncak 90 hari. Bobot layer k = 1 + k × (1,2 − skor murah).</p>
         </details>
         <p className="text-xs text-fg-faint">Harga: {live.data!.source}, {new Date(live.data!.at).toLocaleString("id-ID")}. On-chain: Coin Metrics, sampai {new Date(calc.asOf * 1000).toLocaleDateString("id-ID")}. SOPR, data whale dan makro belum dihitung. Bukan nasihat keuangan.</p>
       </div>

@@ -89,7 +89,7 @@ export function StockLabPanel({ code }: { code: string }) {
                   <Stat k="Ekspansi ATR (5/50)" v={`${f2(v.atrRatio)}×${v.expansion ? " · melebar" : ""}`} cls={v.expansion ? "text-warn" : ""} />
                   <Stat k="Variance ratio 5 hari" v={`${f2(v.trend.vr5)} (z ${f2(v.trend.vr5z)})`} />
                   <Stat k="Efisiensi tren 30 hari" v={f2(v.trend.efficiency)} />
-                  {v.garch && <Stat k="Persistensi GARCH" v={v.garch.viable ? `${f2(v.garch.persistence, 3)} · paruh ${f2(v.garch.halfLifeDays, 0)} hari` : "tidak layak, pakai EWMA"} />}
+                  {v.garch && v.garch.viable && <Stat k="Lama guncangan volatilitas mereda" v={`±${f2(v.garch.halfLifeDays, 0)} hari`} />}
                 </div>
               </details>
             </div>

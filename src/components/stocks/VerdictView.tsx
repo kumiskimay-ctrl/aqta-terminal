@@ -123,7 +123,7 @@ export function VerdictView() {
               <div className="flex items-baseline justify-between gap-2"><span className="text-[13.5px] font-semibold">{x.name}</span><span className={`font-mono text-[13px] font-semibold ${tone(x.score)}`}>{x.score == null ? "–" : (x.score > 0 ? "+" : "") + f2(x.score)}</span></div>
               <div className="mt-2">{dimBar(x.score)}</div>
               <ul className="mt-2 space-y-0.5 text-[12px] leading-snug text-fg-dim">{x.why.length ? x.why.map((w) => <li key={w}>{w}</li>) : <li className="text-fg-faint">Tidak ada data untuk dinilai.</li>}</ul>
-              <div className="mt-2 text-[10.5px] text-fg-faint">bobot {x.weight} · {x.source}</div>
+              <div className="mt-2 text-[10.5px] text-fg-faint">{x.source}</div>
             </div>))}</div>
         </section>
         <Quarterly q={d.quarterly} />

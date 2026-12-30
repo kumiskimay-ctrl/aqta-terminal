@@ -60,7 +60,7 @@ function FactorBars({ factors }: { factors: Report["factors"] }) {
           <div key={x.name}>
             <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px]">
               <span className="truncate">{x.name}</span>
-              <span className="shrink-0 font-mono text-[11px] text-fg-dim">z {sgn(x.z)} · bobot {sgn(x.weight)} · <span className={pn(x.contribution)}>{sgn(x.contribution)}</span></span>
+              <span className="shrink-0 font-mono text-[11px] text-fg-dim"><span className={pn(x.contribution)}>{x.contribution > 0.005 ? "mendukung naik" : x.contribution < -0.005 ? "mendukung turun" : "netral"}</span></span>
             </div>
             <div className="relative h-2 rounded-full bg-raised">
               <div className="absolute inset-y-[-2px] left-1/2 w-px bg-line-strong" />
@@ -169,7 +169,7 @@ export function QuantTab({ coin: initialCoin }: { coin: string }) {
           {loading && <span className="text-[11.5px] text-fg-dim">menjalankan walk-forward…</span>}
         </div>
         {error && <Notice error>{error}</Notice>}
-        {!data && !error && <Notice>Mengunduh ±3.000 candle 4h, menghitung faktor, bobot IC rolling, dan simulasi trade out-of-sample. Butuh beberapa detik…</Notice>}
+        {!data && !error && <Notice>Mengunduh ±3.000 candle 4h, menilai faktor dan menjalankan simulasi trade out-of-sample. Butuh beberapa detik…</Notice>}
         {data && (
           <div className="space-y-4 p-4">
             <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
@@ -216,7 +216,7 @@ export function QuantTab({ coin: initialCoin }: { coin: string }) {
       {data && s && (
         <>
           <div className="grid gap-3 xl:grid-cols-3">
-            <Panel title="Kontribusi faktor" meta="z × bobot IC" className="xl:col-span-1">
+            <Panel title="Kontribusi faktor" meta="arah dan kekuatan relatif" className="xl:col-span-1">
               <div className="space-y-4 p-4">
                 <FactorBars factors={data.factors} />
                 <div className="space-y-2 border-t border-line/70 pt-3 text-[12px]">
@@ -317,8 +317,8 @@ export function QuantTab({ coin: initialCoin }: { coin: string }) {
           <Panel title="Metodologi dan batasan">
             <div className="space-y-2 p-4 text-[12px] leading-relaxed text-fg-dim">
               <p><span className="text-fg">Invalidasi.</span> {data.sections.find(([t]) => t === "Invalidasi")?.[1]}</p>
-              <p><span className="text-fg">Model.</span> 4 faktor (tren, momentum, taker delta, funding) di-z-score dengan jendela bergulir, lalu dibobot memakai information coefficient bergulir yang hanya memakai outcome yang sudah terealisasi, dengan penyusutan dan penalti korelasi antar faktor. Sinyal baru diambil saat skor melewati ±{data.threshold}σ.</p>
-              <p><span className="text-fg">Simulasi.</span> Entry di open candle berikutnya, SL 1,5×ATR, TP 2R, batas tahan 48 jam, tanpa posisi tumpang tindih. Bila SL dan TP tersentuh di candle yang sama, SL dihitung lebih dulu. Biaya 0,07% per sisi ditambah funding yang benar-benar dibayar.</p>
+              <p><span className="text-fg">Model.</span> Menggabungkan beberapa faktor pasar (tren, momentum, arus beli jual, funding). Tiap faktor hanya dipakai sebesar bukti historisnya, dan sinyal baru diambil bila skor gabungan cukup kuat.</p>
+              <p><span className="text-fg">Simulasi.</span> Entry di pembukaan candle berikutnya, tanpa posisi tumpang tindih. Bila stop dan target tersentuh di candle yang sama, stop dihitung lebih dulu. Biaya trading dan funding yang benar-benar dibayar sudah dihitung.</p>
               <p><span className="text-fg">Belum tercakup.</span> {data.sections.find(([t]) => t === "Belum tercakup")?.[1]} Survivorship bias tidak dikoreksi. Hasil historis bukan jaminan.</p>
             </div>
           </Panel>

@@ -116,7 +116,6 @@ export function QuantHub() {
         </Panel>
       )}
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Bobot faktor hari ini" meta="dari IC historis (walk-forward)"><table className="w-full text-[12.5px]"><tbody>{x.weightsNow.map((w) => <tr key={w.id} className="border-t border-line/60 first:border-0"><td className="px-4 py-1.5">{w.name}</td><td className={`text-right font-mono ${tone(w.pastIc)}`}>IC {f2(w.pastIc, 3)}</td><td className="text-right font-mono text-fg-dim">t {f2(w.pastT, 1)}</td><td className="pr-4 text-right text-[11.5px]">{w.w === 0 ? <span className="text-fg-faint">tidak dipakai</span> : <span className="text-up">dipakai</span>}</td></tr>)}</tbody></table></Panel>
         <Panel title="Lanjut menelusuri"><div className="flex flex-wrap gap-2 p-4"><button className="btn" onClick={() => router.push("/stocks?tab=faktor")}>Riset faktor</button><button className="btn" onClick={() => router.push("/stocks?tab=event")}>Event & analog</button><button className="btn" onClick={() => router.push("/stocks?tab=dossier")}>Dossier emiten</button><button className="btn" onClick={() => router.push("/stocks?tab=grafik")}>Grafik</button></div></Panel>
       </div>
       <Panel title="Batasan"><ul className="list-disc space-y-1 p-4 pl-8 text-[12.5px] text-fg-dim">{x.limits.map((l) => <li key={l}>{l}</li>)}<li>Hasil diarsipkan permanen per versi data dan ikut dihitung dalam koreksi uji berganda.</li></ul></Panel>

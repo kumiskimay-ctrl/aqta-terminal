@@ -36,3 +36,11 @@ test("setiap alat yang punya istilah teknis di menu punya penjelasan awam; tiap 
   // semua alat tanpa induk (tampil sebagai baris) harus punya deskripsi
   for (const e of CATALOG) for (const g of e.groups) for (const x of g.entries.filter((y) => !y.parent)) for (const i of x.items) assert.ok(i.desc, `tanpa deskripsi: ${i.id}`);
 });
+
+import { readdirSync as _rd, readFileSync as _rfs } from "node:fs";
+test("komponen dan halaman login tidak menyebut nama penyedia data", () => {
+  const dir = new URL("../src/components/login/", import.meta.url);
+  const files = _rd(dir).filter((f) => f.endsWith(".tsx")).map((f) => _rfs(new URL(f, dir), "utf8"));
+  files.push(_rfs(new URL("../src/app/login/page.tsx", import.meta.url), "utf8"));
+  for (const src of files) assert.doesNotMatch(src.replace(/import .*\n/g, ""), /KSEI|Deribit|Hyperliquid|Yahoo|CoinGecko|Binance|TradingView|Stockbit|Etherscan|DefiLlama|DexScreener|Blockscout|OKX/i);
+});

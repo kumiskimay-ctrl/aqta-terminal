@@ -25,6 +25,9 @@ interface Closed {
   entry: number;
   exit: number;
   pnl: number;
+  /** Margin dan leverage saat posisi dibuka; kosong pada riwayat lama sebelum fitur ROE ada. */
+  margin?: number;
+  lev?: number;
   reason: string;
   t: number;
   tClose: number;
@@ -37,6 +40,11 @@ interface Acct {
 }
 const FEE = 0.0005;
 const DEFAULT: Acct = { start: 10000, cash: 10000, positions: [], history: [] };
+
+const MAX_HISTORY = 5000;
+/** Untung/rugi sebagai persen dari margin (ROE). */
+const roe = (pnl: number, margin: number) => (margin > 0 ? (pnl / margin) * 100 : null);
+const pct = (v: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
 
 const unreal = (p: Pos, price: number) => (p.side === "LONG" ? 1 : -1) * (price - p.entry) * p.qty;
 
@@ -78,10 +86,10 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
         const gross = reason.startsWith("Likuidasi") ? -p.margin : (p.side === "LONG" ? 1 : -1) * (exit - p.entry) * p.qty;
         const feeClose = p.qty * exit * FEE;
         cash += Math.max(0, p.margin + gross - feeClose);
-        done.push({ id: p.id, coin: p.coin, side: p.side, entry: p.entry, exit, pnl: gross - feeClose - p.feeOpen, reason, t: p.t, tClose: Date.now() });
+        done.push({ id: p.id, coin: p.coin, side: p.side, entry: p.entry, exit, pnl: gross - feeClose - p.feeOpen, margin: p.margin, lev: p.lev, reason, t: p.t, tClose: Date.now() });
       }
       if (!done.length) return a;
-      return { ...a, cash, positions: keep, history: [...done, ...a.history].slice(0, 200) };
+      return { ...a, cash, positions: keep, history: [...done, ...a.history].slice(0, MAX_HISTORY) };
     });
   }, [data, setAcct]);
 
@@ -121,7 +129,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
       ...a,
       cash: a.cash + Math.max(0, p.margin + gross - feeClose),
       positions: a.positions.filter((x) => x.id !== p.id),
-      history: [{ id: p.id, coin: p.coin, side: p.side, entry: p.entry, exit: px, pnl: gross - feeClose - p.feeOpen, reason: "Ditutup manual", t: p.t, tClose: Date.now() }, ...a.history].slice(0, 200),
+      history: [{ id: p.id, coin: p.coin, side: p.side, entry: p.entry, exit: px, pnl: gross - feeClose - p.feeOpen, margin: p.margin, lev: p.lev, reason: "Ditutup manual", t: p.t, tClose: Date.now() }, ...a.history].slice(0, MAX_HISTORY),
     }));
   };
 
@@ -134,6 +142,8 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
     { key: "en", label: "Entry", align: "right", value: (r) => r.entry, render: (r) => <span className="font-mono">{fmt(r.entry, 6)}</span> },
     { key: "now", label: "Kini", align: "right", value: (r) => prices[r.coin] ?? null, render: (r) => <span className="font-mono">{prices[r.coin] != null ? fmt(prices[r.coin]!, 6) : "–"}</span> },
     { key: "pnl", label: "PnL", align: "right", value: (r) => (prices[r.coin] != null ? unreal(r, prices[r.coin]!) : null), render: (r) => { const v = prices[r.coin] != null ? unreal(r, prices[r.coin]!) : 0; return <span className={`font-mono ${toneOf(v)}`}>{money(v)}</span>; } },
+    { key: "roe", label: "% margin", align: "right", value: (r) => (prices[r.coin] != null ? roe(unreal(r, prices[r.coin]!), r.margin) : null), render: (r) => { const v = prices[r.coin] != null ? roe(unreal(r, prices[r.coin]!), r.margin) : null; return <span className={`font-mono ${toneOf(v ?? 0)}`}>{pct(v)}</span>; } },
+    { key: "mg", label: "Margin", align: "right", value: (r) => r.margin, render: (r) => <span className="font-mono text-[12px] text-fg-dim">{money(r.margin)}</span>, hideMobile: true },
     { key: "sltp", label: "SL / TP", align: "right", value: (r) => r.sl, render: (r) => <span className="font-mono text-[12px] text-fg-dim">{r.sl ? fmt(r.sl, 4) : "–"} / {r.tp ? fmt(r.tp, 4) : "–"}</span>, hideMobile: true },
     { key: "x", label: "", value: () => null, render: (r) => <button type="button" className="btn h-7" onClick={(e) => { e.stopPropagation(); closeNow(r); }}>Tutup</button> },
   ];
@@ -142,15 +152,16 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
     { key: "coin", label: "Koin", value: (r) => r.coin, render: (r) => <span className="font-semibold">{r.coin} <span className={r.side === "LONG" ? "text-up" : "text-down"}>{r.side}</span></span> },
     { key: "en", label: "Entry → Exit", align: "right", value: (r) => r.entry, render: (r) => <span className="font-mono text-[12px]">{fmt(r.entry, 4)} → {fmt(r.exit, 4)}</span>, hideMobile: true },
     { key: "pnl", label: "PnL", align: "right", value: (r) => r.pnl, render: (r) => <span className={`font-mono ${toneOf(r.pnl)}`}>{money(r.pnl)}</span> },
+    { key: "roe", label: "% margin", align: "right", value: (r) => (r.margin ? roe(r.pnl, r.margin) : null), render: (r) => { const v = r.margin ? roe(r.pnl, r.margin) : null; return <span className={`font-mono ${toneOf(v ?? 0)}`}>{pct(v)}</span>; } },
     { key: "why", label: "Alasan", value: (r) => r.reason, render: (r) => <span className="text-[12px] text-fg-dim">{r.reason}</span>, hideMobile: true },
   ];
 
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Ekuitas simulasi" value={money(equity)} accent={toneOf(equity - acct.start)} sub={`modal awal ${money(acct.start)}`} />
+        <Kpi label="Ekuitas simulasi" value={money(equity)} accent={toneOf(equity - acct.start)} sub={`${pct(((equity - acct.start) / acct.start) * 100)} dari modal awal ${money(acct.start)}`} />
         <Kpi label="Saldo tersedia" value={money(acct.cash)} />
-        <Kpi label="PnL terealisasi" value={money(realized)} accent={toneOf(realized)} />
+        <Kpi label="PnL terealisasi" value={money(realized)} accent={toneOf(realized)} sub={`${pct((realized / acct.start) * 100)} dari modal awal`} />
         <Kpi label="Win rate" value={acct.history.length ? `${((wins / acct.history.length) * 100).toFixed(0)}%` : "–"} sub={`${acct.history.length} trade selesai`} />
       </div>
       <Panel title="Buka posisi simulasi" meta={data ? `harga: ${data.source}` : error ?? ""}>
@@ -177,7 +188,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
         {coins === "" && <Notice>Masukkan koin untuk memuat harga.</Notice>}
         <DataTable rows={acct.positions} columns={posCols} rowKey={(r) => String(r.id)} empty="Tidak ada posisi terbuka." />
       </Panel>
-      <Panel title="Riwayat" meta={<button type="button" className="text-fg-faint hover:text-down" onClick={() => { if (confirm("Reset akun simulasi ke $10.000?")) setAcct(DEFAULT); }}>reset akun</button>}>
+      <Panel title="Riwayat" meta={<button type="button" className="text-fg-faint hover:text-down" onClick={() => { if (confirm("Kembalikan saldo ke $10.000 dan tutup semua posisi terbuka? Riwayat trade tetap disimpan.")) setAcct((a) => ({ ...DEFAULT, history: a.history })); }}>reset saldo (riwayat tetap)</button>}>
         <DataTable rows={acct.history} columns={histCols} rowKey={(r) => String(r.id)} initialSort={{ key: "t", dir: -1 }} empty="Belum ada trade selesai." />
       </Panel>
     </div>

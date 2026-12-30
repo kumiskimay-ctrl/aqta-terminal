@@ -1,6 +1,7 @@
 import { peek, put } from "@/server/cache";
 import { cronAuthorized } from "@/server/cronAuth";
 import { loadMarkets, MARKETS_KEY } from "@/server/markets";
+import { quotaProblem } from "@/lib/quota";
 import { redisCommandsToday, redisKind, rGet, rSetEx } from "@/server/redis";
 import type { MarketRow } from "@/lib/types";
 
@@ -32,5 +33,7 @@ export async function GET(req: Request) {
   if (age == null) problems.push("Belum ada salinan daftar pasar.");
   else if (age > 20) problems.push(`Daftar pasar terakhir disegarkan ${age} menit lalu (batas 20).`);
   const cmds = await redisCommandsToday().catch(() => null);
-  return Response.json({ ok: problems.length === 0, problems, redis: kind, redisCommandsToday: cmds, marketsAgeMin: age }, { status: problems.length ? 503 : 200 });
+  const qp = quotaProblem(cmds, process.env.UPSTASH_DAILY_COMMAND_LIMIT);
+  if (qp) problems.push(qp);
+  return Response.json({ ok: problems.length === 0, problems, redis: kind, redisCommandsToday: cmds, quotaLimitSet: !!process.env.UPSTASH_DAILY_COMMAND_LIMIT, marketsAgeMin: age }, { status: problems.length ? 503 : 200 });
 }

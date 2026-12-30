@@ -179,15 +179,15 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
           </Panel>
           <Panel title="Rezim pasar">
             <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-              <Kpi label="Volatilitas" value={d.regime.regime} sub={`persentil ${pc(d.regime.percentile, 0)} · ${d.regime.model}`} />
-              <Kpi label="Ramalan vol 5h (thn)" value={pc(d.regime.forecast.d5, 0)} sub={`realized 30h ${pc(d.regime.realized.v30, 0)}`} />
-              <Kpi label="Karakter pasar" value={d.regime.trend.label} sub={`VR5 z ${f2(d.regime.trend.vr5z)}`} />
-              <Kpi label="ATR5/ATR50" value={f2(d.regime.atrRatio)} sub={d.regime.expansion ? "ekspansi" : "normal"} />
+              <Kpi wrap label="Volatilitas" value={d.regime.regime} sub={`lebih tinggi dari ${pc(d.regime.percentile, 0)} hari-hari sebelumnya`} />
+              <Kpi wrap label="Perkiraan volatilitas 5 hari (setahun)" value={pc(d.regime.forecast.d5, 0)} sub={`realisasi 30 hari terakhir ${pc(d.regime.realized.v30, 0)}`} />
+              <Kpi wrap label="Karakter pasar" value={d.regime.trend.label} sub={d.regime.trend.label === "trending" ? "arah harga cenderung berlanjut" : d.regime.trend.label === "mean-reverting" ? "harga cenderung berbalik ke rata-rata" : "arah harga tidak konsisten"} />
+              <Kpi wrap label="Rentang gerak 5 hari vs 50 hari" value={f2(d.regime.atrRatio)} sub={d.regime.expansion ? "melebar (ekspansi)" : "normal"} />
             </div>
             <div className="border-t border-line/70 px-4 py-3 text-[12px]">
               <p><b>Cocok:</b> {d.regime.recommended.join(" · ")}</p>
               {d.regime.avoid.length > 0 && <p className="mt-1"><b>Hindari:</b> {d.regime.avoid.join(" · ")}</p>}
-              {d.technical && <p className="mt-2 text-fg-dim">Pembanding teknikal intraday (15m–1d): {d.technical.decision} · conf {d.technical.confidence ?? "–"} · validitas {d.technical.validity}</p>}
+              {d.technical && <p className="mt-2 text-fg-dim">Pembanding teknikal intraday (15m–1d): {d.technical.decision} · keyakinan {d.technical.confidence ?? "–"} · validitas {d.technical.validity}</p>}
             </div>
           </Panel>
           <Panel title="Status data">

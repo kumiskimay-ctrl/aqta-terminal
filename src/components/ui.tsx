@@ -388,17 +388,20 @@ export function Kpi({
   sub,
   accent,
   className,
+  wrap,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   accent?: string;
   className?: string;
+  /** Izinkan nilai teks panjang turun ke baris berikutnya (bukan angka) supaya tidak terpotong. */
+  wrap?: boolean;
 }) {
   return (
     <div className={`panel min-w-0 px-4 py-4 ${className ?? ""}`}>
       <p className="text-[12.5px] font-medium leading-snug text-fg-dim">{label}</p>
-      <p className={`mt-1.5 whitespace-nowrap font-mono text-[clamp(19px,1.6vw,24px)] font-semibold leading-none tracking-tight tabular-nums ${accent ?? ""}`}>{value}</p>
+      <p className={`mt-1.5 font-mono font-semibold tracking-tight tabular-nums ${wrap ? "break-words text-[clamp(17px,1.4vw,21px)] leading-tight" : "whitespace-nowrap text-[clamp(19px,1.6vw,24px)] leading-none"} ${accent ?? ""}`}>{value}</p>
       {sub != null && <div className="mt-2 text-[12px] leading-snug text-fg-dim">{sub}</div>}
     </div>
   );

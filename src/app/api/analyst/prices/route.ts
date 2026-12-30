@@ -6,19 +6,31 @@ export const dynamic = "force-dynamic";
 
 /** Harga terkini beberapa koin (untuk alert harga dan paper trading). Binance spot lebih dulu; koin yang tidak ada di sana dilengkapi dari OKX (spot, lalu perpetual). */
 async function loadAll(): Promise<{ prices: Record<string, number>; source: string }> {
-  const [bn, okSpot, okSwap] = await Promise.allSettled([
-    getJson<{ symbol: string; price: string }[]>("https://data-api.binance.vision/api/v3/ticker/price"),
-    getJson<{ data: { instId: string; last: string }[] }>("https://www.okx.com/api/v5/market/tickers?instType=SPOT"),
-    getJson<{ data: { instId: string; last: string }[] }>("https://www.okx.com/api/v5/market/tickers?instType=SWAP"),
-  ]);
+  type Rows = { symbol: string; price: string }[];
+  type Okx = { data: { instId: string; last: string }[] };
+  // Urutan = prioritas: sumber di atas menang bila koin ada di beberapa tempat. Sumber lain melengkapi koin yang belum ada di spot Binance/OKX.
+  const srcs: { name: string; load: () => Promise<[string, number][]> }[] = [
+    { name: "Binance", load: async () => (await getJson<Rows>("https://data-api.binance.vision/api/v3/ticker/price")).filter((r) => r.symbol.endsWith("USDT")).map((r) => [r.symbol.slice(0, -4), Number(r.price)]) },
+    { name: "OKX", load: async () => (await getJson<Okx>("https://www.okx.com/api/v5/market/tickers?instType=SPOT")).data.filter((r) => r.instId.endsWith("-USDT")).map((r) => [r.instId.split("-")[0], Number(r.last)]) },
+    { name: "OKX", load: async () => (await getJson<Okx>("https://www.okx.com/api/v5/market/tickers?instType=SWAP")).data.filter((r) => r.instId.endsWith("-USDT-SWAP")).map((r) => [r.instId.split("-")[0], Number(r.last)]) },
+    { name: "Binance", load: async () => (await getJson<Rows>("https://fapi.binance.com/fapi/v1/ticker/price")).filter((r) => r.symbol.endsWith("USDT")).map((r) => [r.symbol.slice(0, -4), Number(r.price)]) },
+    { name: "Bitget", load: async () => (await getJson<{ data: { symbol: string; lastPr: string }[] }>("https://api.bitget.com/api/v2/spot/market/tickers")).data.filter((r) => r.symbol.endsWith("USDT")).map((r) => [r.symbol.slice(0, -4), Number(r.lastPr)]) },
+    { name: "Bitget", load: async () => (await getJson<{ data: { symbol: string; lastPr: string }[] }>("https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES")).data.filter((r) => r.symbol.endsWith("USDT")).map((r) => [r.symbol.slice(0, -4), Number(r.lastPr)]) },
+    { name: "Gate", load: async () => (await getJson<{ currency_pair: string; last: string }[]>("https://api.gateio.ws/api/v4/spot/tickers")).filter((r) => r.currency_pair.endsWith("_USDT")).map((r) => [r.currency_pair.split("_")[0], Number(r.last)]) },
+    { name: "Gate", load: async () => (await getJson<{ contract: string; last: string }[]>("https://api.gateio.ws/api/v4/futures/usdt/tickers")).filter((r) => r.contract.endsWith("_USDT")).map((r) => [r.contract.split("_")[0], Number(r.last)]) },
+    { name: "MEXC", load: async () => (await getJson<Rows>("https://api.mexc.com/api/v3/ticker/price")).filter((r) => r.symbol.endsWith("USDT")).map((r) => [r.symbol.slice(0, -4), Number(r.price)]) },
+    { name: "Bybit", load: async () => (await getJson<{ result: { list: { symbol: string; lastPrice: string }[] } }>("https://api.bybit.com/v5/market/tickers?category=linear")).result.list.filter((r) => r.symbol.endsWith("USDT")).map((r) => [r.symbol.slice(0, -4), Number(r.lastPrice)]) },
+  ];
+  const res = await Promise.allSettled(srcs.map((s) => s.load()));
   const prices: Record<string, number> = {};
   const used: string[] = [];
-  const put = (k: string, v: number) => { if (Number.isFinite(v) && v > 0 && prices[k] == null) prices[k] = v; };
-  if (bn.status === "fulfilled") { used.push("Binance"); for (const r of bn.value) if (r.symbol.endsWith("USDT")) put(r.symbol.slice(0, -4), Number(r.price)); }
-  if (okSpot.status === "fulfilled") { used.push("OKX"); for (const r of okSpot.value.data) if (r.instId.endsWith("-USDT")) put(r.instId.split("-")[0], Number(r.last)); }
-  if (okSwap.status === "fulfilled") { if (!used.includes("OKX")) used.push("OKX"); for (const r of okSwap.value.data) if (r.instId.endsWith("-USDT-SWAP")) put(r.instId.split("-")[0], Number(r.last)); }
+  res.forEach((r, i) => {
+    if (r.status !== "fulfilled") return;
+    if (!used.includes(srcs[i].name)) used.push(srcs[i].name);
+    for (const [k, v] of r.value) if (Number.isFinite(v) && v > 0 && prices[k] == null) prices[k] = v;
+  });
   if (!used.length) throw new Error("semua sumber harga gagal");
-  return { prices, source: used.join(" + ") };
+  return { prices, source: used.slice(0, 3).join(" + ") };
 }
 
 /** Koin yang di bursa tertentu dinamai 1000X (harga per 1000 unit): bagi 1000 agar jadi harga per koin. */

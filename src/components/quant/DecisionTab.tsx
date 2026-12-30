@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { friendlyError } from "@/lib/clientError";
 import Link from "next/link";
-import { DataTable, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
+import { DataTable, Kpi, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
 import type { DecisionRow, QuantDecision } from "@/server/quant/decision";
 import type { VolAnalysis } from "@/server/quant/vol";
 import { ConsensusCard } from "@/components/analyst/ConsensusCard";

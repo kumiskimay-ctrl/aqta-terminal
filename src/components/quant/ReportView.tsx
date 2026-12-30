@@ -56,6 +56,7 @@ export function ReportView({ r }: { r: QuantReport }) {
             <Kpi label="Win rate / Expectancy" value={`${pc(o.winRate, 0)} / ${pc(o.expectancy, 2)}`} sub={`${o.trades} trade`} />
             <Kpi label="VaR 95% / CVaR 95%" value={`${pc(o.var95, 2)} / ${pc(o.cvar95, 2)}`} sub="per bar, historis" />
             <Kpi label="Deflated Sharpe" value={fin(r.dsr.dsr) ? f2(r.dsr.dsr, 2) : "–"} sub={r.dsr.note} />
+            {r.pbo ? <Kpi label="PBO (overfitting)" value={pc(r.pbo.pbo, 0)} accent={r.pbo.pbo > 0.5 ? "text-down" : r.pbo.pbo < 0.25 ? "text-up" : "text-tick"} sub={`${r.pbo.candidates} kandidat · ${r.pbo.combos} kombinasi CSCV`} /> : null}
             <Kpi label="Purged K-fold" value={f2(r.cv.meanSharpe)} sub={`${r.cv.k} fold, purge ${r.cv.purge} bar`} />
             <Kpi label="Stabilitas parameter" value={pc(r.wfo.stability, 0)} sub={`${pc(r.sensitivity.fractionPositive, 0)} grid Sharpe>0`} />
             <Kpi label="Eksposur / turnover" value={`${pc(o.exposure, 0)} / ${f2(o.turnoverPerYear, 1)}×`} sub={`biaya ${pc(o.costDrag, 1)}/thn`} />

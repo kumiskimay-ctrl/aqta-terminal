@@ -1,3 +1,4 @@
+import { pbo as computePbo, type PboResult } from "./pbo";
 import { cached } from "../cache";
 import { frozen } from "../frozen";
 import { deflatedSharpe, equityCurve, evaluate, monteCarlo, purgedKFold, walkForward, tradesFromPos, type Candidate, type McResult, type Metrics, type WfoFold } from "./backtest";
@@ -57,6 +58,8 @@ export interface QuantReport {
   cv: { k: number; purge: number; embargo: number; foldSharpes: number[]; meanSharpe: number; stability: number };
   mc: McResult | null;
   dsr: { dsr: number | null; sr0: number; trials: number; note: string };
+  /** Probability of Backtest Overfitting (CSCV) atas seluruh grid parameter; null bila grid < 4 kandidat atau histori terlalu pendek */
+  pbo?: PboResult | null;
   sensitivity: { rows: Row[]; fractionPositive: number; fractionNearBest: number };
   ablation: AblationRow[];
   regimes: RegimeRow[];
@@ -179,6 +182,7 @@ function assemble(x: Ctx, cost: Costs): QuantReport {
   const sr = std(wfo.oosR.slice(1)) > 0 ? mean(wfo.oosR.slice(1)) / std(wfo.oosR.slice(1)) : 0;
   const dsr = deflatedSharpe(sr, oosM.bars, oosM.skew, oosM.kurt, trialSr);
   const mc = oosM.bars >= 120 ? monteCarlo(wfo.oosR, PPY, 500, 12345) : null;
+  const pboRes = (() => { try { return computePbo(cands.map((c) => c.r.slice(0, T)), 16); } catch { return null; } })();
   const cvRaw = purgedKFold(cands, T, 5, purge, Math.floor(purge / 2));
   const cvR = { ...cvRaw, meanSharpe: Number.isFinite(cvRaw.meanSharpe) ? cvRaw.meanSharpe : 0 };
   // ablation pada parameter modal
@@ -215,6 +219,10 @@ function assemble(x: Ctx, cost: Costs): QuantReport {
   reasons.push(`Stabilitas parameter antar fold ${(wfo.stability * 100).toFixed(0)}%; ${(fracPos * 100).toFixed(0)}% grid parameter punya Sharpe > 0.`);
   if (oosM.trades >= 20 && oosM.sharpe > 0.5 && ciLow > 0 && (dsr.dsr ?? 0) >= 0.9 && fracPos >= 0.6 && cvR.meanSharpe > 0) level = "bukti-kuat";
   else if (oosM.trades >= 10 && oosM.sharpe > 0 && (ciLow > -0.3 || (dsr.dsr ?? 0) >= 0.7) && fracPos >= 0.4 && cvR.meanSharpe > 0) level = "bukti-lemah";
+  if (pboRes) {
+    reasons.push(`PBO ${(pboRes.pbo * 100).toFixed(0)}% (${pboRes.candidates} kandidat, ${pboRes.combos} kombinasi CSCV): ${pboRes.note}`);
+    if (pboRes.pbo > 0.5 && level === "bukti-kuat") { level = "bukti-lemah"; reasons.push("Level diturunkan: PBO > 50% berarti pemilihan parameter terbaik tidak bertahan di data uji."); }
+  }
   if (oosM.sharpe <= 0) reasons.push("Sharpe OOS ≤ 0: tidak ada edge yang terukur pada data di luar sampel.");
   if (cvR.meanSharpe <= 0) reasons.push("Purged K-fold: rata-rata Sharpe fold ≤ 0.");
   if (T < 730) warnings.push(`Histori hanya ${T} bar (${(T / 365).toFixed(1)} tahun): kesimpulan statistik terbatas.`);
@@ -229,6 +237,7 @@ function assemble(x: Ctx, cost: Costs): QuantReport {
     cv: { k: cvR.k, purge: cvR.purge, embargo: cvR.embargo, foldSharpes: cvR.foldSharpes, meanSharpe: cvR.meanSharpe, stability: cvR.stability },
     mc,
     dsr,
+    pbo: pboRes,
     sensitivity: { rows, fractionPositive: fracPos, fractionNearBest: fracNear },
     ablation,
     regimes,
@@ -315,7 +324,7 @@ async function reportFor(req: ReportRequest): Promise<QuantReport> {
 export async function quantReport(req: ReportRequest): Promise<QuantReport> {
   const key = `qr:${req.strategy}:${req.coin}:${req.coinB ?? ""}:${req.feeBps}:${req.slipBps}`;
   // Backtest sejarah dihitung sekali lalu dibekukan 30 hari di Redis (semua pengguna berbagi); memori hanya melapis agar cepat.
-  const r = await cached(key, 20 * 60_000, async () => { const f = await frozen(`aqta:qr:v2:${key}`, () => reportFor(req)); return { rep: f.value, at: f.at }; });
+  const r = await cached(key, 20 * 60_000, async () => { const f = await frozen(`aqta:qr:v3:${key}`, () => reportFor(req)); return { rep: f.value, at: f.at }; });
   return { ...r.value.rep, at: r.value.at, stale: r.stale };
 }
 export { logReturns, quantile, sortedCopy };

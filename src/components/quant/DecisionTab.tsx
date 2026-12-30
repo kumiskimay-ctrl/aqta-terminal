@@ -7,6 +7,11 @@ import { DataTable, Notice, Panel, Pills, freshness, useApi, type Column } from 
 import type { DecisionRow, QuantDecision } from "@/server/quant/decision";
 import type { VolAnalysis } from "@/server/quant/vol";
 import { ConsensusCard } from "@/components/analyst/ConsensusCard";
+import type { BoardData } from "@/app/api/plan/board/route";
+import type { BoardRow } from "@/lib/plan/compact";
+import { type Style } from "@/lib/plan/engine";
+import { useLocal } from "@/lib/useLocal";
+import { SignalChip, StyleTabs, priceFmt } from "@/components/plan/shared";
 import { Stat, day, f2, fin, pc, pcPlain, tone } from "./fmt";
 
 const price = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4) : n.toPrecision(5));
@@ -19,6 +24,8 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
   const [draft, setDraft] = useState("");
   const { data: d, error, loading } = useApi<QuantDecision>(`/api/quant/decision?coin=${encodeURIComponent(coin)}`, 15 * 60_000);
   const [scan, setScan] = useState<{ rows: DecisionRow[]; scanned: number; failed: string[]; at: number } | null>(null);
+  const [tech, setTech] = useState<Record<string, BoardRow>>({});
+  const [style, setStyle] = useLocal<Style>("aqta:plan:style", "swing");
   const [scanBusy, setScanBusy] = useState(false);
   const [scanErr, setScanErr] = useState<string | null>(null);
 
@@ -26,23 +33,29 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
     setScanBusy(true);
     setScanErr(null);
     try {
-      const r = await fetch("/api/quant/decision-scan");
+      // Statistik (ketat) dan rencana teknikal (arah + level) diambil bersamaan; bagian teknikal boleh gagal tanpa menggagalkan pemindaian.
+      const [r, tb] = await Promise.all([fetch("/api/quant/decision-scan"), fetch("/api/plan/board?m=crypto").then((x) => (x.ok ? (x.json() as Promise<BoardData>) : null)).catch(() => null)]);
       const b = await r.json();
       if (!r.ok || b.error) throw new Error(b.error ?? "gagal");
+      setTech(Object.fromEntries((tb?.rows ?? []).map((x) => [x.symbol, x])));
       setScan(b);
     } catch (e) {
       setScanErr(friendlyError(e, "Pemindaian belum bisa dijalankan. Coba lagi sebentar lagi."));
     }
     setScanBusy(false);
   };
+  const EVID = { signifikan: ["Terbukti", "bg-up/15 text-up border-up/40"], indikatif: ["Indikatif", "bg-tick/10 text-tick border-tick/30"], "tidak-ada": ["Belum ada bukti", "bg-raised text-fg-dim border-line"] } as const;
+  const lean = (r: DecisionRow) => (r.decision === "WAIT" ? (Math.abs(r.composite) < 0.1 ? "Netral" : r.composite > 0 ? "Condong naik" : "Condong turun") : r.decision === "LONG" ? "Beli (LONG)" : "Jual (SHORT)");
   const scanCols: Column<DecisionRow>[] = [
     { key: "coin", label: "Koin", value: (r) => r.coin, render: (r) => <span className="font-semibold">{r.coin}</span>, sticky: true },
-    { key: "dec", label: "Keputusan", value: (r) => r.decision, render: (r) => <span className={`font-semibold ${dec(r.decision)}`}>{r.decision}</span> },
-    { key: "comp", label: "Skor", align: "right", value: (r) => r.composite, render: (r) => <span className="font-mono">{f2(r.composite)}</span> },
-    { key: "conf", label: "Batas bawah win-rate", align: "right", value: (r) => r.winRateLow, render: (r) => <span className="font-mono">{r.winRateLow == null ? "–" : pc(r.winRateLow, 0)}</span> },
+    { key: "tech", label: "Arah teknikal", value: (r) => tech[r.coin]?.by[style].score ?? -999, render: (r) => { const t = tech[r.coin]; if (!t) return <span className="text-fg-faint">–</span>; const v = t.by[style]; return <div><span className={`font-medium ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias === "Naik" ? "↗ Bull" : v.bias === "Turun" ? "↘ Bear" : "→ Sideways"}</span><div className="mt-0.5"><SignalChip id={v.signal.id} label={v.signal.label} /></div></div>; } },
+    { key: "zone", label: "Zona masuk", align: "right", value: (r) => tech[r.coin]?.plans[style].entryLo ?? 0, render: (r) => { const l = tech[r.coin]?.plans[style]; return l ? <span className="font-mono text-tick">{priceFmt(l.entryLo)} – {priceFmt(l.entryHi)}{!l.ready && <span className="ml-1 text-[10.5px] text-fg-faint">pantau</span>}</span> : <span className="text-fg-faint">–</span>; }, hideMobile: true },
+    { key: "sl", label: "Stop", align: "right", value: (r) => tech[r.coin]?.plans[style].stop ?? 0, render: (r) => { const l = tech[r.coin]?.plans[style]; return l ? <span className="font-mono text-down">{priceFmt(l.stop)}</span> : <span className="text-fg-faint">–</span>; }, hideMobile: true },
+    { key: "t1", label: "Target 1", align: "right", value: (r) => tech[r.coin]?.plans[style].t1 ?? 0, render: (r) => { const l = tech[r.coin]?.plans[style]; return l ? <span className="font-mono text-up">{priceFmt(l.t1)} <span className="text-[10.5px] text-fg-faint">1:{l.rr1.toFixed(1)}</span></span> : <span className="text-fg-faint">–</span>; }, hideMobile: true },
+    { key: "ev", label: "Bukti statistik", value: (r) => ({ signifikan: 2, indikatif: 1, "tidak-ada": 0 })[r.evidence ?? "tidak-ada"] * 10 + (r.winRateLow ?? 0), render: (r) => { const [t, c] = EVID[r.evidence ?? "tidak-ada"]; return <div><span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${c}`}>{t}</span><div className={`mt-0.5 text-[11.5px] font-medium ${dec(r.decision)}`}>{lean(r)}</div></div>; } },
+    { key: "conf", label: "Batas bawah win-rate", align: "right", value: (r) => r.winRateLow, render: (r) => <span className="font-mono">{r.winRateLow == null ? "–" : pc(r.winRateLow, 0)}</span>, hideMobile: true },
     { key: "exp", label: "Expectancy", align: "right", value: (r) => r.expectancyPct, render: (r) => <span className={`font-mono ${tone(r.expectancyPct)}`}>{pcPlain(r.expectancyPct)}</span>, hideMobile: true },
-    { key: "reg", label: "Rezim vol", value: (r) => r.regime, render: (r) => <span className="text-[12px] text-fg-dim">{r.regime}</span>, hideMobile: true },
-    { key: "note", label: "Catatan", value: (r) => r.note, render: (r) => <span className="text-[11.5px] text-fg-dim">{r.note}</span>, hideMobile: true },
+    { key: "note", label: "Kenapa", value: (r) => r.note, render: (r) => <span className="text-[11.5px] text-fg-dim">{r.note}</span>, hideMobile: true },
   ];
 
   return (
@@ -180,6 +193,16 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
           </Panel>
           <Panel title="Rezim pasar">
             <RegimeCards r={d.regime} />
+            <div className="grid grid-cols-2 gap-3 border-t border-line/70 p-4 sm:grid-cols-4">
+              {d.hmm ? (
+                <Kpi label="HMM rezim bergejolak" value={d.hmm.supported ? pc(d.hmm.pStressNow, 0) : "tidak didukung"} accent={d.hmm.supported && d.hmm.pStressNow > 0.5 ? "text-down" : undefined} sub={d.hmm.supported ? `vol ${d.hmm.calmSigmaAnnPct.toFixed(0)}% vs ${d.hmm.stressSigmaAnnPct.toFixed(0)}%/thn · ±${d.hmm.stressExpectedDays.toFixed(0)} hari` : "data tidak mendukung dua rezim (BIC)"} />
+              ) : null}
+              {d.validation ? (
+                <Kpi label="Validasi probabilitas" value={`skill ${d.validation.skill >= 0 ? "+" : ""}${(d.validation.skill * 100).toFixed(1)}%`} accent={d.validation.skill > 0 ? "text-up" : "text-down"} sub={`Brier ${d.validation.brier.toFixed(3)} vs dasar ${d.validation.brierBase.toFixed(3)} · uji ${d.validation.nTest}`} />
+              ) : null}
+              {d.redundancy ? <Kpi label="Faktor independen" value={`${d.redundancy.effective.toFixed(1)} / ${d.redundancy.active}`} sub="efektif / aktif (redundansi)" /> : null}
+              {d.calibrated?.pEdge != null ? <Kpi label="P(edge > 0)" value={pc(d.calibrated.pEdge, 0)} sub="posterior Bayes, bukan p-value" /> : null}
+            </div>
             <div className="border-t border-line/70 px-4 py-3 text-[12px]">
               <p className="leading-relaxed"><b>Cocok:</b> {d.regime.recommended.join(" · ")}</p>
               {d.regime.avoid.length > 0 && <p className="mt-1 leading-relaxed"><b>Hindari:</b> {d.regime.avoid.join(" · ")}</p>}
@@ -200,12 +223,23 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
       )}
 
       <Panel title="Pindai pair teratas" meta={scan ? `${scan.rows.length}/${scan.scanned} pair` : "16 pair volume terbesar"}>
-        <div className="flex items-center gap-3 border-b border-line/70 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-2.5">
           <button className="btn btn-primary" onClick={runScan} disabled={scanBusy}>{scanBusy ? "Memindai… (±20–40 detik)" : "Jalankan pemindaian"}</button>
-          <span className="text-[11.5px] text-fg-dim">Dibatasi 16 pair agar aman dari rate limit API publik. Banyak pair akan WAIT karena tidak ada edge yang terbukti — itu hasil yang jujur.</span>
+          <StyleTabs value={style} onChange={setStyle} />
         </div>
+        <p className="border-b border-line/70 px-4 py-2 text-[12px] leading-relaxed text-fg-dim">Tiap koin dinilai dua cara. <b className="text-fg">Arah teknikal</b> memberi Bull, Bear, atau Sideways beserta zona masuk, stop, dan target menurut gayamu. <b className="text-fg">Bukti statistik</b> menguji apakah sinyal serupa benar-benar untung di sejarah, setelah biaya: <b className="text-up">Terbukti</b> (signifikan), <b className="text-tick">Indikatif</b> (positif tapi belum signifikan, pakai ukuran kecil), atau <b>Belum ada bukti</b>. Utamakan koin yang keduanya searah. Dibatasi 16 pair agar aman dari rate limit API publik.</p>
         {scanErr && <Notice error>{scanErr}</Notice>}
-        {scan && <DataTable rows={scan.rows} columns={scanCols} rowKey={(r) => r.coin} onSelect={(r) => setCoin(r.coin)} initialSort={{ key: "conf", dir: -1 }} />}
+        {scan && (() => {
+          const n = (k: DecisionRow["evidence"]) => scan.rows.filter((r) => (r.evidence ?? "tidak-ada") === k).length;
+          const bull = scan.rows.filter((r) => tech[r.coin]?.by[style].bias === "Naik").length, bear = scan.rows.filter((r) => tech[r.coin]?.by[style].bias === "Turun").length;
+          return <div className="grid grid-cols-2 gap-3 border-b border-line/70 p-4 lg:grid-cols-4">
+            <Kpi label="Bull (teknikal)" value={Object.keys(tech).length ? bull : "–"} accent="text-up" sub={`gaya ${style}`} />
+            <Kpi label="Bear (teknikal)" value={Object.keys(tech).length ? bear : "–"} accent="text-down" sub={`gaya ${style}`} />
+            <Kpi label="Terbukti statistik" value={n("signifikan")} accent="text-up" sub="signifikan setelah biaya" />
+            <Kpi label="Indikatif" value={n("indikatif")} accent="text-tick" sub="positif, belum signifikan" />
+          </div>;
+        })()}
+        {scan && <DataTable rows={scan.rows} columns={scanCols} rowKey={(r) => r.coin} onSelect={(r) => setCoin(r.coin)} initialSort={{ key: "tech", dir: -1 }} />}
         {scan && scan.failed.length > 0 && <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Gagal dimuat: {scan.failed.join(", ")}</p>}
       </Panel>
     </div>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { friendlyError } from "@/lib/clientError";
 import { DataTable, Kpi, Notice, Panel, freshness, useApi, type Column } from "@/components/ui";
-import type { CarryData, CarryRow, PairRow, PairScan, Availability } from "@/server/quant/market";
+import type { CarryData, CarryRow, PairRow, PairScan } from "@/server/quant/market";
 import type { VolAnalysis } from "@/server/quant/vol";
 import { Stat, big, day, f2, fin, pc, tone } from "./fmt";
 import { LabTab } from "./LabTab";
@@ -186,7 +186,6 @@ export function VolTab({ coin }: { coin: string }) {
 
 /* ---------------- Data & validitas ---------------- */
 export function DataTab() {
-  const { data, error } = useApi<Availability>("/api/quant/data", 5 * 60_000);
   const [st, setSt] = useState<{ passed: number; total: number; ms: number; tests: { name: string; pass: boolean; detail: string }[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -198,23 +197,8 @@ export function DataTab() {
     }
     setBusy(false);
   };
-  const C: Record<string, string> = { "real-time": "text-up", delayed: "text-tick", terbatas: "text-tick", unavailable: "text-down" };
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Ketersediaan & status data" meta={data ? data.live.map((l) => `${l.name} ${l.ok ? "✓" : "✗"} ${l.ms}ms`).join(" · ") : ""}>
-        {error && <Notice error>{error}</Notice>}
-        {data && (
-          <ul className="divide-y divide-line/60">
-            {data.items.map((o) => (
-              <li key={o.item} className="flex items-start justify-between gap-3 px-4 py-2 text-[12.5px]">
-                <span>{o.item}<span className="block text-[11px] text-fg-dim">{o.source} — {o.note}</span></span>
-                <span className={`shrink-0 font-semibold ${C[o.status]}`}>{o.status}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Tanpa data sintetis, tanpa histori whale/OI/wallet yang dikarang. Yang tidak tersedia ditandai jelas dan tidak dipakai dalam skor.</p>
-      </Panel>
       <Panel title="Uji mandiri kode kuantitatif" meta="data simulasi berjawaban diketahui">
         <div className="flex items-center gap-3 border-b border-line/70 px-4 py-2.5">
           <button className="btn btn-primary" onClick={run} disabled={busy}>{busy ? "Menjalankan…" : "Jalankan uji"}</button>

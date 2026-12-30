@@ -17,7 +17,6 @@ import { Stat, day, f2, fin, pc, pcPlain, tone } from "./fmt";
 const price = (n: number) => (n >= 100 ? n.toFixed(2) : n >= 1 ? n.toFixed(4) : n.toPrecision(5));
 const dec = (d: string) => (d === "LONG" ? "text-up" : d === "SHORT" ? "text-down" : "text-tick");
 const LEVEL = { signifikan: ["SIGNIFIKAN", "text-up"], indikatif: ["INDIKATIF (belum signifikan)", "text-tick"], "tidak-ada": ["TIDAK ADA", "text-fg-dim"] } as const;
-const STATUS = { "real-time": "text-up", delayed: "text-tick", terbatas: "text-tick", unavailable: "text-down" } as const;
 
 /** Keputusan kuantitatif: LONG/SHORT/WAIT dengan probabilitas terkalibrasi dari histori nyata dan ukuran posisi berbasis risiko. */
 export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string; setCoin: (c: string) => void; embedded?: boolean }) {
@@ -209,16 +208,6 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
               {d.regime.avoid.length > 0 && <p className="mt-1 leading-relaxed"><b>Hindari:</b> {d.regime.avoid.join(" · ")}</p>}
               {d.technical && <p className="mt-2 text-fg-dim">Pembanding teknikal intraday (15m–1d): {d.technical.decision} · keyakinan {d.technical.confidence ?? "–"} · validitas {d.technical.validity}</p>}
             </div>
-          </Panel>
-          <Panel title="Status data">
-            <ul className="divide-y divide-line/60">
-              {d.dataStatus.map((s) => (
-                <li key={s.item} className="flex items-start justify-between gap-3 px-4 py-2 text-[12px]">
-                  <span>{s.item}<span className="block text-[11px] text-fg-dim">{s.note}</span></span>
-                  <span className={`shrink-0 font-semibold ${STATUS[s.status]}`}>{s.status}</span>
-                </li>
-              ))}
-            </ul>
           </Panel>
         </div>
       )}

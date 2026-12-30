@@ -197,14 +197,9 @@ export function IntelView() {
         </div>
       </Panel>
 
-      <Panel title="Sumber dan kesegaran data">
-        <div className="space-y-3 p-4">
-          <div className="overflow-x-auto"><table className="w-full text-left text-[12.5px]"><tbody className="divide-y divide-line/70">
-            {data.quality.map((q) => <tr key={q.name}><td className="px-2 py-1.5 font-medium">{q.name}</td><td className={`px-2 py-1.5 ${q.status === "segar" ? "text-up" : q.status === "usang" ? "text-warn" : "text-down"}`}>{q.status}</td><td className="px-2 py-1.5 font-mono text-fg-dim">{q.asOf ? wib(q.asOf) : "–"}</td><td className="px-2 py-1.5 text-fg-dim">{q.note}</td></tr>)}
-          </tbody></table></div>
-          <ul className="list-disc space-y-1 pl-4 text-[12.5px] text-fg-dim">{data.limits.map((l) => <li key={l}>{l}</li>)}</ul>
-        </div>
-      </Panel>
+      {data.limits.length > 0 && (
+        <ul className="list-disc space-y-1 px-5 pb-2 text-[12px] leading-relaxed text-fg-faint">{data.limits.map((l) => <li key={l}>{l}</li>)}</ul>
+      )}
     </div>
   );
 }

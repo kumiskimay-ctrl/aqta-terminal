@@ -110,7 +110,7 @@ const defineC = () => {
     if (best.bs && !/bank/i.test(meta.industry)) { const D = /^(short[- ]term (bank )?loans|current maturities of (long[- ]term )?(bank )?loans|current maturities of (bank loans|bonds payable|finance lease liabilities|lease liabilities)|long[- ]term (bank )?loans|long[- ]term bonds payable|bonds payable|finance lease liabilit(y|ies)|lease liabilit(y|ies)|long[- ]term (finance )?lease liabilit(y|ies)|current maturities of long[- ]term debt|notes payable)$/i; const sum = (c) => best.bs.rows.filter((x) => typeof x.D === "string" && D.test(x.D.trim()) && typeof x[c] === "number").reduce((a, x) => a + x[c], 0); const dc = sum("B"), dp = sum("C"); if (dc > 0) out.bs.cur.debt = dc * (unit ?? NaN); if (dp > 0) out.bs.pri.debt = dp * (unit ?? NaN); }
     return { meta, ...out, found, sheets: Object.fromEntries(Object.entries(best).map(([k, v]) => [k, v.nm])) };
   };
-  window.runFS = async (n, T, U) => { const post = async (b) => (await fetch(U, { method: "POST", headers: { "content-type": "application/json", authorization: T }, body: JSON.stringify(b) })).json(); const need = (await post({ fsNeed: n })).todo || []; const ok = [], miss = [], err = []; for (const it of need) { try { const p = await window.listFS(it.code, it.year, it.per); if (!p) { miss.push(it); continue; } const x = await window.extractFS(new Uint8Array(await (await fetch(p)).arrayBuffer())); const r = await post({ fsFile: { ...x.meta, is: x.is, cf: x.cf, bs: x.bs } }); if (r.ok) ok.push(it.code + it.per); else err.push(it.code + it.per + ":" + r.reason); } catch (e) { err.push(it.code + it.per + ":" + e.message); miss.push(it); } } if (miss.length) await post({ fsMissing: miss }); return { need: need.length, ok: ok.length, miss: miss.length, err: err.slice(0, 6) }; };
+  window.runFS = async (n, T, U) => { const post = async (b) => (await fetch(U, { method: "POST", headers: { "content-type": "application/json", authorization: T }, body: JSON.stringify(b) })).json(); const need = (await post({ fsNeed: n })).todo || []; const ok = [], miss = [], err = []; for (const it of need) { try { const p = await window.listFS(it.code, it.year, it.per); if (!p) { miss.push(it); continue; } const res = await fetch(p); if (!res.ok) throw new Error("unduh " + res.status); const bytes = new Uint8Array(await res.arrayBuffer()); if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error("unduhan bukan xlsx"); let x; try { x = await window.extractFS(bytes); } catch (e) { miss.push(it); err.push(it.code + it.per + ":" + e.message); continue; } const r = await post({ fsFile: { ...x.meta, is: x.is, cf: x.cf, bs: x.bs } }); if (r.ok) ok.push(it.code + it.per); else err.push(it.code + it.per + ":" + r.reason); } catch (e) { err.push(it.code + it.per + ":" + e.message); } } if (miss.length) await post({ fsMissing: miss }); return { need: need.length, ok: ok.length, miss: miss.length, errN: err.length, err: err.slice(0, 6) }; };
 };
 
 const browser = await chromium.launch({ headless: !process.env.HEADFUL });
@@ -129,10 +129,11 @@ try {
   if (STEPS.includes("C")) {
     await open(page, "https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan/");
     await page.evaluate(defineC);
+    let stuck = false;
     for (let i = 0; i < 12; i++) {
       const t0 = Date.now(); let last;
-      while (Date.now() - t0 < 30000) { last = await page.evaluate(({ T, U }) => window.runFS(15, T, U), arg); console.log("C", JSON.stringify(last)); if (last.need < 3) break; }
-      if (last && last.need === 0) break;
+      while (Date.now() - t0 < 30000) { last = await page.evaluate(({ T, U }) => window.runFS(15, T, U), arg); console.log("C", JSON.stringify(last)); stuck = last.need > 0 && !last.ok && !last.miss; if (stuck || last.need < 3) break; }
+      if (stuck || (last && last.need === 0)) break;
     }
   }
 } catch (e) { console.error("GAGAL:", e.message); failed = true; }

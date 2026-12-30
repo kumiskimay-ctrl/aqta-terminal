@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { UnifiedChip, useUnifiedSignals } from "@/components/signal/Unified";
+import { unifiedRank } from "@/lib/signal";
 import { friendlyError } from "@/lib/clientError";
 import Link from "next/link";
 import { DataTable, Kpi, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
@@ -45,8 +47,10 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
   };
   const EVID = { signifikan: ["Terbukti", "bg-up/15 text-up border-up/40"], indikatif: ["Indikatif", "bg-tick/10 text-tick border-tick/30"], "tidak-ada": ["Belum ada bukti", "bg-raised text-fg-dim border-line"] } as const;
   const lean = (r: DecisionRow) => (r.decision === "WAIT" ? (Math.abs(r.composite) < 0.1 ? "Netral" : r.composite > 0 ? "Condong naik" : "Condong turun") : r.decision === "LONG" ? "Beli (LONG)" : "Jual (SHORT)");
+  const uni = useUnifiedSignals((scan?.rows ?? []).map((r) => r.coin));
   const scanCols: Column<DecisionRow>[] = [
     { key: "coin", label: "Koin", value: (r) => r.coin, render: (r) => <span className="font-semibold">{r.coin}</span>, sticky: true },
+    { key: "uni", label: "Verdict terpadu", value: (r) => unifiedRank(uni.map[r.coin]), render: (r) => <UnifiedChip row={uni.map[r.coin]} loading={uni.loading} failed={uni.failed.has(r.coin)} /> },
     { key: "tech", label: "Arah teknikal", value: (r) => tech[r.coin]?.by[style].score ?? -999, render: (r) => { const t = tech[r.coin]; if (!t) return <span className="text-fg-faint">–</span>; const v = t.by[style]; return <div><span className={`font-medium ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias === "Naik" ? "↗ Bull" : v.bias === "Turun" ? "↘ Bear" : "→ Sideways"}</span><div className="mt-0.5"><SignalChip id={v.signal.id} label={v.signal.label} /></div></div>; } },
     { key: "zone", label: "Zona masuk", align: "right", value: (r) => tech[r.coin]?.plans[style].entryLo ?? 0, render: (r) => { const l = tech[r.coin]?.plans[style]; return l ? <span className="font-mono text-tick">{priceFmt(l.entryLo)} – {priceFmt(l.entryHi)}{!l.ready && <span className="ml-1 text-[10.5px] text-fg-faint">pantau</span>}</span> : <span className="text-fg-faint">–</span>; }, hideMobile: true },
     { key: "sl", label: "Stop", align: "right", value: (r) => tech[r.coin]?.plans[style].stop ?? 0, render: (r) => { const l = tech[r.coin]?.plans[style]; return l ? <span className="font-mono text-down">{priceFmt(l.stop)}</span> : <span className="text-fg-faint">–</span>; }, hideMobile: true },
@@ -229,7 +233,7 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
             <Kpi label="Indikatif" value={n("indikatif")} accent="text-tick" sub="positif, belum signifikan" />
           </div>;
         })()}
-        {scan && <DataTable rows={scan.rows} columns={scanCols} rowKey={(r) => r.coin} onSelect={(r) => setCoin(r.coin)} initialSort={{ key: "tech", dir: -1 }} />}
+        {scan && <DataTable rows={scan.rows} columns={scanCols} rowKey={(r) => r.coin} onSelect={(r) => setCoin(r.coin)} initialSort={{ key: "uni", dir: -1 }} />}
         {scan && scan.failed.length > 0 && <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Gagal dimuat: {scan.failed.join(", ")}</p>}
       </Panel>
     </div>

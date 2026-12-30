@@ -6,6 +6,7 @@ import { whaleVerdict } from "./whaleIntel";
 import { loadMarkets } from "./markets";
 import { fearGreedLatest } from "./fearGreed";
 import { quantDecision, type QuantDecision } from "./quant/decision";
+import { toUnifiedRow, type UnifiedRow } from "@/lib/signal";
 
 export interface ConsensusPayload {
   coin: string;
@@ -19,10 +20,42 @@ export interface ConsensusPayload {
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "gagal");
 
-/** Menjalankan kedua mesin (cache yang sama dengan halaman masing-masing) lalu memadukan hasilnya dengan aturan deterministik. */
+const normCoin = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/USDT$/, "");
+
+/**
+ * Verdict terpadu satu koin, disimpan 5 menit. Kartu satu koin, papan sinyal, scanner, dan tabel quant membaca entri yang SAMA,
+ * jadi angkanya tidak mungkin berbeda antar layar.
+ */
 export async function coinConsensus(coinIn: string): Promise<ConsensusPayload> {
-  const coin = coinIn.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/USDT$/, "");
+  const coin = normCoin(coinIn);
   if (!/^[A-Z0-9]{1,15}$/.test(coin)) throw new Error("Koin tidak valid");
+  return (await cached(`consensus:${coin}`, 5 * 60_000, () => buildCoinConsensus(coin))).value;
+}
+
+/** Sinyal terpadu banyak koin sekaligus (untuk tabel). Maksimal 4 koin dihitung bersamaan dan dibatasi waktu; sisanya dikembalikan sebagai `pending` dan terisi pada pemanggilan berikutnya. */
+export async function unifiedRows(coinsIn: string[], budgetMs = 40_000): Promise<{ rows: UnifiedRow[]; pending: string[]; failed: string[] }> {
+  const coins = [...new Set(coinsIn.map(normCoin).filter((c) => /^[A-Z0-9]{1,15}$/.test(c)))].slice(0, 24);
+  const rows: UnifiedRow[] = [], pending: string[] = [], failed: string[] = [];
+  const deadline = Date.now() + budgetMs;
+  let i = 0;
+  const worker = async () => {
+    while (i < coins.length) {
+      const c = coins[i++];
+      if (Date.now() > deadline) { pending.push(c); continue; }
+      try {
+        const p = await Promise.race([coinConsensus(c), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 25_000))]);
+        rows.push(toUnifiedRow(c, p.price, p.at, p.consensus));
+      } catch {
+        failed.push(c);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return { rows, pending, failed };
+}
+
+/** Menjalankan kedua mesin (cache yang sama dengan halaman masing-masing) lalu memadukan hasilnya dengan aturan deterministik. */
+async function buildCoinConsensus(coin: string): Promise<ConsensusPayload> {
   const [ta, qd] = await Promise.allSettled([cached(`analyst:analyze:${coin}`, 45_000, () => analyzeCoin(coin)), quantDecision(coin)]);
   const timeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
   const [intel, mk, fng, wv] = await Promise.allSettled([loadIntel(), cached("markets-ctx", 90_000, () => loadMarkets()), fearGreedLatest(), timeout(whaleVerdict(coin, null), 7_000)]);

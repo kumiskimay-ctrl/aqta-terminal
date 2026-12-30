@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { clashesWithUnified } from "@/lib/signal";
 import { useEffect, useState } from "react";
 import { Notice, Panel, Pills, freshness, useApi } from "@/components/ui";
 import { price, timeWib } from "@/lib/format";
@@ -59,8 +60,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
   const { data: planData } = useApi<PlanData>(`/api/plan?m=crypto&s=${encodeURIComponent(coin)}`, 300_000);
   const finalDir = cons?.consensus.final ?? null;
   const planSig = planData?.plan.signal.id ?? null;
-  const planClash =
-    finalDir && planSig && ((["beli", "beli-kecil"].includes(planSig) && finalDir !== "LONG") || ((planSig === "jual" || planSig === "hindari") && finalDir === "LONG"));
+  const planClash = clashesWithUnified(finalDir, planSig);
 
   const paperHref =
     data?.levels && data.decision !== "WAIT"

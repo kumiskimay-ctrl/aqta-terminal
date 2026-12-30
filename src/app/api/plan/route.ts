@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logAndSanitize } from "@/lib/apiError";
-import { buildPlan, type Plan } from "@/lib/plan/engine";
+import { buildPlan, STYLES, type Plan } from "@/lib/plan/engine";
+import { coinConsensus } from "@/server/consensus";
 import { idxRound } from "@/lib/plan/idx";
 import { readyPanel } from "@/server/factorData";
 import { loadBarang } from "@/server/barangData";
@@ -56,7 +57,10 @@ export async function GET(req: NextRequest) {
       const c = (await okxCandles(s, "1D", 3)).sort((a, b) => a.time - b.time);
       const ctx = await cryptoContext(s, c, true);
       const lg = coinLong(s, (await peek<MarketRow[]>(MARKETS_KEY).catch(() => null))?.value ?? null);
-      const plan = buildPlan(c.map((x) => ({ t: x.time, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume })), { canShort: true, tilts: [...ctx.tilts, ...lg.tilts], notes: [...ctx.notes, ...lg.notes], vetoes: ctx.vetoes, liquidity: avgValue(c.map((x) => ({ c: 1, v: x.volume }))) });
+      // Sinyal beli hanya boleh keluar bila verdict terpadu (teknikal + quant + keadaan sekitar) juga LONG; kalau tidak, ditahan jadi "tunggu".
+      const uni = await withTimeout(coinConsensus(s).then((p) => p.consensus), 15_000, null).catch(() => null);
+      const uniVeto = uni && uni.final !== "LONG" ? [{ text: `verdict terpadu ${uni.final}${uni.final === "WAIT" && uni.lean !== "WAIT" ? ` (condong ${uni.lean === "LONG" ? "naik" : "turun"})` : ""}, belum searah untuk membeli`, styles: STYLES }] : [];
+      const plan = buildPlan(c.map((x) => ({ t: x.time, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume })), { canShort: true, tilts: [...ctx.tilts, ...lg.tilts], notes: [...ctx.notes, ...lg.notes], vetoes: [...ctx.vetoes, ...uniVeto], liquidity: avgValue(c.map((x) => ({ c: 1, v: x.volume }))) });
       if (!plan) throw new Error("riwayat harga belum cukup");
       return { name: null, sector: null, plan };
     });

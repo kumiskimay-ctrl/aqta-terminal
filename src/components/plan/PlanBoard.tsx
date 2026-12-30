@@ -9,6 +9,8 @@ import type { BoardData } from "@/app/api/plan/board/route";
 import { PlanBacktest } from "./PlanBacktest";
 import { PlanCard } from "./PlanCard";
 import { SignalChip, StyleTabs, priceFmt } from "./shared";
+import { UnifiedChip, useUnifiedSignals } from "@/components/signal/Unified";
+import { clashesWithUnified } from "@/lib/signal";
 
 type Market = "stock" | "crypto";
 type Filter = "all" | "buy" | "wait" | "avoid";
@@ -42,6 +44,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
   const [sel, setSel] = useState<string | null>(null);
   const { data, error } = useApi<BoardData & { status?: string; progress?: unknown }>(`/api/plan/board?m=${market}`, 300_000);
   const building = data?.status === "building";
+  const uni = useUnifiedSignals(market === "crypto" ? (data?.rows ?? []).map((r) => r.symbol) : []);
   const rows = useMemo(() => {
     const t = q.trim().toUpperCase();
     return (data?.rows ?? []).filter((r) => FILTER[filter](view(r, style).signal.id)).filter((r) => !t || r.symbol.includes(t) || (r.sector ?? "").toUpperCase().includes(t)).sort((x, y) => view(y, style).score - view(x, style).score);
@@ -73,7 +76,7 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
         {data && !building && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-[13px]">
-              <thead className="text-[11.5px] text-fg-faint"><tr>{["", market === "stock" ? "Saham" : "Koin", "Sinyal", "Outlook", ...(style === "panjang" ? ["Fundamental"] : []), "Harga", "Zona masuk", "Stop", "Target 1", "Untung:rugi"].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+              <thead className="text-[11.5px] text-fg-faint"><tr>{["", market === "stock" ? "Saham" : "Koin", ...(market === "crypto" ? ["Verdict terpadu"] : []), market === "crypto" ? "Sinyal grafik" : "Sinyal", "Outlook", ...(style === "panjang" ? ["Fundamental"] : []), "Harga", "Zona masuk", "Stop", "Target 1", "Untung:rugi"].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-line/60">
                 {rows.map((r, i) => {
                   const l = r.plans[style], v = view(r, style);
@@ -81,7 +84,8 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
                     <tr key={r.symbol} onClick={() => (onSelect ? onSelect(r.symbol) : setSel(r.symbol))} className={`cursor-pointer hover:bg-raised/40 ${sel === r.symbol ? "bg-tick/10" : ""}`}>
                       <td className="px-3 py-2 font-mono text-[11px] text-fg-faint">{i + 1}</td>
                       <td className="px-3 py-2"><div className="flex items-center gap-1.5 font-semibold">{r.symbol}{r.warns > 0 && <span title={r.warnText ?? ""} className="rounded bg-warn/15 px-1 text-[10px] font-semibold text-warn">⚠ {r.warns}</span>}</div>{r.sector && <div className="max-w-[10rem] truncate text-[11px] text-fg-faint">{r.sector}</div>}</td>
-                      <td className="px-3 py-2"><SignalChip id={v.signal.id} label={v.signal.label} /></td>
+                      {market === "crypto" && <td className="px-3 py-2"><UnifiedChip row={uni.map[r.symbol]} loading={uni.loading} failed={uni.failed.has(r.symbol)} /></td>}
+                      <td className="px-3 py-2"><SignalChip id={v.signal.id} label={v.signal.label} />{market === "crypto" && clashesWithUnified(uni.map[r.symbol]?.final, v.signal.id) && <div className="mt-0.5 text-[10.5px] text-warn" title="Grafik harian saja belum menimbang statistik, whale, dan makro. Ikuti verdict terpadu.">beda dengan verdict</div>}</td>
                       <td className="px-3 py-2"><div className={`text-[12.5px] font-medium ${v.bias === "Naik" ? "text-up" : v.bias === "Turun" ? "text-down" : "text-warn"}`}>{v.bias === "Naik" ? "Bull" : v.bias === "Turun" ? "Bear" : "Sideways"} <span className="font-normal text-fg-faint">· {v.confidence.toLowerCase()}</span></div><div className="mt-1 h-1 w-24 rounded-full bg-raised"><div className={`h-1 rounded-full ${v.score >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.min(100, Math.abs(v.score))}%` }} /></div></td>
                       {style === "panjang" && <td className="px-3 py-2 text-[11.5px] text-fg-dim">{factsText(r, market)}</td>}
                       <td className="px-3 py-2 font-mono">{priceFmt(r.price)}</td>
@@ -92,13 +96,13 @@ export function PlanBoard({ initialMarket = "stock", lockMarket = false, onOpenS
                     </tr>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-fg-faint">Tidak ada yang cocok dengan filter ini.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={11} className="px-3 py-6 text-center text-fg-faint">Tidak ada yang cocok dengan filter ini.</td></tr>}
               </tbody>
             </table>
           </div>
         )}
       </Panel>
-      {data && <p className="px-1 text-[11.5px] leading-snug text-fg-faint">{data.note} Klik baris untuk rencana lengkap{market === "stock" && onOpenStock && sel ? "" : ""}. Bukan saran investasi.</p>}
+      {data && <p className="px-1 text-[11.5px] leading-snug text-fg-faint">{data.note} {market === "crypto" && " Verdict terpadu (teknikal + quant + keadaan sekitar) adalah acuan utama; Sinyal grafik hanya membaca grafik harian."} Klik baris untuk rencana lengkap{market === "stock" && onOpenStock && sel ? "" : ""}. Bukan saran investasi.</p>}
       {market === "stock" && onOpenStock && sel && <div><button className="btn" onClick={() => onOpenStock(sel)}>Buka semua analisis {sel}</button></div>}
       <PlanBacktest market={market} />
     </div>

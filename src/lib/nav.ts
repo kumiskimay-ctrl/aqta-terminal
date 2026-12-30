@@ -169,7 +169,7 @@ export const NAV: NavCategory[] = [
     id: "ai",
     label: "AI & Sinyal",
     icon: BrainCircuit,
-    desc: "Ringkasan dan sinyal otomatis dari AI dan model kuantitatif.",
+    desc: "Satu sinyal terpadu per koin (teknikal + statistik + keadaan pasar). Semua layar menampilkan jawaban yang sama.",
     entries: [
       L("ai-analyst", "AI Analyst", "/analyst?tab=analyst", Brain, "Verdict LONG/SHORT/WAIT per koin: teknikal dan bukti statistik dalam satu halaman"),
       L("ai-scanner", "Signal Scanner", "/analyst?tab=scanner", Crosshair, "Scanner semua pair"),

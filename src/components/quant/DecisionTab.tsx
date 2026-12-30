@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { friendlyError } from "@/lib/clientError";
 import Link from "next/link";
-import { DataTable, Kpi, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
+import { DataTable, Notice, Panel, Pills, freshness, useApi, type Column } from "@/components/ui";
 import type { DecisionRow, QuantDecision } from "@/server/quant/decision";
+import type { VolAnalysis } from "@/server/quant/vol";
 import { ConsensusCard } from "@/components/analyst/ConsensusCard";
 import { Stat, day, f2, fin, pc, pcPlain, tone } from "./fmt";
 
@@ -178,15 +179,10 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
             <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Hasil sinyal historis yang SUDAH selesai (bobot faktor waktu itu hanya memakai data sebelum sinyal). Win-rate disusutkan ke 50% sesuai sampel efektif (n/horizon) untuk menahan optimisme akibat seleksi. {d.disclaimer}</p>
           </Panel>
           <Panel title="Rezim pasar">
-            <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-              <Kpi wrap label="Volatilitas" value={d.regime.regime} sub={`lebih tinggi dari ${pc(d.regime.percentile, 0)} hari-hari sebelumnya`} />
-              <Kpi wrap label="Perkiraan volatilitas 5 hari (setahun)" value={pc(d.regime.forecast.d5, 0)} sub={`realisasi 30 hari terakhir ${pc(d.regime.realized.v30, 0)}`} />
-              <Kpi wrap label="Karakter pasar" value={d.regime.trend.label} sub={d.regime.trend.label === "trending" ? "arah harga cenderung berlanjut" : d.regime.trend.label === "mean-reverting" ? "harga cenderung berbalik ke rata-rata" : "arah harga tidak konsisten"} />
-              <Kpi wrap label="Rentang gerak 5 hari vs 50 hari" value={f2(d.regime.atrRatio)} sub={d.regime.expansion ? "melebar (ekspansi)" : "normal"} />
-            </div>
+            <RegimeCards r={d.regime} />
             <div className="border-t border-line/70 px-4 py-3 text-[12px]">
-              <p><b>Cocok:</b> {d.regime.recommended.join(" · ")}</p>
-              {d.regime.avoid.length > 0 && <p className="mt-1"><b>Hindari:</b> {d.regime.avoid.join(" · ")}</p>}
+              <p className="leading-relaxed"><b>Cocok:</b> {d.regime.recommended.join(" · ")}</p>
+              {d.regime.avoid.length > 0 && <p className="mt-1 leading-relaxed"><b>Hindari:</b> {d.regime.avoid.join(" · ")}</p>}
               {d.technical && <p className="mt-2 text-fg-dim">Pembanding teknikal intraday (15m–1d): {d.technical.decision} · keyakinan {d.technical.confidence ?? "–"} · validitas {d.technical.validity}</p>}
             </div>
           </Panel>
@@ -212,6 +208,55 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
         {scan && <DataTable rows={scan.rows} columns={scanCols} rowKey={(r) => r.coin} onSelect={(r) => setCoin(r.coin)} initialSort={{ key: "conf", dir: -1 }} />}
         {scan && scan.failed.length > 0 && <p className="border-t border-line/70 px-4 py-2 text-[11px] text-fg-dim">Gagal dimuat: {scan.failed.join(", ")}</p>}
       </Panel>
+    </div>
+  );
+}
+
+
+const VOL_TONE: Record<string, { word: string; cls: string; bar: string }> = {
+  rendah: { word: "Rendah", cls: "text-up", bar: "bg-up" },
+  normal: { word: "Normal", cls: "text-fg", bar: "bg-tick" },
+  tinggi: { word: "Tinggi", cls: "text-warn", bar: "bg-warn" },
+  ekstrem: { word: "Ekstrem", cls: "text-down", bar: "bg-down" },
+};
+const CHAR: Record<string, { word: string; hint: string }> = {
+  trending: { word: "Cenderung searah", hint: "Arah harga cenderung berlanjut, tren lebih mudah diikuti." },
+  "mean-reverting": { word: "Cenderung berbalik", hint: "Harga cenderung kembali ke rata-rata setelah bergerak jauh." },
+  "acak/campuran": { word: "Acak, tanpa arah jelas", hint: "Arah harga tidak konsisten, sulit diikuti tren." },
+};
+
+/** Empat kartu rezim pasar. Teks dibiarkan turun baris di spasi (tidak dipotong di tengah kata), persentil ditampilkan sebagai batang. */
+function RegimeCards({ r }: { r: VolAnalysis }) {
+  const vol = VOL_TONE[r.regime] ?? VOL_TONE.normal;
+  const ch = CHAR[r.trend.label] ?? CHAR["acak/campuran"];
+  const pctl = Math.min(100, Math.max(0, r.percentile * 100));
+  const card = "flex min-w-0 flex-col rounded-2xl border border-line/60 bg-raised/40 p-4";
+  const lab = "text-[12px] font-medium leading-snug text-fg-dim";
+  const val = "mt-2 text-[22px] font-bold leading-tight tracking-tight [overflow-wrap:normal] [word-break:normal]";
+  const sub = "mt-2 text-[12.5px] leading-snug text-fg-dim";
+  return (
+    <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={card}>
+        <p className={lab}>Volatilitas</p>
+        <p className={`${val} ${vol.cls}`}>{vol.word}</p>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line/60" role="img" aria-label={`Lebih tinggi dari ${pctl.toFixed(0)} persen hari sebelumnya`}><div className={`h-full rounded-full ${vol.bar}`} style={{ width: `${pctl}%` }} /></div>
+        <p className={sub}>Lebih tinggi dari {pctl.toFixed(0)}% hari-hari sebelumnya</p>
+      </div>
+      <div className={card}>
+        <p className={lab}>Perkiraan volatilitas 5 hari ke depan (setahun)</p>
+        <p className={`${val} font-mono tabular-nums`}>{pc(r.forecast.d5, 0)}</p>
+        <p className={sub}>Realisasi 30 hari terakhir {pc(r.realized.v30, 0)}</p>
+      </div>
+      <div className={card}>
+        <p className={lab}>Karakter pasar</p>
+        <p className={val}>{ch.word}</p>
+        <p className={sub}>{ch.hint}</p>
+      </div>
+      <div className={card}>
+        <p className={lab}>Rentang gerak 5 hari dibanding 50 hari</p>
+        <p className={`${val} font-mono tabular-nums`}>{f2(r.atrRatio)}×</p>
+        <p className={sub}>{r.expansion ? "Melebar (ekspansi): gerakan harian makin besar" : "Normal: tidak ada pelebaran yang menonjol"}</p>
+      </div>
     </div>
   );
 }

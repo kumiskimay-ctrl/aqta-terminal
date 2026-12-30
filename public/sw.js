@@ -16,5 +16,5 @@ self.addEventListener("notificationclick", (event) => {
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: "AQUANT CORE", body: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(d.title || "AQUANT CORE", { body: d.body || "", tag: d.tag || "aqta", silent: true, icon: "/logo-mark.png", badge: "/logo-mark.png", data: { url: d.url || "/" } }));
+  event.waitUntil(self.registration.showNotification(d.title || "AQUANT CORE", { body: d.body || "", tag: d.tag || "aqta", silent: true, icon: "/notif-icon.png", badge: "/notif-badge.png", data: { url: d.url || "/" } }));
 });

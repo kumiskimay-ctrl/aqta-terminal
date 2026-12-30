@@ -37,18 +37,28 @@ export async function grantDays(email: string, days: number): Promise<number> {
 
 /** Cache per proses agar tidak memanggil Redis di setiap permintaan. */
 const cache = new Map<string, { until: number; at: number }>();
+/** Berapa lama hasil cek status bayar dipakai ulang per proses. Aktif: 10 menit. Belum aktif: 20 detik (cukup cepat untuk terasa setelah bayar, cukup jarang agar ribuan pengguna gratis tidak membanjiri Redis). */
+export const POS_TTL_MS = 600_000;
+export const NEG_TTL_MS = 20_000;
+export const accessFresh = (hit: { until: number; at: number } | undefined, now: number): boolean =>
+  !!hit && now - hit.at < (hit.until > now ? POS_TTL_MS : NEG_TTL_MS);
+
+const inflight = new Map<string, Promise<number>>();
+
 /** "unknown" = status bayar tidak bisa dipastikan (Redis gagal dan belum pernah dicek di instance ini). Jangan dianggap aktif. */
 export async function accessState(email: string): Promise<"yes" | "no" | "unknown"> {
   if (isAdmin(email)) return "yes";
   const k = email.toLowerCase();
   const now = Date.now();
   const hit = cache.get(k);
-  // Aktif: cek ulang tiap 10 menit. Belum aktif: tiap 5 detik supaya pembayaran cepat terasa.
-  if (hit && now - hit.at < (hit.until > now ? 600_000 : 5_000)) return hit.until > now ? "yes" : "no";
+  if (accessFresh(hit, now)) return hit!.until > now ? "yes" : "no";
   try {
-    const until = await paidUntil(email);
+    // Permintaan bersamaan dari akun yang sama (satu halaman memicu belasan API) berbagi satu pembacaan Redis.
+    let p = inflight.get(k);
+    if (!p) { p = paidUntil(email).finally(() => inflight.delete(k)); inflight.set(k, p); }
+    const until = await p;
     if (cache.size > 5000) cache.clear();
-    cache.set(k, { until, at: now });
+    cache.set(k, { until, at: Date.now() });
     return until > now ? "yes" : "no";
   } catch {
     // Redis sakit: pelanggan yang statusnya pernah diketahui tetap dilayani sampai masa berlakunya; yang tidak diketahui tidak diloloskan.

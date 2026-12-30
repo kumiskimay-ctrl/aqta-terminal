@@ -11,6 +11,8 @@ export interface Pos {
   sl: number | null;
   tp: number | null;
   t: number;
+  /** Waktu terakhir SL/TP diubah (ms, naik terus). Dipakai agar perubahan SL/TP tidak tertimpa salinan akun lain. */
+  su?: number;
 }
 export interface Closed {
   id: number;
@@ -51,8 +53,23 @@ export function mergeAcct(a: Acct, b: Acct): Acct {
   for (const h of [...a.history, ...b.history]) if (!byId.has(h.id)) byId.set(h.id, h);
   const history = [...byId.values()].sort((x, y) => y.tClose - x.tClose).slice(0, MAX_HISTORY);
   const closedIds = new Set(history.map((h) => h.id));
-  return { start: newer.start, cash: newer.cash, positions: newer.positions.filter((p) => !closedIds.has(p.id)), history, rev: Math.max(a.rev ?? 0, b.rev ?? 0) };
+  const other = newer === a ? b : a;
+  const otherPos = new Map(other.positions.map((p) => [p.id, p]));
+  // SL/TP tidak mengubah saldo, jadi digabung per posisi: yang terakhir diubah menang, apa pun salinan akun mana yang lebih baru.
+  const positions = newer.positions
+    .filter((p) => !closedIds.has(p.id))
+    .map((p) => {
+      const o = otherPos.get(p.id);
+      return o && (o.su ?? 0) > (p.su ?? 0) ? { ...p, sl: o.sl, tp: o.tp, su: o.su } : p;
+    });
+  return { start: newer.start, cash: newer.cash, positions, history, rev: Math.max(a.rev ?? 0, b.rev ?? 0) };
 }
+
+/** Ubah SL/TP satu posisi dan catat waktunya (selalu lebih besar dari sebelumnya, walau jam perangkat mundur). */
+export const withSlTp = (p: Pos, sl: number | null, tp: number | null): Pos => ({ ...p, sl, tp, su: Math.max(Date.now(), (p.su ?? 0) + 1) });
+
+/** Nilai rev berikutnya: selalu naik, walau jam perangkat lebih lambat dari salinan akun yang sudah ada. */
+export const nextRev = (rev?: number): number => Math.max(Date.now(), (rev ?? 0) + 1);
 
 const COIN = /^[A-Z0-9]{1,15}$/;
 function cleanPos(x: unknown): Pos | null {
@@ -60,7 +77,7 @@ function cleanPos(x: unknown): Pos | null {
   if (!o || typeof o !== "object") return null;
   if (!fin(o.id) || typeof o.coin !== "string" || !COIN.test(o.coin) || (o.side !== "LONG" && o.side !== "SHORT")) return null;
   if (![o.qty, o.entry, o.lev, o.margin, o.feeOpen, o.t].every(fin)) return null;
-  return { id: o.id, coin: o.coin, side: o.side, qty: o.qty as number, entry: o.entry as number, lev: o.lev as number, margin: o.margin as number, feeOpen: o.feeOpen as number, sl: fin(o.sl) ? o.sl : null, tp: fin(o.tp) ? o.tp : null, t: o.t as number };
+  return { id: o.id, coin: o.coin, side: o.side, qty: o.qty as number, entry: o.entry as number, lev: o.lev as number, margin: o.margin as number, feeOpen: o.feeOpen as number, sl: fin(o.sl) ? o.sl : null, tp: fin(o.tp) ? o.tp : null, t: o.t as number, su: optNum(o.su) };
 }
 function cleanClosed(x: unknown): Closed | null {
   const o = x as Partial<Closed> | null;

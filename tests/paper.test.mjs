@@ -32,3 +32,27 @@ test("harga likuidasi dan statistik", () => {
   assert.equal(s.n, 2);
   assert.equal(s.winRate, 50);
 });
+
+const pos = (over = {}) => ({ id: 7, coin: "DOGE", side: "SHORT", qty: 100, entry: 0.02, lev: 5, margin: 400, feeOpen: 0.1, sl: 0.0225, tp: 0.0103, t: 1, ...over });
+
+test("merge: SL yang baru diubah tidak tertimpa salinan akun yang rev-nya lebih baru", async () => {
+  const { withSlTp } = await import("../src/lib/paper.ts");
+  const edited = { ...DEFAULT_ACCT, positions: [withSlTp(pos(), 0.024, 0.0103)], rev: 100 };
+  const stale = { ...DEFAULT_ACCT, positions: [pos()], rev: 900 }; // perangkat lain, jam lebih maju, SL lama
+  for (const m of [mergeAcct(edited, stale), mergeAcct(stale, edited)]) assert.equal(m.positions[0].sl, 0.024);
+});
+
+test("merge: riwayat tetap utuh saat SL digabung", () => {
+  const a = { ...DEFAULT_ACCT, positions: [pos()], history: [h(1), h(2)], rev: 5 };
+  const b = { ...DEFAULT_ACCT, positions: [pos({ sl: 0.03, su: 50 })], history: [h(3)], rev: 9 };
+  const m = mergeAcct(a, b);
+  assert.equal(m.history.length, 3);
+  assert.equal(m.positions[0].sl, 0.03);
+});
+
+test("nextRev selalu naik walau jam mundur dan su dipertahankan oleh cleanAcct", async () => {
+  const { nextRev, withSlTp } = await import("../src/lib/paper.ts");
+  assert.ok(nextRev(Date.now() + 1e9) > Date.now() + 1e9);
+  const c = cleanAcct({ ...DEFAULT_ACCT, positions: [withSlTp(pos(), 0.02, null)] });
+  assert.ok(c.positions[0].su > 0);
+});

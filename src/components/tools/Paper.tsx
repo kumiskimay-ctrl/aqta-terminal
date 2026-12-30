@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, useApi, type Column } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
-import { DEFAULT_ACCT, MAX_HISTORY, cleanAcct, historyStats, liqPrice, mergeAcct, px, tidyPrice, type Acct, type Closed, type Pos } from "@/lib/paper";
+import { DEFAULT_ACCT, MAX_HISTORY, cleanAcct, historyStats, liqPrice, mergeAcct, nextRev, px, tidyPrice, withSlTp, type Acct, type Closed, type Pos } from "@/lib/paper";
 import { Field, SideToggle, money, num, toneOf } from "./shared";
 
 const FEE = 0.0005;
@@ -15,7 +15,7 @@ const unreal = (p: Pos, price: number) => dir(p) * (price - p.entry) * p.qty;
 /** Untung/rugi bersih bila posisi ditutup di harga tertentu (sudah termasuk fee buka dan tutup). */
 const pnlAt = (p: Pos, price: number) => unreal(p, price) - p.qty * price * FEE - p.feeOpen;
 
-const sameAcct = (a: Acct, b: Acct) => (a.rev ?? 0) === (b.rev ?? 0) && a.cash === b.cash && a.history.length === b.history.length && a.positions.length === b.positions.length;
+const sameAcct = (a: Acct, b: Acct) => (a.rev ?? 0) === (b.rev ?? 0) && a.cash === b.cash && a.history.length === b.history.length && a.positions.length === b.positions.length && a.positions.every((p, i) => p.sl === b.positions[i]?.sl && p.tp === b.positions[i]?.tp);
 
 function downloadCsv(rows: Closed[]) {
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
@@ -39,7 +39,7 @@ type Sync = "cek" | "akun" | "lokal";
 export function Paper({ init }: { init: { coin?: string; side?: string; sl?: string; tp?: string } }) {
   const [acct, setRaw] = useLocal<Acct>("aqta:paper:v1", DEFAULT_ACCT);
   /** Semua perubahan lewat sini agar rev (waktu ubah) tercatat; pembaruan tanpa perubahan tidak menaikkan rev. */
-  const setAcct = useCallback((fn: (a: Acct) => Acct) => setRaw((a) => { const n = fn(a); return n === a ? a : { ...n, rev: Date.now() }; }), [setRaw]);
+  const setAcct = useCallback((fn: (a: Acct) => Acct) => setRaw((a) => { const n = fn(a); return n === a ? a : { ...n, rev: nextRev(a.rev) }; }), [setRaw]);
 
   const [f, setF] = useState({ coin: init.coin ?? "BTC", side: (init.side === "SHORT" ? "SHORT" : "LONG") as "LONG" | "SHORT", margin: "500", lev: "5", sl: tidyPrice(init.sl), tp: tidyPrice(init.tp) });
   const [msg, setMsg] = useState<string | null>(null);
@@ -51,10 +51,10 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
   const acctRef = useRef(acct);
   acctRef.current = acct;
 
-  // Sinkron dengan akun pengguna: ambil sekali, gabungkan (riwayat selalu digabung, tidak ditimpa), lalu simpan tiap ada perubahan.
+  // Sinkron dengan akun pengguna: ambil saat dibuka, lalu tiap tab dibuka kembali dan tiap menit; gabungkan (riwayat selalu digabung, tidak ditimpa), lalu simpan tiap ada perubahan.
   useEffect(() => {
     let off = false;
-    (async () => {
+    const pull = async () => {
       try {
         const r = await fetch("/api/me/paper", { cache: "no-store" });
         if (!r.ok) throw new Error("x");
@@ -67,8 +67,12 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
       } catch {
         if (!off) setSync("lokal");
       }
-    })();
-    return () => { off = true; };
+    };
+    void pull();
+    const onVisible = () => { if (document.visibilityState === "visible") void pull(); };
+    document.addEventListener("visibilitychange", onVisible);
+    const id = setInterval(() => { if (!document.hidden) void pull(); }, 60_000);
+    return () => { off = true; clearInterval(id); document.removeEventListener("visibilitychange", onVisible); };
   }, [setRaw]);
 
   const histLen = acct.history.length;
@@ -196,7 +200,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
     const ref = prices[p.coin] ?? p.entry;
     if (sl != null && (p.side === "LONG" ? sl >= ref : sl <= ref)) return say(`Stop loss harus ${p.side === "LONG" ? "di bawah" : "di atas"} harga kini (${px(ref)}).`, true);
     if (tp != null && (p.side === "LONG" ? tp <= ref : tp >= ref)) return say(`Take profit harus ${p.side === "LONG" ? "di atas" : "di bawah"} harga kini (${px(ref)}).`, true);
-    setAcct((a) => ({ ...a, positions: a.positions.map((x) => (x.id === p.id ? { ...x, sl, tp } : x)) }));
+    setAcct((a) => ({ ...a, positions: a.positions.map((x) => (x.id === p.id ? withSlTp(x, sl, tp) : x)) }));
     setEd((e) => ({ ...e, sl: sl != null ? tidyPrice(sl) : "", tp: tp != null ? tidyPrice(tp) : "" }));
     say("Stop loss dan take profit disimpan.");
   };

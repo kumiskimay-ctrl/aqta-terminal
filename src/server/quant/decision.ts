@@ -8,7 +8,7 @@ import { prepAsset, PPY, type AssetData } from "./strategies";
 import { analyzeVol, type VolAnalysis } from "./vol";
 import { fitHmm2, type HmmFit } from "./hmm";
 import { kalmanTrend } from "./kalman";
-import { stressScale } from "./risk";
+import { expectedShortfall, stressScale } from "./risk";
 import { brierSkill, ece, effectiveFactors, posteriorEdge } from "./calibration";
 
 /**
@@ -61,6 +61,8 @@ export interface QuantDecision {
   levels: { entry: number; sl: number; tp: number[]; rr: number[]; slPct: number } | null;
   sizing: { riskPctEquity: number; positionPctEquity: number; kellyFull: number; kellyUsed: number; volCapPct: number; stressScale?: number; note: string } | null;
   /** HMM dua keadaan: peluang rezim bergejolak sekarang (filter causal). supported=false bila data tidak mendukung dua rezim. */
+  /** expected shortfall historis 5% (rata-rata return harian di 5% hari terburuk, negatif) dan VaR-nya */
+  tail?: { es5: number; es1: number } | null;
   hmm?: { supported: boolean; pStressNow: number; calmSigmaAnnPct: number; stressSigmaAnnPct: number; stressExpectedDays: number; calmShare: number } | null;
   /** validasi probabilitas di data uji kronologis (60/40 dengan purge): Brier skill > 0 berarti lebih baik dari tebakan dasar */
   validation?: { nTrain: number; nTest: number; brier: number; brierBase: number; skill: number; ece: number } | null;
@@ -369,7 +371,7 @@ async function compute(coin: string): Promise<QuantDecision> {
     const volCap = (0.2 / regime.forecast.d5) * 100;
     const stress = hmm?.supported ? stressScale(hmm.pStressNow) : 1;
     const posPct = Math.min(riskPct / levels.slPct * 100, volCap) * stress;
-    sizing = { riskPctEquity: riskPct, positionPctEquity: posPct, kellyFull: kelly, kellyUsed: used, volCapPct: volCap, stressScale: stress, note: (stress < 1 ? `Dikurangi ×${stress.toFixed(2)} karena HMM menilai peluang rezim bergejolak ${(hmm!.pStressNow * 100).toFixed(0)}%. ` : "") + evidenceLevel === "signifikan" ? "Risiko = ¼-Kelly dari batas bawah CI95 win-rate (1% ekuitas maks). Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun." : "Bukti INDIKATIF (belum signifikan): risiko dibatasi 0,25% ekuitas sebagai uji kecil. Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun." };
+    sizing = { riskPctEquity: riskPct, positionPctEquity: posPct, kellyFull: kelly, kellyUsed: used, volCapPct: volCap, stressScale: stress, note: (stress < 1 ? `Dikurangi ×${stress.toFixed(2)} karena HMM menilai peluang rezim bergejolak ${(hmm!.pStressNow * 100).toFixed(0)}%. ` : "") + (evidenceLevel === "signifikan" ? "Risiko = ¼-Kelly dari batas bawah CI95 win-rate (1% ekuitas maks). Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun." : "Bukti INDIKATIF (belum signifikan): risiko dibatasi 0,25% ekuitas sebagai uji kecil. Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun.") };
   }
 
   // redundansi: korelasi antar faktor aktif (jendela 730 hari) → jumlah faktor independen efektif
@@ -426,6 +428,7 @@ async function compute(coin: string): Promise<QuantDecision> {
     levels,
     sizing,
     hmm,
+    tail: (() => { const e5 = expectedShortfall(a.lr.slice(1), 0.05), e1 = expectedShortfall(a.lr.slice(1), 0.01); return e5 !== null && e1 !== null ? { es5: e5, es1: e1 } : null; })(),
     validation,
     redundancy,
     factors,

@@ -200,6 +200,7 @@ export function DecisionTab({ coin, setCoin, embedded = false }: { coin: string;
               {d.validation ? (
                 <Kpi label="Validasi probabilitas" value={`skill ${d.validation.skill >= 0 ? "+" : ""}${(d.validation.skill * 100).toFixed(1)}%`} accent={d.validation.skill > 0 ? "text-up" : "text-down"} sub={`Brier ${d.validation.brier.toFixed(3)} vs dasar ${d.validation.brierBase.toFixed(3)} · uji ${d.validation.nTest}`} />
               ) : null}
+              {d.tail ? <Kpi label="Rugi hari terburuk (ES)" value={pc(d.tail.es5, 1)} accent="text-down" sub={`rata-rata 5% hari terburuk · 1%: ${pc(d.tail.es1, 1)}`} /> : null}
               {d.redundancy ? <Kpi label="Faktor independen" value={`${d.redundancy.effective.toFixed(1)} / ${d.redundancy.active}`} sub="efektif / aktif (redundansi)" /> : null}
               {d.calibrated?.pEdge != null ? <Kpi label="P(edge > 0)" value={pc(d.calibrated.pEdge, 0)} sub="posterior Bayes, bukan p-value" /> : null}
             </div>

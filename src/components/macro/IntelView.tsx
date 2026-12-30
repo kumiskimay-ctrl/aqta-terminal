@@ -101,6 +101,59 @@ function InsightCard({ x }: { x: Insight }) {
   );
 }
 
+type Corr = IntelData["correlations"][number];
+type CorrCell = Corr["r30"];
+
+function corrVerdict(c: Corr): { text: string; tone: string } {
+  const x = c.r90 ?? c.r180 ?? c.r30;
+  if (!x) return { text: "Data belum cukup", tone: "text-fg-faint" };
+  if (!x.sig) return { text: "Belum ada hubungan yang jelas", tone: "text-fg-dim" };
+  const a = Math.abs(x.r);
+  const arah = x.r > 0 ? "searah" : "berlawanan";
+  if (a >= 0.5) return { text: `Cenderung kuat ${arah}`, tone: x.r > 0 ? "text-up" : "text-down" };
+  if (a >= 0.3) return { text: `Cenderung ${arah}`, tone: x.r > 0 ? "text-up" : "text-down" };
+  return { text: `Hubungan lemah, sedikit ${arah}`, tone: "text-fg-dim" };
+}
+
+/** Bar arah: pusat = 0, kanan = searah (hijau), kiri = berlawanan (merah). */
+function CorrBar({ label, x }: { label: string; x: CorrCell }) {
+  if (!x) return <div className="grid grid-cols-[3.2rem_1fr_3.2rem] items-center gap-2 text-[12px] text-fg-faint"><span>{label}</span><span className="h-1.5 rounded-full bg-raised/50" /><span className="text-right">–</span></div>;
+  const w = Math.min(Math.abs(x.r), 1) * 50;
+  return (
+    <div className={`grid grid-cols-[3.2rem_1fr_3.2rem] items-center gap-2 text-[12px] ${x.sig ? "" : "opacity-45"}`} title={`${x.n} hari data${x.sig ? "" : "; belum signifikan"}`}>
+      <span className="text-fg-dim">{label}</span>
+      <span className="relative h-1.5 rounded-full bg-raised/60">
+        <span className="absolute inset-y-[-2px] left-1/2 w-px bg-line" />
+        <span className={`absolute inset-y-0 rounded-full ${x.r >= 0 ? "bg-up" : "bg-down"}`} style={x.r >= 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }} />
+      </span>
+      <span className={`text-right font-mono tabular-nums ${x.sig ? "font-semibold text-fg" : "text-fg-dim"}`}>{x.r > 0 ? "+" : x.r < 0 ? "−" : ""}{Math.abs(x.r).toFixed(2)}</span>
+    </div>
+  );
+}
+
+function CorrCard({ c }: { c: Corr }) {
+  const v = corrVerdict(c);
+  const shift = c.r30 && c.r180 && c.r30.sig && Math.abs(c.r30.r - (c.r180?.r ?? 0)) > 0.4;
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line/60 bg-surface/60 p-4">
+      <div>
+        <p className="text-[14px] font-semibold">{c.pair.replace("-", " dan ")}</p>
+        <p className={`mt-0.5 text-[13px] font-medium ${v.tone}`}>{v.text}</p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <CorrBar label="30 hari" x={c.r30} />
+        <CorrBar label="90 hari" x={c.r90} />
+        <CorrBar label="180 hari" x={c.r180} />
+      </div>
+      <div className="mt-auto flex flex-col gap-1 text-[12px] leading-snug text-fg-dim">
+        <p>{c.lead ? `Satu pasar cenderung bergerak lebih dulu sehari sebelum yang lain (r ${r2(c.lead.c.r)}).` : "Tidak ada bukti satu pasar mendahului yang lain."}</p>
+        {shift && <p className="text-warn">Hubungan 30 hari jauh berbeda dari 180 hari: kemungkinan sedang berganti suasana.</p>}
+        {c.note && !shift && <p>{c.note}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** Intelijen lintas pasar: rezim tiap pasar, konfluensi, divergensi, korelasi yang diuji signifikansinya, kualitas data. */
 export function IntelView() {
   const { data, error } = useApi<IntelData>("/api/intel", 300_000);
@@ -136,18 +189,11 @@ export function IntelView() {
       </Panel>
 
       <Panel title="Seberapa searah antar pasar" meta="korelasi harian">
-        <div className="overflow-x-auto p-2">
-          <table className="w-full text-left text-[13px]">
-            <thead className="text-fg-faint"><tr>{["Pasangan", "30 hari", "90 hari", "180 hari", "Mendahului 1 hari", "Catatan"].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-line/70">
-              {data.correlations.map((c) => {
-                const cell = (x: typeof c.r30) => x ? <span className={x.sig ? "font-semibold text-fg" : "text-fg-faint"}>{r2(x.r)}{x.sig ? "" : " (tidak signifikan)"}<span className="text-fg-faint"> n={x.n}</span></span> : "–";
-                return <tr key={c.pair}><td className="px-2 py-1.5 font-medium">{c.pair}</td><td className="px-2 py-1.5 font-mono">{cell(c.r30)}</td><td className="px-2 py-1.5 font-mono">{cell(c.r90)}</td><td className="px-2 py-1.5 font-mono">{cell(c.r180)}</td><td className="px-2 py-1.5 font-mono text-fg-dim">{c.lead ? `r ${r2(c.lead.c.r)} (signifikan)` : "tidak ada bukti"}</td><td className="px-2 py-1.5 text-fg-dim">{c.note}</td></tr>;
-              })}
-              {!data.correlations.length && <tr><td colSpan={6} className="px-2 py-3 text-fg-dim">Riwayat harga belum cukup untuk menghitung korelasi.</td></tr>}
-            </tbody>
-          </table>
-          <p className="px-2 py-2 text-[12px] text-fg-faint">Angka mendekati +1 berarti dua pasar cenderung naik-turun bersama, mendekati −1 berarti berlawanan, dan mendekati 0 berarti tidak berkaitan. Angka yang ditandai “tidak signifikan” belum cukup kuat dijadikan acuan.</p>
+        <div className="p-4">
+          {data.correlations.length ? (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.correlations.map((c) => <CorrCard key={c.pair} c={c} />)}</div>
+          ) : <Notice>Riwayat harga belum cukup untuk menghitung korelasi.</Notice>}
+          <p className="mt-4 text-[12px] leading-relaxed text-fg-faint">Bar ke kanan berarti dua pasar cenderung naik-turun bersama, ke kiri berarti berlawanan, di tengah berarti tidak berkaitan. Bar yang redup belum cukup kuat dijadikan acuan. Korelasi bukan sebab-akibat.</p>
         </div>
       </Panel>
 

@@ -2,7 +2,23 @@ import { rGet, rSetEx } from "@/server/redis";
 import { breakerOpen, tripBreaker } from "@/server/breaker";
 
 /** Cache memori per proses: menahan panggilan ke API gratis agar tidak kena rate limit. */
-const store = new Map<string, { at: number; value: unknown }>();
+export const STORE_MAX = 800;
+/** Map dengan batas: bila penuh, entri yang paling lama ditulis dibuang. Tanpa ini, pencarian/alamat yang beragam menumpuk di instance yang hangat. */
+export class BoundedMap<V> extends Map<string, V> {
+  private readonly max: number;
+  constructor(max: number) { super(); this.max = max; }
+  override set(key: string, value: V): this {
+    if (super.has(key)) super.delete(key); // tulis ulang = jadi yang terbaru
+    super.set(key, value);
+    while (this.size > this.max) {
+      const oldest = this.keys().next().value;
+      if (oldest === undefined) break;
+      super.delete(oldest);
+    }
+    return this;
+  }
+}
+const store = new BoundedMap<{ at: number; value: unknown }>(STORE_MAX);
 
 export interface Cached<T> {
   value: T;
@@ -20,7 +36,7 @@ const inflight = new Map<string, Promise<unknown>>();
 const LG = (k: string) => `aqta:lg:v1:${k}`;
 const LG_TTL = 3 * 24 * 3600;
 const LG_MAX = 900_000;
-const lgWritten = new Map<string, number>();
+const lgWritten = new BoundedMap<number>(2000);
 
 function saveLastGood(key: string, at: number, value: unknown, ttlMs = 120_000) {
   if (Date.now() - (lgWritten.get(key) ?? 0) < Math.min(120_000, Math.max(30_000, ttlMs))) return;

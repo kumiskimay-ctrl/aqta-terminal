@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { Why } from "@/components/login/Why";
-import { About, Faq } from "@/components/login/About";
+import { About, FAQ, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
 import { GoogleButton } from "@/components/login/GoogleButton";
 import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/Showcase";
+import { ARTICLES } from "@/lib/articles";
 import { ECO_COUNTS, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
 export const metadata: Metadata = {
@@ -18,6 +19,8 @@ const JSONLD = {
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "Organization", "@id": "https://aquantcore.com/#org", name: "AQUANT CORE", alternateName: ["AQUANTCORE", "Aquant Core"], url: "https://aquantcore.com", logo: "https://aquantcore.com/icon.png", sameAs: ["https://www.instagram.com/aquantcore/"] },
+    { "@type": "SoftwareApplication", "@id": "https://aquantcore.com/#app", name: "AQUANT CORE", applicationCategory: "FinanceApplication", operatingSystem: "Web", inLanguage: "id-ID", url: "https://aquantcore.com", publisher: { "@id": "https://aquantcore.com/#org" } },
+    { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@type": "WebSite", "@id": "https://aquantcore.com/#web", url: "https://aquantcore.com", name: "AQUANT CORE", alternateName: "AQUANTCORE", inLanguage: "id-ID", publisher: { "@id": "https://aquantcore.com/#org" } },
   ],
 };
@@ -45,7 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <header className="sticky top-0 z-20 border-b border-line/30 bg-canvas/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 lg:px-10">
           <span className="flex items-center gap-2.5"><LogoMark size={30} /><LogoWordmark size={14} /></span>
-          <div className="flex items-center gap-2"><a href="/harga" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Harga</a><a href="#akun" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Daftar</a><GoogleButton size="sm" label="Masuk" /></div>
+          <div className="flex items-center gap-2"><a href="/artikel" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Artikel</a><a href="/harga" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Harga</a><a href="#akun" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Daftar</a><GoogleButton size="sm" label="Masuk" /></div>
         </div>
       </header>
 
@@ -93,6 +96,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="mt-20"><VerdictFlow /></div>
         <div className="mt-20"><Proof /></div>
         <div className="mt-20"><PricingTeaser /></div>
+        <section aria-labelledby="belajar" className="mx-auto mt-20 max-w-5xl">
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="belajar" className="text-[24px] font-extrabold tracking-tight sm:text-[28px]">Belajar membaca pasar</h2>
+            <a href="/artikel" className="shrink-0 text-[13px] font-semibold text-tick hover:underline">Semua artikel</a>
+          </div>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-3">
+            {ARTICLES.slice(0, 3).map((a) => (
+              <li key={a.slug}><a href={`/artikel/${a.slug}`} className="block h-full rounded-2xl border border-line/40 bg-surface/50 p-4 transition hover:border-tick/40"><span className="text-[11.5px] font-semibold text-tick">{a.category}</span><span className="mt-1.5 block text-[14.5px] font-bold leading-snug">{a.title}</span></a></li>
+            ))}
+          </ul>
+        </section>
         <div className="mt-20"><Faq /></div>
         <div className="mt-16"><Glossary /></div>
         <div className="mt-20"><FinalCta /></div>
@@ -101,7 +115,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p>Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Lakukan riset sendiri sebelum mengambil keputusan.</p>
           <p className="mt-2">
             Dengan masuk, Anda menyetujui <a href="/terms" className="underline hover:text-fg">ketentuan layanan</a> dan <a href="/privacy" className="underline hover:text-fg">kebijakan privasi</a>
-            {" · "}<a href="/harga" className="underline hover:text-fg">Harga langganan dan kontak</a>
+            {" · "}<a href="/artikel" className="underline hover:text-fg">Artikel</a>{" · "}<a href="/harga" className="underline hover:text-fg">Harga langganan dan kontak</a>
           </p>
         </footer>
       </div>

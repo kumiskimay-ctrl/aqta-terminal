@@ -46,12 +46,18 @@ const MAX_HISTORY = 5000;
 const roe = (pnl: number, margin: number) => (margin > 0 ? (pnl / margin) * 100 : null);
 const pct = (v: number | null) => (v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
 
+/** Rapikan angka panjang (mis. 1.557480598659802) menjadi 6 angka penting. */
+const tidy = (v: string | undefined) => { const n = Number(v); return v && Number.isFinite(n) && n > 0 ? String(Number(n.toPrecision(6))) : (v ?? ""); };
+
 const unreal = (p: Pos, price: number) => (p.side === "LONG" ? 1 : -1) * (price - p.entry) * p.qty;
 
 /** Paper trading: akun simulasi $10.000. Tidak ada koneksi ke bursa dan tidak ada order sungguhan. */
 export function Paper({ init }: { init: { coin?: string; side?: string; sl?: string; tp?: string } }) {
   const [acct, setAcct] = useLocal<Acct>("aqta:paper:v1", DEFAULT);
-  const [f, setF] = useState({ coin: init.coin ?? "BTC", side: (init.side === "SHORT" ? "SHORT" : "LONG") as "LONG" | "SHORT", margin: "500", lev: "5", sl: init.sl ?? "", tp: init.tp ?? "" });
+  const [f, setF] = useState({ coin: init.coin ?? "BTC", side: (init.side === "SHORT" ? "SHORT" : "LONG") as "LONG" | "SHORT", margin: "500", lev: "5", sl: tidy(init.sl), tp: tidy(init.tp) });
+  const [sel, setSel] = useState<number | null>(null);
+  const [ed, setEd] = useState({ sl: "", tp: "", add: "" });
+  const [edMsg, setEdMsg] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   const coins = useMemo(() => [...new Set([f.coin.trim().toUpperCase().replace(/USDT$/, ""), ...acct.positions.map((p) => p.coin)].filter(Boolean))].sort().join(","), [f.coin, acct.positions]);
@@ -133,6 +139,55 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
     }));
   };
 
+  const pick = (p: Pos) => {
+    setSel(p.id);
+    setEd({ sl: p.sl != null ? tidy(String(p.sl)) : "", tp: p.tp != null ? tidy(String(p.tp)) : "", add: "" });
+    setEdMsg(null);
+  };
+  const selPos = acct.positions.find((x) => x.id === sel) ?? null;
+
+  /** Ubah SL/TP. Kolom kosong berarti dihapus. SL dan TP dicek terhadap harga kini agar tidak langsung tersentuh. */
+  const saveSlTp = (p: Pos) => {
+    const sl = num(ed.sl) || null;
+    const tp = num(ed.tp) || null;
+    const ref = prices[p.coin] ?? p.entry;
+    if (sl != null && (p.side === "LONG" ? sl >= ref : sl <= ref)) return setEdMsg(`Stop loss harus ${p.side === "LONG" ? "di bawah" : "di atas"} harga kini (${fmt(ref, 6)}).`);
+    if (tp != null && (p.side === "LONG" ? tp <= ref : tp >= ref)) return setEdMsg(`Take profit harus ${p.side === "LONG" ? "di atas" : "di bawah"} harga kini (${fmt(ref, 6)}).`);
+    setAcct((a) => ({ ...a, positions: a.positions.map((x) => (x.id === p.id ? { ...x, sl, tp } : x)) }));
+    setEdMsg("Stop loss dan take profit disimpan.");
+  };
+
+  /** Tambah margin: ukuran posisi tetap, leverage efektif turun, dan harga likuidasi menjauh. */
+  const addMargin = (p: Pos) => {
+    const m = num(ed.add);
+    if (m <= 0) return setEdMsg("Isi jumlah margin yang ditambahkan.");
+    if (m > acct.cash) return setEdMsg("Saldo simulasi tidak cukup.");
+    setAcct((a) => ({
+      ...a,
+      cash: a.cash - m,
+      positions: a.positions.map((x) => { if (x.id !== p.id) return x; const margin = x.margin + m; return { ...x, margin, lev: Math.round(((x.qty * x.entry) / margin) * 100) / 100 }; }),
+    }));
+    setEd((e) => ({ ...e, add: "" }));
+    setEdMsg(`Margin ditambah ${money(m)}. Leverage efektif turun, harga likuidasi menjauh.`);
+  };
+
+  /** Tutup sebagian posisi pada harga kini: untung/rugi, margin, dan fee dibagi menurut porsi. */
+  const closePart = (p: Pos, frac: number) => {
+    const px = prices[p.coin];
+    if (px == null) return setEdMsg("Harga belum tersedia.");
+    const gross = unreal(p, px) * frac;
+    const feeClose = p.qty * frac * px * FEE;
+    const feeOpenPart = p.feeOpen * frac;
+    const part: Closed = { id: Date.now(), coin: p.coin, side: p.side, entry: p.entry, exit: px, pnl: gross - feeClose - feeOpenPart, margin: p.margin * frac, lev: p.lev, reason: `Ditutup sebagian (${Math.round(frac * 100)}%)`, t: p.t, tClose: Date.now() };
+    setAcct((a) => ({
+      ...a,
+      cash: a.cash + Math.max(0, p.margin * frac + gross - feeClose),
+      positions: a.positions.map((x) => (x.id === p.id ? { ...x, qty: x.qty * (1 - frac), margin: x.margin * (1 - frac), feeOpen: x.feeOpen * (1 - frac) } : x)),
+      history: [part, ...a.history].slice(0, MAX_HISTORY),
+    }));
+    setEdMsg(`${Math.round(frac * 100)}% posisi ditutup di ${fmt(px, 6)}.`);
+  };
+
   const equity = acct.cash + acct.positions.reduce((s, p) => s + p.margin + (prices[p.coin] != null ? unreal(p, prices[p.coin]!) : 0), 0);
   const realized = acct.history.reduce((s, h) => s + h.pnl, 0);
   const wins = acct.history.filter((h) => h.pnl > 0).length;
@@ -145,7 +200,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
     { key: "roe", label: "% margin", align: "right", value: (r) => (prices[r.coin] != null ? roe(unreal(r, prices[r.coin]!), r.margin) : null), render: (r) => { const v = prices[r.coin] != null ? roe(unreal(r, prices[r.coin]!), r.margin) : null; return <span className={`font-mono ${toneOf(v ?? 0)}`}>{pct(v)}</span>; } },
     { key: "mg", label: "Margin", align: "right", value: (r) => r.margin, render: (r) => <span className="font-mono text-[12px] text-fg-dim">{money(r.margin)}</span>, hideMobile: true },
     { key: "sltp", label: "SL / TP", align: "right", value: (r) => r.sl, render: (r) => <span className="font-mono text-[12px] text-fg-dim">{r.sl ? fmt(r.sl, 4) : "–"} / {r.tp ? fmt(r.tp, 4) : "–"}</span>, hideMobile: true },
-    { key: "x", label: "", value: () => null, render: (r) => <button type="button" className="btn h-7" onClick={(e) => { e.stopPropagation(); closeNow(r); }}>Tutup</button> },
+    { key: "x", label: "", value: () => null, render: (r) => <span className="flex justify-end gap-1.5"><button type="button" className={`btn h-7 ${sel === r.id ? "border-tick/60 text-tick" : ""}`} onClick={(e) => { e.stopPropagation(); sel === r.id ? setSel(null) : pick(r); }}>Atur</button><button type="button" className="btn h-7" onClick={(e) => { e.stopPropagation(); closeNow(r); if (sel === r.id) setSel(null); }}>Tutup</button></span> },
   ];
   const histCols: Column<Closed>[] = [
     { key: "t", label: "Ditutup", value: (r) => r.tClose, render: (r) => <span className="text-fg-dim">{new Date(r.tClose).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</span> },
@@ -188,6 +243,34 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
         {coins === "" && <Notice>Masukkan koin untuk memuat harga.</Notice>}
         <DataTable rows={acct.positions} columns={posCols} rowKey={(r) => String(r.id)} empty="Tidak ada posisi terbuka." />
       </Panel>
+      {selPos && (
+        <Panel title={`Atur posisi ${selPos.coin} ${selPos.side} ${selPos.lev}x`} meta={<button type="button" className="text-fg-faint hover:text-fg" onClick={() => setSel(null)}>tutup</button>}>
+          <div className="grid gap-4 p-4 lg:grid-cols-3">
+            <div className="flex flex-col gap-3">
+              <p className="text-[12.5px] font-semibold">Stop loss dan take profit</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Stop loss" value={ed.sl} onChange={(v) => setEd({ ...ed, sl: v })} placeholder="kosong = hapus" />
+                <Field label="Take profit" value={ed.tp} onChange={(v) => setEd({ ...ed, tp: v })} placeholder="kosong = hapus" />
+              </div>
+              <button type="button" className="btn btn-primary h-9" onClick={() => saveSlTp(selPos)}>Simpan SL/TP</button>
+            </div>
+            <div className="flex flex-col gap-3">
+              <p className="text-[12.5px] font-semibold">Tambah margin</p>
+              <Field label="Jumlah (USDT)" value={ed.add} onChange={(v) => setEd({ ...ed, add: v })} placeholder={`maks ${money(acct.cash)}`} />
+              <button type="button" className="btn h-9" onClick={() => addMargin(selPos)}>Tambah margin</button>
+              <p className="text-[11.5px] leading-snug text-fg-dim">Margin kini {money(selPos.margin)}. Ukuran posisi tetap, jadi leverage efektif turun dan harga likuidasi menjauh.</p>
+            </div>
+            <div className="flex flex-col gap-3">
+              <p className="text-[12.5px] font-semibold">Tutup sebagian</p>
+              <div className="grid grid-cols-3 gap-2">
+                {[0.25, 0.5, 0.75].map((fr) => <button key={fr} type="button" className="btn h-9" onClick={() => closePart(selPos, fr)}>{fr * 100}%</button>)}
+              </div>
+              <p className="text-[11.5px] leading-snug text-fg-dim">Menutup porsi itu pada harga kini. Untung atau rugi, margin, dan fee ikut dibagi menurut porsi, lalu dicatat di riwayat.</p>
+            </div>
+          </div>
+          {edMsg && <p className="border-t border-line/70 px-4 py-2 text-[12px] text-tick">{edMsg}</p>}
+        </Panel>
+      )}
       <Panel title="Riwayat" meta={<button type="button" className="text-fg-faint hover:text-down" onClick={() => { if (confirm("Kembalikan saldo ke $10.000 dan tutup semua posisi terbuka? Riwayat trade tetap disimpan.")) setAcct((a) => ({ ...DEFAULT, history: a.history })); }}>reset saldo (riwayat tetap)</button>}>
         <DataTable rows={acct.history} columns={histCols} rowKey={(r) => String(r.id)} initialSort={{ key: "t", dir: -1 }} empty="Belum ada trade selesai." />
       </Panel>

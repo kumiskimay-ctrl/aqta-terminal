@@ -44,3 +44,11 @@ test("komponen dan halaman login tidak menyebut nama penyedia data", () => {
   files.push(_rfs(new URL("../src/app/login/page.tsx", import.meta.url), "utf8"));
   for (const src of files) assert.doesNotMatch(src.replace(/import .*\n/g, ""), /KSEI|Deribit|Hyperliquid|Yahoo|CoinGecko|Binance|TradingView|Stockbit|Etherscan|DefiLlama|DexScreener|Blockscout|OKX/i);
 });
+
+test("halaman publik /tentang dan llms.txt tidak menulis jumlah alat secara manual (harus dari menu)", () => {
+  for (const f of ["../src/app/tentang/page.tsx", "../src/app/llms.txt/route.ts"]) {
+    const src = _rfs(new URL(f, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /\b\d{2,3} (alat|tools)\b/i, `${f}: angka alat tertulis manual`);
+    assert.doesNotMatch(src, /\b\d{2} untuk (kripto|saham)/i, `${f}: rincian alat per ruang kerja tertulis manual`);
+  }
+});

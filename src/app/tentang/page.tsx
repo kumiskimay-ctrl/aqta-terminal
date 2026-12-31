@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal/LegalPage";
 import { SITE } from "@/lib/articles";
+import { CATALOG, TOOLS_TOTAL } from "@/lib/loginCatalog";
 
-const DESC = "Apa itu AQUANT CORE (Aquant Core, AquantCore): terminal riset kripto dan saham Indonesia dengan 65 alat dalam satu akun. Situs resmi aquantcore.com.";
+// Hitungan alat diturunkan dari menu (sama dengan halaman login), jangan ditulis manual.
+const nCrypto = CATALOG.find((e) => e.id === "crypto")?.tools ?? 0;
+const nStocks = CATALOG.find((e) => e.id === "stocks")?.tools ?? 0;
+
+const DESC = `Apa itu AQUANT CORE (Aquant Core, AquantCore): terminal riset kripto dan saham Indonesia dengan ${TOOLS_TOTAL} alat dalam satu akun. Situs resmi aquantcore.com.`;
 export const metadata: Metadata = {
   title: "Apa itu AQUANT CORE (Aquant Core)? Terminal riset kripto dan saham Indonesia",
   description: DESC,
@@ -29,7 +34,7 @@ export default function TentangPage() {
       </p>
       <h2>Isi singkat</h2>
       <ul>
-        <li>65 alat dalam satu akun: 31 untuk kripto dan 34 untuk saham BEI.</li>
+        <li>{TOOLS_TOTAL} alat dalam satu akun: {nCrypto} untuk kripto dan {nStocks} untuk saham BEI.</li>
         <li>Dua ruang kerja: AQUANT CRYPTO dan AQUANT STOCKS.</li>
         <li>Harga, arus dana besar, kepemilikan saham, valuasi, dan derivatif kripto, dijelaskan dengan bahasa sederhana.</li>
         <li>Setiap analisis disertai alasan, tingkat keyakinan, dan batas risikonya.</li>

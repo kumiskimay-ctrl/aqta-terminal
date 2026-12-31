@@ -35,7 +35,7 @@ function Split({ b }: { b: BarangFull }) {
 const MV = { BARU: ["Masuk baru", "bg-up/15 text-up"], NAIK: ["Menambah", "bg-up/15 text-up"], TURUN: ["Mengurangi", "bg-down/15 text-down"], KELUAR: ["Keluar (<5%)", "bg-down/15 text-down"] } as const;
 const sh = (v: number) => `${v < 0 ? "-" : "+"}${big(Math.abs(v))} lembar`;
 
-/** Siapa pelakunya: asing (data harian IDX), pemegang besar (laporan KSEI) dan sisanya. */
+/** Siapa pelakunya: asing (data harian IDX), pemegang besar (laporan kepemilikan) dan sisanya. */
 function Pelaku({ b }: { b: BarangFull }) {
   const f = b.foreignLot20, o = b.otherLot20;
   const side = (v: number | null) => (v == null ? "–" : v > 0 ? "Akumulasi" : v < 0 ? "Distribusi" : "Netral");
@@ -45,9 +45,9 @@ function Pelaku({ b }: { b: BarangFull }) {
     <div className="rounded-xl bg-canvas/50 p-3">
       <div className="mb-2 text-[12.5px] font-medium">Siapa yang akumulasi, siapa yang distribusi?</div>
       <div className="grid gap-2 sm:grid-cols-3">
-        <div className="rounded-lg bg-surface/60 p-2.5"><div className="text-[11.5px] text-fg-dim">Investor asing · 20 hari</div><div className={`text-[15px] font-semibold ${cls(f)}`}>{side(f)}</div><div className="font-mono text-[12px] text-fg-dim">{f == null ? "riwayat belum cukup" : lot(f)}</div><div className="mt-0.5 text-[10.5px] text-fg-faint">data nyata IDX (beli dikurangi jual)</div></div>
+        <div className="rounded-lg bg-surface/60 p-2.5"><div className="text-[11.5px] text-fg-dim">Investor asing · 20 hari</div><div className={`text-[15px] font-semibold ${cls(f)}`}>{side(f)}</div><div className="font-mono text-[12px] text-fg-dim">{f == null ? "riwayat belum cukup" : lot(f)}</div><div className="mt-0.5 text-[10.5px] text-fg-faint">data nyata bursa (beli dikurangi jual)</div></div>
         <div className="rounded-lg bg-surface/60 p-2.5"><div className="text-[11.5px] text-fg-dim">Lokal dan lainnya · 20 hari</div><div className={`text-[15px] font-semibold ${cls(o)}`}>{side(o)}</div><div className="font-mono text-[12px] text-fg-dim">{o == null ? "riwayat belum cukup" : lot(o)}</div><div className="mt-0.5 text-[10.5px] text-fg-faint">perkiraan: total dikurangi asing. Nama pelaku tidak diumumkan</div></div>
-        <div className="rounded-lg bg-surface/60 p-2.5"><div className="text-[11.5px] text-fg-dim">Pemegang besar (&gt;5%)</div><div className={`text-[15px] font-semibold ${buy.length > sell.length ? "text-up" : sell.length > buy.length ? "text-down" : "text-fg-dim"}`}>{b.movers.length === 0 ? "Tidak berubah" : buy.length > sell.length ? "Cenderung menambah" : sell.length > buy.length ? "Cenderung mengurangi" : "Campuran"}</div><div className="font-mono text-[12px] text-fg-dim">{b.movers.length === 0 ? "sejak laporan sebelumnya" : `${buy.length} menambah · ${sell.length} mengurangi`}</div><div className="mt-0.5 text-[10.5px] text-fg-faint">laporan bulanan KSEI</div></div>
+        <div className="rounded-lg bg-surface/60 p-2.5"><div className="text-[11.5px] text-fg-dim">Pemegang besar (&gt;5%)</div><div className={`text-[15px] font-semibold ${buy.length > sell.length ? "text-up" : sell.length > buy.length ? "text-down" : "text-fg-dim"}`}>{b.movers.length === 0 ? "Tidak berubah" : buy.length > sell.length ? "Cenderung menambah" : sell.length > buy.length ? "Cenderung mengurangi" : "Campuran"}</div><div className="font-mono text-[12px] text-fg-dim">{b.movers.length === 0 ? "sejak laporan sebelumnya" : `${buy.length} menambah · ${sell.length} mengurangi`}</div><div className="mt-0.5 text-[10.5px] text-fg-faint">laporan bulanan resmi</div></div>
       </div>
       {b.movers.length > 0 ? (
         <ul className="mt-2 divide-y divide-line/40 text-[12px]">
@@ -61,8 +61,8 @@ function Pelaku({ b }: { b: BarangFull }) {
             </li>
           ))}
         </ul>
-      ) : <p className="mt-2 text-[12px] text-fg-faint">Tidak ada pemegang di atas 5% yang berubah di laporan KSEI terbaru, atau datanya belum ada untuk saham ini.</p>}
-      <p className="mt-2 text-[11px] text-fg-faint">Nama hanya tersedia untuk pemegang di atas 5% (laporan bulanan, bukan harian). Pembeli dan penjual harian di bawah itu tidak diumumkan IDX, jadi hanya bisa diperkirakan sebagai "asing" dan "lokal dan lainnya".</p>
+      ) : <p className="mt-2 text-[12px] text-fg-faint">Tidak ada pemegang di atas 5% yang berubah di laporan kepemilikan terbaru, atau datanya belum ada untuk saham ini.</p>}
+      <p className="mt-2 text-[11px] text-fg-faint">Nama hanya tersedia untuk pemegang di atas 5% (laporan bulanan, bukan harian). Pembeli dan penjual harian di bawah itu tidak diumumkan bursa, jadi hanya bisa diperkirakan sebagai "asing" dan "lokal dan lainnya".</p>
     </div>
   );
 }
@@ -135,7 +135,7 @@ export function BarangView() {
       <div className="rounded-2xl border border-line bg-gradient-to-br from-surface via-surface to-tick/10 p-5">
         <div className="text-[12px] font-medium text-tick">Hitung Barang</div>
         <p className="mt-1 max-w-3xl text-[19px] font-semibold leading-snug">Dari {rows.length} saham likuid, {acc.length} sedang akumulasi (dikumpulkan pembeli) dan {rel.length} sedang distribusi (dilepas penjual){tight > 0 ? `. ${tight} saham akumulasi itu jumlah sahamnya di publik sudah tipis` : ""}.</p>
-        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fg-dim">Dalam 20 hari terakhir, apakah pembeli atau penjual yang lebih unggul? Dihitung dari volume saat harga naik dan saat harga turun, lalu dibandingkan dengan berapa persen saham yang dipegang pemegang besar (KSEI di atas 5%) dan berapa yang beredar di publik.</p>
+        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-fg-dim">Dalam 20 hari terakhir, apakah pembeli atau penjual yang lebih unggul? Dihitung dari volume saat harga naik dan saat harga turun, lalu dibandingkan dengan berapa persen saham yang dipegang pemegang besar (di atas 5%) dan berapa yang beredar di publik.</p>
         <div className="mt-3 flex flex-wrap gap-2 text-[11.5px] text-fg-dim"><span className="chip">{rows.length} saham likuid</span><span className="chip">pembagian saham: {r.withOwners} saham{r.ownerDate ? `, laporan ${r.ownerDate}` : ""}</span><span className="chip">arus asing: {r.flowDays} hari data</span></div>
       </div>
 

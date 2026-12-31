@@ -170,7 +170,7 @@ export function DerivChart({ coin, height = "h-[78dvh] min-h-[560px]" }: { coin:
       {error && !data && <Notice error>{error}</Notice>}
       {data && <LwChart series={series} paneWeights={weights} className={height} />}
       <p className="border-t border-line/70 px-3 py-1.5 text-[11px] text-fg-dim">
-        Data perpetual USDT OKX. Delta = volume taker beli − jual per candle; CVD = jumlah kumulatifnya. Funding per 8 jam.
+        Data perpetual USDT. Delta = volume taker beli − jual per candle; CVD = jumlah kumulatifnya. Funding per 8 jam.
       </p>
     </div>
   );

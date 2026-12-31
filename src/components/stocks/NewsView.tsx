@@ -96,7 +96,7 @@ export function NewsView() {
           )}
           {data && (
             <p className="border-t border-line/70 px-4 py-3 text-[12px] text-fg-faint">
-              {data.sources.map((s) => `${s.name}: ${s.ok ? `${s.count} item` : "tidak tersedia sementara"}`).join(" · ")}. Keterbukaan informasi resmi lengkap ada di idx.co.id.
+              {data.sources.some((s) => !s.ok) ? "Sebagian sumber berita sedang tidak tersedia. " : ""}Keterbukaan informasi resmi lengkap ada di situs resmi bursa.
             </p>
           )}
         </Panel>

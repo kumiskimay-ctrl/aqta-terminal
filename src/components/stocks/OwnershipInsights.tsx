@@ -104,7 +104,7 @@ export function OwnershipInsights({ ins, date, typeColor, onIssuer, onInvestor }
           {ins.treasury.length ? <ul>{ins.treasury.map((s) => <BarRow key={s.code} code={s.code} name={s.issuer} pct={s.treasury?.pct ?? 0} max={ins.treasury[0].treasury?.pct ?? 1} color="#7bc47f" onOpen={() => onIssuer(s.code)} valueLabel={pc(s.treasury?.pct ?? 0, 2)} />)}</ul> : <Empty>Tidak ada treasuri terdeteksi.</Empty>}
         </Card>
 
-        <Card icon={<Archive size={15} />} title="Saham warkat (fisik) tertinggi" why="Bagian saham pemegang ≥1% yang masih berbentuk warkat, bukan tanpa warkat di KSEI. Saham fisik lebih sulit diperdagangkan.">
+        <Card icon={<Archive size={15} />} title="Saham warkat (fisik) tertinggi" why="Bagian saham pemegang ≥1% yang masih berbentuk warkat, bukan tanpa warkat. Saham fisik lebih sulit diperdagangkan.">
           {ins.scrip.length ? <ul>{ins.scrip.map((s) => <BarRow key={s.code} code={s.code} name={s.issuer} pct={s.scripPct} max={ins.scrip[0].scripPct} color="#b58ae0" onOpen={() => onIssuer(s.code)} valueLabel={pc(s.scripPct)} />)}</ul> : <Empty>Tidak ada saham warkat pada pemegang ≥1%.</Empty>}
         </Card>
       </div>

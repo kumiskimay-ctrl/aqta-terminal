@@ -108,7 +108,7 @@ function Linkage({ code, setCode }: { code: string; setCode: (c: string) => void
   return (
     <Panel title="Lintas emiten: pemilik yang sama" meta={snaps.length ? `per ${snaps[snaps.length - 1].date}` : "belum ada laporan"}>
       <div className="space-y-3 p-4 text-[12.5px]">
-        <p className="text-fg-dim">Menampilkan emiten lain yang punya pemegang saham besar yang sama (laporan kepemilikan KSEI, ≥1%). Ini hitungan dari data kepemilikan, bukan data rantai pasok.</p>
+        <p className="text-fg-dim">Menampilkan emiten lain yang punya pemegang saham besar yang sama (laporan kepemilikan resmi, ≥1%). Ini hitungan dari data kepemilikan, bukan data rantai pasok.</p>
         <CodePicker value={code} onChange={setCode} label="Emiten" />
         {!snaps.length ? <Notice>Laporan kepemilikan belum tersedia saat ini.</Notice> : code.length !== 4 ? <Notice>Pilih kode emiten.</Notice> : shared.length === 0 ? <p className="text-fg-dim">Tidak ada emiten lain dengan pemilik korporasi atau perorangan yang sama (≥10%).</p> : (
           <ul className="space-y-1">{shared.map((s) => <li key={`${s.code}${s.owner}`} className="flex flex-wrap items-center gap-2"><b>{s.code}</b><span className="text-fg-dim">{s.owner}: {s.pctA.toFixed(1)}% di {code}, {s.pctB.toFixed(1)}% di {s.code}</span></li>)}</ul>

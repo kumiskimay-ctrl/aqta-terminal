@@ -84,7 +84,7 @@ export function VolumeView() {
                   })}
                 </ul>
               </div>
-              <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">1 lot = 100 lembar. Bursa menerbitkan arus asing dalam lembar; di sini sudah dikonversi ke lot. Arahkan kursor ke baris untuk melihat total beli dan jual. Sumber: idx.co.id, diperbarui setelah penutupan.</p>
+              <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">1 lot = 100 lembar. Bursa menerbitkan arus asing dalam lembar; di sini sudah dikonversi ke lot. Arahkan kursor ke baris untuk melihat total beli dan jual. Diperbarui setelah penutupan.</p>
             </Panel>
           </div>
         ) : (

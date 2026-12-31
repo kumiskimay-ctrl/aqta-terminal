@@ -48,7 +48,7 @@ export function DetailView() {
               <Tile label="Skor kuantitatif" value={q?.score ? `${q.score.total}/100` : "–"} hint="Skor transparan 0–100, bukan prediksi" />
             </div>
             <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">
-              Harga: screener TradingView (tidak resmi, tertunda ±10 menit), {new Date(d.at).toLocaleTimeString("id-ID")}.
+              Harga: data pasar publik (tidak resmi, tertunda ±10 menit), {new Date(d.at).toLocaleTimeString("id-ID")}.
             </p>
           </Panel>
 
@@ -56,7 +56,7 @@ export function DetailView() {
 
           <SidCard code={d.code} />
 
-          <Panel title="Analisis kuantitatif" meta={q ? `${q.n} hari bursa · ${dt(q.from)} – ${dt(q.to)} · Yahoo Finance (tidak resmi)` : "tidak tersedia"}>
+          <Panel title="Analisis kuantitatif" meta={q ? `${q.n} hari bursa · ${dt(q.from)} – ${dt(q.to)} · sumber publik (tidak resmi)` : "tidak tersedia"}>
             {!q ? (
               <Notice>{d.errors.quant ?? "Data tidak tersedia."} Ringkasan dari screener tetap ditampilkan di atas.</Notice>
             ) : (
@@ -66,7 +66,7 @@ export function DetailView() {
 
           <StockLabPanel code={d.code} />
 
-          <Panel title="Fundamental" meta={d.fund ? `screener TradingView${d.fund.currency ? ` · ${d.fund.currency}` : ""}` : "tidak tersedia"}>
+          <Panel title="Fundamental" meta={d.fund ? `data pasar publik${d.fund.currency ? ` · ${d.fund.currency}` : ""}` : "tidak tersedia"}>
             {!d.fund || !d.fund.usable ? (
               <Notice>{d.fund?.warnings.join(" ") || d.errors.fund || "Data fundamental tidak tersedia dari sumber."}</Notice>
             ) : (

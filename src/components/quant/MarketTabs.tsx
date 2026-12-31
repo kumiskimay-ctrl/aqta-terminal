@@ -72,7 +72,7 @@ export function CarryTab({ coin }: { coin: string }) {
         {data && <ul className="space-y-1 border-t border-line/70 px-4 py-2.5 text-[11.5px] text-fg-dim">{data.notes.map((n) => <li key={n}>• {n}</li>)}<li>• Biaya masuk-keluar 4 sisi diasumsikan {data.costRoundTripBps} bps.</li></ul>}
       </Panel>
       {data && (
-        <Panel title="Basis futures berjangka (kalender)" meta={`${data.dated.length} kontrak · Binance COIN-M + Deribit`}>
+        <Panel title="Basis futures berjangka (kalender)" meta={`${data.dated.length} kontrak`}>
           {data.dated.length === 0 ? (
             <Notice>{data.datedNotes.join(" ") || "Belum ada data."}</Notice>
           ) : (

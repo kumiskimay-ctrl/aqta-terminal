@@ -29,7 +29,7 @@ export function Liquidations() {
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label="Likuidasi total (sampel OKX)" value={usd(total.long + total.short)} />
+        <Kpi label="Likuidasi total (sampel)" value={usd(total.long + total.short)} />
         <Kpi label="Long terlikuidasi" value={usd(total.long)} accent="text-down" />
         <Kpi label="Short terlikuidasi" value={usd(total.short)} accent="text-up" />
         <Kpi label="Dominan" value={total.long > total.short ? "Long dihajar" : "Short dihajar"} sub="Sampel 100 likuidasi terakhir per koin" />

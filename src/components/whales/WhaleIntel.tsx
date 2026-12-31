@@ -108,13 +108,13 @@ function BoardView() {
               <Td>{e.link ? <a className="text-tick hover:underline" href={e.link} target="_blank" rel="noreferrer">buka</a> : "–"}</Td>
             </tr>
           ))}
-          {!top.length && <tr><td colSpan={8} className="px-4 py-4 text-fg-dim">Belum ada event pada filter ini. Watcher baru berjalan ±{sinceMin} menit.</td></tr>}
+          {!top.length && <tr><td colSpan={8} className="px-4 py-4 text-fg-dim">Belum ada event pada filter ini. Data masih dikumpulkan; coba lagi sebentar lagi.</td></tr>}
         </Table>
       </Panel>
 
       <div className="grid gap-3 xl:grid-cols-2">
         {([["Akumulasi whale (24 jam)", acc, "text-up"], ["Distribusi whale (24 jam)", dist, "text-down"]] as const).map(([title, rows, cls]) => (
-          <Panel key={title} title={title} meta="perubahan posisi perp Hyperliquid">
+          <Panel key={title} title={title} meta="perubahan posisi perp">
             <Table head={<><Th>Koin</Th><Th right>Net posisi</Th><Th right>Akun acc/dist</Th><Th right>Long vs Short kini</Th><Th right>Market order net</Th></>}>
               {rows.map((c) => (
                 <tr key={c.coin} className="border-b border-line/40">
@@ -156,8 +156,8 @@ function BoardView() {
         </p>
       </Panel>
 
-      <Panel title="Smart money leaderboard (Hyperliquid)" meta={data.smart ? `${data.smart.universe} akun ≥ $1M dipindai` : ""}>
-        {!data.smart ? <Notice>Leaderboard Hyperliquid tidak dapat dimuat saat ini.</Notice> : (
+      <Panel title="Smart money leaderboard" meta={data.smart ? `${data.smart.universe} akun ≥ $1M dipindai` : ""}>
+        {!data.smart ? <Notice>Leaderboard belum dapat dimuat saat ini.</Notice> : (
           <>
             <Table head={<><Th>Akun</Th><Th right>Nilai akun</Th><Th right>PnL 7h</Th><Th right>PnL 30h</Th><Th right>PnL semua</Th><Th right>ROI 30h</Th><Th right>Win rate</Th><Th right>PF</Th><Th>Posisi kini</Th></>}>
               {data.smart.traders.map((t) => (

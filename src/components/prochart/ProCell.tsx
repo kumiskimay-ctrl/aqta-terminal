@@ -70,7 +70,7 @@ export const PANES: { id: IndId; label: string; desc: string }[] = [
   { id: "funding", label: "Funding tertimbang OI", desc: "Funding 8 jam rata-rata, bobot OI" },
   { id: "oi", label: "Open interest (candle)", desc: "OI gabungan dalam USD" },
   { id: "delta", label: "Delta bid/ask futures", desc: "Taker beli − jual per candle" },
-  { id: "ls", label: "Rasio long/short akun", desc: "Akun long ÷ short (OKX)" },
+  { id: "ls", label: "Rasio long/short akun", desc: "Akun long ÷ short" },
   { id: "rsi", label: "RSI 14", desc: "Relative Strength Index" },
   { id: "macd", label: "MACD 12, 26, 9", desc: "Moving Average Convergence Divergence" },
 ];

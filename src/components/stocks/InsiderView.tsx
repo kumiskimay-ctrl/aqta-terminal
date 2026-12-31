@@ -114,7 +114,7 @@ export function InsiderView() {
 
   if (err) return <Notice error>{err}</Notice>;
   if (!d) return <Notice>Memuat…</Notice>;
-  if (d.empty) return <Notice>Data kepemilikan KSEI belum masuk. Data ini dikirim otomatis dari idx.co.id tiap sore oleh tugas terjadwal di laptop admin.</Notice>;
+  if (d.empty) return <Notice>Data kepemilikan belum tersedia. Data diperbarui otomatis, coba lagi nanti.</Notice>;
 
   const t = d.totals;
   const buys = (d.events ?? []).filter((e) => e.delta > 0).length;
@@ -128,7 +128,7 @@ export function InsiderView() {
   return (
     <div className="flex flex-col gap-4">
       <div className={`rounded-3xl border border-line bg-gradient-to-br ${tilt} via-panel to-panel p-6`}>
-        <p className="text-[11.5px] tracking-wide text-fg-dim uppercase">Kesimpulan insider flow · data KSEI per {d.date}</p>
+        <p className="text-[11.5px] tracking-wide text-fg-dim uppercase">Kesimpulan insider flow · data resmi per {d.date}</p>
         <p className="mt-1.5 text-[20px] leading-snug font-semibold">{d.conclusion.headline}</p>
         <ul className="mt-3 grid gap-x-8 gap-y-1.5 text-[12.5px] text-fg-dim md:grid-cols-2">
           {d.conclusion.points.map((p) => (
@@ -286,7 +286,7 @@ export function InsiderView() {
       )}
 
       <p className="px-1 text-[11.5px] leading-relaxed text-fg-faint">
-        Sumber: KSEI via idx.co.id, hanya pemegang di atas 5% dan saham tanpa warkat. Nilai = selisih lembar × harga sekarang (bukan harga transaksi). Transaksi insider di bawah 5% dan direksi/komisaris dilaporkan ke OJK dan tidak tersedia gratis. Arsip harian baru sejak 18 Des 2026 ({d.archiveDates} tanggal).
+        Sumber: data kepemilikan resmi, hanya pemegang di atas 5% dan saham tanpa warkat. Nilai = selisih lembar × harga sekarang (bukan harga transaksi). Transaksi insider di bawah 5% dan direksi/komisaris dilaporkan ke OJK dan tidak tersedia gratis. Arsip harian baru sejak 18 Des 2026 ({d.archiveDates} tanggal).
       </p>
     </div>
   );
@@ -425,7 +425,7 @@ function Detail({ d, sel, setSel, go }: { d: Ok; sel: Sel; setSel: (s: Sel) => v
     return (
       <Card title="Cara membaca halaman ini">
         <ul className="space-y-2 p-4 text-[12.5px] leading-relaxed text-fg-dim">
-          <li>• <b className="text-fg">Apa ini?</b> Perubahan jumlah saham yang dipegang investor besar (di atas 5%), dibandingkan dengan data bulan sebelumnya. Sumbernya KSEI.</li>
+          <li>• <b className="text-fg">Apa ini?</b> Perubahan jumlah saham yang dipegang investor besar (di atas 5%), dibandingkan dengan data bulan sebelumnya. Sumbernya data kepemilikan resmi.</li>
           <li>• <b className="text-fg">Cara pakai:</b> klik nama pemegang atau kode saham di peta untuk melihat rincian lengkapnya di sini.</li>
           <li>• <b className="text-fg">Pembelian berkelompok</b> berarti dua pemegang besar atau lebih menambah posisi di saham yang sama tanpa ada yang menjual. Ini lebih bermakna daripada satu pembelian.</li>
           <li>• <b className="text-fg">Batasan:</b> nilai adalah perkiraan (selisih lembar × harga sekarang), bukan harga transaksi. Data berubah bulanan, jadi ini bukan sinyal jangka pendek. Pergerakan dengan pemegang yang sama bisa berupa pindah rekening, bukan beli atau jual sungguhan.</li>

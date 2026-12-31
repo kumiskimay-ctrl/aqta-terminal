@@ -95,7 +95,7 @@ export function WhaleAnalysisPanel({ a, activeCoin, onPickCoin }: { a: WhaleAnal
       )}
 
       {a.skew.length > 0 && (
-        <Card title="Posisi terbuka whale Hyperliquid">
+        <Card title="Posisi terbuka whale">
           <ul className="space-y-2">
             {a.skew.map((s) => {
               const t = s.long + s.short || 1;

@@ -117,15 +117,12 @@ export function ScannerTab({ onPick }: { onPick: (coin: string) => void }) {
         title="Peluang terbaik (real-time)"
         meta={
           <span>
-            {data && Object.entries(data.status).map(([k, v]) => (
-              <span key={k} className="mr-2" title={v.err}><span className={v.ok ? "text-up" : "text-down"}>●</span> {k}</span>
-            ))}
             {freshness(data, error)}{loading ? " · memuat" : ""}
           </span>
         }
       >
         {error && <Notice error>{error}</Notice>}
-        {!data && !error && <Notice>Memindai semua pair di Binance, Bybit, OKX, dan Hyperliquid…</Notice>}
+        {!data && !error && <Notice>Memindai semua pair di bursa besar…</Notice>}
         {data && (
           <DataTable
             rows={data.opportunities}

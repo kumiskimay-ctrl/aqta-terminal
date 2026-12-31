@@ -66,13 +66,13 @@ export function OwnersView() {
   const holdings = investor ? (byInv.get(investor) ?? []).slice().sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0)) : [];
 
   if (error) return <Notice error>{error}</Notice>;
-  if (!set) return <Panel title="Pemilik saham"><Notice>{data ? "Data kepemilikan belum masuk. Data ini dikirim otomatis dari idx.co.id (sumber KSEI) setiap sore oleh admin." : "Memuat..."}</Notice></Panel>;
+  if (!set) return <Panel title="Pemilik saham"><Notice>{data ? "Data kepemilikan belum tersedia. Data diperbarui otomatis, coba lagi nanti." : "Memuat..."}</Notice></Panel>;
 
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Pemilik saham di atas 5%" meta={`data KSEI per ${set.date} · ${n0.format(set.rows.length)} posisi · ${codes.length} emiten`}>
+      <Panel title="Pemilik saham di atas 5%" meta={`data resmi per ${set.date} · ${n0.format(set.rows.length)} posisi · ${codes.length} emiten`}>
         <div className="space-y-3 p-4">
-          <p className="text-[12px] text-fg-dim">Siapa pemegang besar tiap saham, apakah asing atau lokal, dan bagaimana posisinya berubah dari hari sebelumnya. Hanya kepemilikan tanpa warkat yang tercatat di KSEI.</p>
+          <p className="text-[12px] text-fg-dim">Siapa pemegang besar tiap saham, apakah asing atau lokal, dan bagaimana posisinya berubah dari hari sebelumnya. Hanya kepemilikan tanpa warkat yang tercatat.</p>
           <Pills<Mode> value={mode} onChange={(m) => { setMode(m); setInvestor(null); }} options={[["saham", "Per saham"], ["investor", "Per investor"], ["perubahan", "Perubahan hari ini"]]} />
         </div>
       </Panel>
@@ -167,10 +167,10 @@ export function OwnersView() {
               </table>
             </div>
           )}
-          <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">Perubahan menunjukkan pergerakan di rekening KSEI, bukan niat. Bisa berupa penjualan, pembelian, pemindahan antar rekening, atau penjaminan. Bukan saran investasi.</p>
+          <p className="border-t border-line/70 px-4 py-2 text-[12px] text-fg-faint">Perubahan menunjukkan pergerakan di rekening efek, bukan niat. Bisa berupa penjualan, pembelian, pemindahan antar rekening, atau penjaminan. Bukan saran investasi.</p>
         </Panel>
       )}
-      <p className="text-[12px] text-fg-faint">Sumber: KSEI melalui idx.co.id. BEI dan KSEI tidak menjamin keakuratan data; hanya kepemilikan tanpa warkat dengan satu investor di atas 5%.</p>
+      <p className="text-[12px] text-fg-faint">Sumber: data kepemilikan resmi. Penerbit data tidak menjamin keakuratan; hanya kepemilikan tanpa warkat dengan satu investor di atas 5%.</p>
     </div>
   );
 }

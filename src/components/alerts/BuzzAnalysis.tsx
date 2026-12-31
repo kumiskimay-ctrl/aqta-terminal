@@ -188,11 +188,10 @@ export function BuzzAnalysisPanel({ a, active, onPick }: { a: BuzzAnalysis; acti
       <details className="rounded-2xl border border-line/40 bg-raised/40 p-3 text-[12px] leading-snug text-fg-dim">
         <summary className="cursor-pointer font-semibold">Cara menilai (metodologi)</summary>
         <ul className="mt-2 list-disc space-y-1.5 pl-4 marker:text-fg-faint">
-          <li>Koin dianggap disebut bila judul memuat cashtag ($XYZ), ticker huruf besar utuh, atau nama koin utuh. Nama yang juga kata biasa (Rain, Cash) dan ticker bernama tokoh (TRUMP) butuh konteks koin.</li>
-          <li>Skor pompom 0 sampai 100: bahasa promosi di judul (hingga 32), sumber yang sering memuat promosi atau siaran pers (22), lonjakan sebutan (15), ukuran koin (di luar top 300 dinilai paling berisiko), reaksi harga dan volume dari CoinGecko, serta tidak adanya media utama. Dua atau lebih media utama menurunkan skor.</li>
-          <li>Skor 40 ke atas diberi label waspada. Bila koinnya kecil, perhatiannya naik, dan harganya belum melonjak, labelnya menjadi alpha sedang dipompom. Skor 60 ke atas untuk koin lain diberi label indikasi pompom.</li>
-          <li>Kandidat alpha awal: koin di luar 50 besar, perhatian naik, didukung media utama, tanpa pola promosi, harga naik kurang dari 15%.</li>
-          <li>Keyakinan dihitung dari jumlah bukti independen: banyaknya judul promosi, jumlah sumber berbeda, ada tidaknya lonjakan, dan tersedianya data harga.</li>
+          <li>Koin dianggap disebut bila judul memuat penanda koin yang jelas. Nama yang juga kata biasa butuh konteks tambahan.</li>
+          <li>Skor pompom 0 sampai 100 menggabungkan bahasa promosi di judul, jenis sumber, lonjakan sebutan, ukuran koin, reaksi harga dan volume, serta ada tidaknya media utama.</li>
+          <li>Skor tinggi diberi label waspada atau indikasi pompom. Koin kecil dengan perhatian naik dan harga yang belum bergerak bisa diberi label alpha sedang dipompom.</li>
+          <li>Keyakinan bergantung pada banyaknya bukti independen yang tersedia.</li>
           <li>Batasan: hanya membaca judul berita, tidak memeriksa data on-chain, kontrak, atau distribusi holder. Hasilnya petunjuk awal untuk dicek lebih lanjut, bukan bukti pasti dan bukan saran investasi.</li>
         </ul>
         {a.hiddenSpam > 0 && <p className="mt-2 text-fg-faint">{a.hiddenSpam} judul konverter harga disembunyikan.</p>}

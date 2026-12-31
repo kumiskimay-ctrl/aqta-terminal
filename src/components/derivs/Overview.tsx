@@ -55,7 +55,7 @@ export function Overview({ coin }: { coin: string }) {
         <Kpi label="Volume 24j (gabungan)" value={usd(totals.vol)} />
         <Kpi label="Funding rata-rata (OI-weighted)" value={<span className={fcls(totals.funding)}>{fpct(totals.funding)}</span>} sub={totals.funding != null ? `≈ ${(totals.funding * 3 * 365 * 100).toFixed(1)}% / tahun` : undefined} />
         <Kpi
-          label="Long / short (akun OKX)"
+          label="Long / short (akun)"
           value={longPct != null ? <><span className="text-up">{longPct.toFixed(0)}%</span> / <span className="text-down">{(100 - longPct).toFixed(0)}%</span></> : "–"}
           sub={lastLs ? `rasio ${lastLs.toFixed(2)}` : undefined}
         />
@@ -81,7 +81,7 @@ export function Overview({ coin }: { coin: string }) {
           value={period}
           onChange={setPeriod}
         />
-        <span className="text-[11px] text-fg-faint">Riwayat dari OKX Rubik (semua kontrak {coin})</span>
+        <span className="text-[11px] text-fg-faint">Riwayat semua kontrak {coin}</span>
       </div>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         <Panel title="Open interest & volume">
@@ -192,7 +192,7 @@ function VenueBoard({ coin, venues, totals }: { coin: string; venues: Venue[]; t
 
       <div className="space-y-1 border-t border-line/40 px-4 py-3 text-[11.5px] leading-relaxed text-fg-faint">
         <p><b className="font-medium text-fg-dim">Cara membaca.</b> Funding positif: pemegang long membayar short (pasar condong ke long). Negatif: sebaliknya. Open interest = total nilai posisi terbuka; batang menunjukkan perbandingan antarbursa.</p>
-        <p>Bursa yang tidak muncul berarti tidak punya perp {coin}, atau memblokir wilayah server (Binance dan Bybit memblokir server di AS; deploy di region Asia).</p>
+        <p>Bursa yang tidak muncul berarti tidak punya perp {coin}, atau datanya sedang tidak tersedia.</p>
       </div>
     </div>
   );

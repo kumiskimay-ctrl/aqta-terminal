@@ -27,7 +27,6 @@ function EvidenceRow({ e }: { e: Evidence }) {
 
 /** Verdict whale → pasar: arah, bukti, hubungan dengan struktur pasar, dan risiko. Dipakai di tab Quant dan Whale Intel. */
 export function WhaleVerdictCard({ w, confluence }: { w: WhaleVerdict; confluence: Confluence }) {
-  const sinceMin = Math.round(w.coverage.sinceMs / 60000);
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
@@ -73,8 +72,7 @@ export function WhaleVerdictCard({ w, confluence }: { w: WhaleVerdict; confluenc
         <ul className="list-disc space-y-1 pl-5 text-[12px] text-fg-dim">{w.risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
       </div>
       <p className="text-[11px] text-fg-faint">
-        {w.realtime}. Watcher berjalan ±{sinceMin} menit · {w.coverage.trackedAccounts} akun Hyperliquid dipantau
-        {Object.keys(w.coverage.errors).length ? ` · sumber bermasalah: ${Object.keys(w.coverage.errors).join(", ")}` : ""}.
+        Diperbarui berkala · {w.coverage.trackedAccounts} akun whale dipantau.
       </p>
     </div>
   );

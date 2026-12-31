@@ -52,7 +52,7 @@ export function GroupView() {
       </Panel>
 
       {error && <Notice error>{error}</Notice>}
-      {data && !g && <Notice>Data grup {code} belum masuk. Data ini dikirim otomatis dari idx.co.id oleh admin dan diperbarui berkala.</Notice>}
+      {data && !g && <Notice>Data grup {code} belum masuk. Data diperbarui otomatis, coba lagi nanti.</Notice>}
 
       {g && (
         <>

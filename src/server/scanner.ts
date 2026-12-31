@@ -79,7 +79,7 @@ async function compute(): Promise<ScanData> {
     if (v) {
       rows.push(...v);
       status[names[i]] = { ok: true };
-    } else status[names[i]] = { ok: false, err: r.status === "rejected" ? String((r.reason as Error)?.message ?? r.reason) : "gagal" };
+    } else status[names[i]] = { ok: false };
   });
   if (!rows.length) throw new Error("Semua bursa gagal dihubungi");
 
@@ -177,8 +177,8 @@ async function compute(): Promise<ScanData> {
     markets: markets.slice(0, 80),
     pairsScanned: markets.length,
     limitations: [
-      `${markets.length} pair perpetual dipindai di ${Object.values(status).filter((s) => s.ok).length} bursa; deteksi mendalam (volume, breakout, sweep) untuk 36 pair dengan volume terbesar pada timeframe 1 jam.`,
-      "Sinyal whale hanya dari feed whale terminal (trade besar OKX/Coinbase, posisi Hyperliquid) dan aktif bila pemantau whale sedang berjalan.",
+      `${markets.length} pair perpetual dipindai di beberapa bursa; deteksi mendalam (volume, breakout, sweep) untuk 36 pair dengan volume terbesar pada timeframe 1 jam.`,
+      "Sinyal whale hanya muncul bila ada aktivitas whale yang terdeteksi.",
       "Likuidasi dan heatmap lengkap ada di modul Derivatif.",
     ],
   };

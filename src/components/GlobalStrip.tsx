@@ -1,6 +1,7 @@
 "use client";
 
 import type { GlobalData } from "@/app/api/global/route";
+import { publicSource } from "@/lib/sourceLabel";
 import { pct, tone, usd } from "@/lib/format";
 import { useApi } from "./ui";
 
@@ -28,7 +29,7 @@ export function GlobalStrip() {
     [
       "Fear & Greed",
       data?.fng ? (
-        <span className={fngColor(data.fng.value)} title={`Sumber: ${data.fng.source}`}>
+        <span className={fngColor(data.fng.value)} title={`Sumber: ${publicSource(data.fng.source)}`}>
           {data.fng.value} · {data.fng.label}
         </span>
       ) : (

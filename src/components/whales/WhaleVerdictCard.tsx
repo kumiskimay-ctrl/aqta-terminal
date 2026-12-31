@@ -1,6 +1,7 @@
 "use client";
 
 import type { Evidence, WhaleVerdict } from "@/server/whaleIntel";
+import { publicSource } from "@/lib/sourceLabel";
 
 export type Confluence = { status: string; text: string } | null;
 const tone = (d: number) => (d > 0.05 ? "text-up" : d < -0.05 ? "text-down" : "text-fg-dim");
@@ -20,7 +21,7 @@ function EvidenceRow({ e }: { e: Evidence }) {
         <div className="absolute inset-y-[-2px] left-1/2 w-px bg-line-strong" />
         <div className={`absolute inset-y-0 rounded-full ${e.dir >= 0 ? "bg-up" : "bg-down"}`} style={e.dir >= 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }} />
       </div>
-      <p className="mt-1.5 text-[11px] text-fg-faint">Sumber: {e.source} · kekuatan {(e.strength * 100).toFixed(0)}%</p>
+      <p className="mt-1.5 text-[11px] text-fg-faint">Sumber: {publicSource(e.source)} · kekuatan {(e.strength * 100).toFixed(0)}%</p>
     </div>
   );
 }

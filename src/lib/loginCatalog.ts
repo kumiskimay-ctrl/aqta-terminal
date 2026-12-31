@@ -48,7 +48,6 @@ const PLAIN: Record<string, string> = {
   alerts: "Pemberitahuan saat harga atau kejadian penting terjadi.",
   "s-home": "Ikhtisar bursa hari ini: indeks, saham paling bergerak, sektor, dan investor asing.",
   "s-fitur": "Peta semua alat, dikelompokkan menurut tujuan Anda.",
-  "s-modules": "Status dan sumber data tiap modul, dalam satu daftar.",
   "s-screener": "Saring semua saham bursa berdasarkan harga, kemurahan, dan kinerja.",
   "s-movers": "Saham yang paling banyak naik dan turun hari ini.",
   "s-sektor": "Kelompok usaha mana yang sedang kuat dan mana yang lemah.",
@@ -104,7 +103,7 @@ export interface CatEntry { parent: string | null; parentDesc: string | null; it
  * Sembilan studi Quant Lab dihitung sebagai alat tersendiri.
  */
 const TOOL_PARENTS = new Set(["Quant Lab"]);
-const SUPPORT_IDS = new Set(["s-home", "s-fitur", "s-modules", "s-meja", "s-calc"]);
+const SUPPORT_IDS = new Set(["s-home", "s-fitur", "s-meja", "s-calc"]);
 export interface CatGroup { id: string; label: string; desc: string; icon: NavCategory["icon"]; entries: CatEntry[]; count: number; tools: number; features: number }
 export interface CatEco { id: "crypto" | "stocks"; name: string; tagline: string; groups: CatGroup[]; count: number; tools: number; features: number }
 

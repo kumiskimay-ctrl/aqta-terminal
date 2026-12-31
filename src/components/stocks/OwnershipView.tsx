@@ -2,17 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
-import { allStructures, changes, ego, GRAPH_SIZE, history, investors, looksLikeFivePercent, normName, ownerGroups, parseOwnership, TYPE_LABEL, type Change, type Focus, type InvAgg, type InvType, type Snapshot, type Structure } from "@/lib/stocks/ownership";
-import { extractPdfPages, tableFromPages } from "@/lib/stocks/ownershipPdf";
-import { readCsv, readXlsx } from "@/lib/stocks/sheet";
-import { clearSnaps, loadSnaps, saveSnaps } from "./ownStore";
+import { allStructures, changes, ego, GRAPH_SIZE, history, investors, normName, ownerGroups, TYPE_LABEL, type Change, type Focus, type InvAgg, type InvType, type Snapshot, type Structure } from "@/lib/stocks/ownership";
 import { DISCLAIMER, NUM_INPUT } from "./shared";
 import { OwnershipInsights } from "./OwnershipInsights";
 import { buildInsights } from "@/lib/stocks/ownershipInsights";
 import { BarRow, HowTo, OWN_TABS, TabCards, TypeLegend } from "./OwnershipParts";
 
-const IDX_ANNOUNCE = "https://www.idx.co.id/id/berita/pengumuman/";
-const KSEI_PAGE = "https://www.idx.co.id/id/perusahaan-tercatat/data-kepemilikan-saham/";
 type Section = "temuan" | "struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri";
 const TYPE_CLS: Record<InvType, string> = { ID: "#e0a458", CP: "#5aa9e6", MF: "#8e8e93", IB: "#7bc47f", SC: "#b58ae0", IS: "#e07a8f", PF: "#4fc1b0", OT: "#8e8e93" };
 const n0 = new Intl.NumberFormat("id-ID");
@@ -83,7 +78,7 @@ function Graph({ snap, focus, onPick }: { snap: Snapshot; focus: Focus; onPick: 
 function HistoryChart({ snaps, code }: { snaps: Snapshot[]; code: string }) {
   const h = useMemo(() => history(snaps, code), [snaps, code]);
   const series = h.series.slice(0, 8);
-  if (h.dates.length < 2) return <Notice>Butuh minimal 2 laporan bulanan untuk grafik riwayat. Unggah laporan bulan lain.</Notice>;
+  if (h.dates.length < 2) return <Notice>Butuh minimal 2 laporan bulanan untuk grafik riwayat. Riwayat terisi seiring laporan baru.</Notice>;
   const W = 640, H = 220, L = 38, B = 22;
   const max = Math.max(1, ...series.flatMap((s) => s.pct.filter((x): x is number => x != null)));
   const x = (i: number) => L + ((W - L - 8) * i) / (h.dates.length - 1);
@@ -105,9 +100,7 @@ function HistoryChart({ snaps, code }: { snaps: Snapshot[]; code: string }) {
 }
 
 export function OwnershipView() {
-  const [local, setSnaps] = useState<Snapshot[] | null>(null);
   const [remote, setRemote] = useState<Snapshot[] | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
   const [section, setSection] = useState<Section>("temuan");
   const [code, setCode] = useState("");
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -115,37 +108,12 @@ export function OwnershipView() {
   const [minPct, setMinPct] = useState<"10" | "20" | "30">("20");
 
   useEffect(() => { fetch("/api/stocks/ownership", { cache: "no-store" }).then((r) => r.json()).then((j: { snaps?: Snapshot[] }) => setRemote(j.snaps ?? [])).catch(() => setRemote([])); }, []);
-  // Server dan unggahan digabung per tanggal; unggahan sendiri menimpa tanggal yang sama.
   const snaps = useMemo(() => {
-    if (local === null || remote === null) return null;
-    const m = new Map<string, Snapshot>();
-    for (const x of remote) m.set(x.date, x);
-    for (const x of local) m.set(x.date, x);
-    return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
-  }, [local, remote]);
-  useEffect(() => { loadSnaps().then((s) => setSnaps(s.sort((a, b) => a.date.localeCompare(b.date)))).catch(() => { setSnaps([]); setNotes(["Penyimpanan browser tidak tersedia; data hilang saat halaman ditutup."]); }); }, []);
-
-  const upload = async (files: FileList) => {
-    const out: Snapshot[] = [];
-    const log: string[] = [];
-    for (const f of [...files]) {
-      try {
-        if (f.size > 40_000_000) throw new Error("berkas lebih dari 25 MB");
-        const table = /\.pdf$/i.test(f.name) ? tableFromPages(await extractPdfPages(new Uint8Array(await f.arrayBuffer()))) : /\.csv$/i.test(f.name) ? readCsv(await f.text()) : await readXlsx(await f.arrayBuffer());
-        const s = parseOwnership(table, f.name);
-        const five = looksLikeFivePercent(s, f.name);
-        if (five.yes) throw new Error(`berkas ini daftar pemegang ≥5% (pemegang terkecil ${five.min.toFixed(2)}%), bukan ≥1%. Unduh yang berjudul “Pemegang Saham di atas 1% (KSEI)”`);
-        out.push(s);
-        log.push(`${f.name}: ${s.date}, ${s.rows.length} baris pemegang, ${new Set(s.rows.map((r) => r.c)).size} emiten`);
-      } catch (e) { log.push(`${f.name}: GAGAL, ${e instanceof Error ? e.message : "tidak terbaca"}`); }
-    }
-    await saveSnaps(out).catch(() => log.push("Gagal menyimpan ke browser."));
-    setSnaps((prev) => [...(prev ?? []).filter((d) => !out.some((n) => n.date === d.date)), ...out].sort((a, b) => a.date.localeCompare(b.date)));
-    setNotes(log);
-  };
+    if (remote === null) return null;
+    return [...remote].sort((a, b) => a.date.localeCompare(b.date));
+  }, [remote]);
 
   const cur = snaps?.length ? snaps[snaps.length - 1] : null;
-  const fromServer = remote?.length ?? 0;
   const prev = snaps && snaps.length > 1 ? snaps[snaps.length - 2] : null;
   const structs = useMemo(() => (cur ? allStructures(cur) : []), [cur]);
   const byCode = useMemo(() => new Map(structs.map((s) => [s.code, s])), [structs]);
@@ -188,29 +156,11 @@ export function OwnershipView() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Kepemilikan Saham ≥1% (KSEI)" meta={cur ? `${snaps!.length} laporan · terbaru ${cur.date}` : "belum ada data"}>
-        <div className="space-y-3 p-4">
-          <details key={cur ? "ada" : "kosong"} open={!cur} className="group rounded-xl">
-            <summary className="cursor-pointer select-none text-[12.5px] text-fg-dim hover:text-fg">Cara mendapatkan dan mengunggah laporan</summary>
-            <div className="mt-2 space-y-3">
-          <p className="text-[12.5px] text-fg-dim">Unggah laporan bulanan “Pemegang Saham di atas 1% (KSEI)” dari IDX apa adanya (PDF; CSV/XLSX hasil olahan juga bisa). Dari sini muncul struktur pemilik, jaringan pemilik, perubahan posisi, treasuri dan porsi warkat. Unggah beberapa bulan untuk melihat perubahan dan riwayat.</p>
-          <ol className="space-y-1.5 rounded-xl bg-raised/40 px-3.5 py-3 text-[12px] leading-relaxed text-fg-dim">
-            <li><b className="mr-1.5 font-mono text-fg-faint">1</b>Buka <a href={IDX_ANNOUNCE} target="_blank" rel="noreferrer" className="text-tick underline">IDX › Berita › Pengumuman</a> (atau <a href={KSEI_PAGE} target="_blank" rel="noreferrer" className="text-tick underline">Perusahaan Tercatat › Data Kepemilikan Saham</a>).</li>
-            <li><b className="mr-1.5 font-mono text-fg-faint">2</b>Cari judul <span className="font-medium text-fg">“Pemegang Saham di atas 1% (KSEI) [Semua Emiten Saham]”</span>. Jangan ambil yang bertuliskan “di atas 5%”; itu daftar lain dan akan ditolak di sini.</li>
-            <li><b className="mr-1.5 font-mono text-fg-faint">3</b>Unduh berkasnya (PDF, atau XLSX/CSV) lalu unggah di bawah.</li>
-          </ol>
-            </div>
-          </details>
-          <p className="text-[11.5px] text-fg-faint">Unggahan disimpan hanya di browser ini. {fromServer > 0 ? `Server menyediakan ${fromServer} laporan untuk semua pengguna.` : "Server belum menyediakan laporan; pemilik dapat mengirim otomatis lewat scripts/collector/kirim-kepemilikan.mjs."}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-lg bg-tick px-3.5 py-2 text-[12.5px] font-semibold text-canvas hover:brightness-110">Unggah laporan<input type="file" multiple accept=".pdf,.xlsx,.csv" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} /></label>
-            {!!local?.length && <button type="button" className="text-[12px] text-fg-faint hover:text-down" onClick={() => { if (window.confirm("Hapus semua laporan unggahan di browser ini? (Data dari server tetap ada.)")) void clearSnaps().then(() => { setSnaps([]); setNotes([]); }); }}>Hapus semua</button>}
-          </div>
-          {notes.length > 0 && <ul className="max-h-28 overflow-auto text-[11.5px] text-fg-dim">{notes.map((n, i) => <li key={i} className={n.includes("GAGAL") ? "text-down" : ""}>{n}</li>)}</ul>}
-        </div>
+      <Panel title="Kepemilikan saham ≥1%" meta={cur ? `${snaps!.length} laporan · terbaru ${cur.date}` : "belum ada data"}>
+        <p className="p-4 text-[12.5px] text-fg-dim">Struktur pemilik, jaringan pemilik antar emiten, perubahan posisi, treasuri, dan porsi warkat, dari laporan kepemilikan bulanan. Data diperbarui otomatis.</p>
       </Panel>
 
-      {snaps === null ? <Panel title="Memuat"><Notice>Membaca data...</Notice></Panel> : !cur ? <Panel title="Belum ada data"><Notice>Unggah satu laporan untuk memulai.</Notice></Panel> : (
+      {snaps === null ? <Panel title="Memuat"><Notice>Membaca data...</Notice></Panel> : !cur ? <Panel title="Belum ada data"><Notice>Data kepemilikan belum tersedia. Data diperbarui otomatis, coba lagi nanti.</Notice></Panel> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="Emiten" value={structs.length} sub={`per ${cur.date}`} />
@@ -284,7 +234,7 @@ export function OwnershipView() {
 
           {section === "perubahan" && (
             <Panel title="Perubahan pemilik antar bulan" meta={prev ? `${prev.date} → ${cur.date}` : "butuh 2 laporan"}>
-              {!prev ? <Notice>Unggah laporan bulan sebelumnya untuk membandingkan. Ini perubahan posisi bulanan di batas ≥1%, bukan transaksi harian.</Notice> : (
+              {!prev ? <Notice>Belum ada laporan bulan sebelumnya untuk dibandingkan. Ini perubahan posisi bulanan di batas ≥1%, bukan transaksi harian.</Notice> : (
                 <>
                   <div className="p-3 pb-0"><HowTo>Membandingkan dua laporan bulanan. “Baru ≥1%” = pemegang baru muncul. “Keluar ≥1%” = hilang dari daftar (dijual habis atau turun di bawah 1%). “Tambah/Kurang” = jumlah lembar naik/turun. Ini perubahan bulanan, bukan transaksi harian.</HowTo></div>
                   <div className="grid grid-cols-2 gap-3 p-3 lg:grid-cols-4">
@@ -317,7 +267,7 @@ export function OwnershipView() {
 
           {section === "treasuri" && (
             <div className="space-y-3">
-              <HowTo title="Dua istilah">Treasuri = saham yang dibeli kembali oleh perusahaan sendiri (buyback); di laporan terlihat sebagai pemegang yang namanya sama dengan emitennya. Warkat = saham yang masih berbentuk sertifikat kertas, belum dititipkan di KSEI, sehingga lebih sulit diperdagangkan. Klik sebuah baris untuk membuka pemilik lengkap saham itu.</HowTo>
+              <HowTo title="Dua istilah">Treasuri = saham yang dibeli kembali oleh perusahaan sendiri (buyback); di laporan terlihat sebagai pemegang yang namanya sama dengan emitennya. Warkat = saham yang masih berbentuk sertifikat kertas, belum disimpan secara elektronik, sehingga lebih sulit diperdagangkan. Klik sebuah baris untuk membuka pemilik lengkap saham itu.</HowTo>
               <div className="grid gap-3 lg:grid-cols-2">
                 <Panel title="Saham treasuri (dugaan)" meta={`${treasuryRows.length} emiten`}>
                   <p className="px-4 pt-3 text-[12px] text-fg-dim">Angka = persen dari seluruh saham perusahaan yang dipegang perusahaan itu sendiri.</p>
@@ -342,7 +292,7 @@ export function OwnershipView() {
           )}
         </>
       )}
-      <p className="text-[11.5px] text-fg-faint">Sumber: laporan KSEI/IDX yang Anda unggah. Hanya pemegang ≥1% yang dilaporkan; sisanya tidak teridentifikasi. {DISCLAIMER}</p>
+      <p className="text-[11.5px] text-fg-faint">Sumber: laporan kepemilikan resmi. Hanya pemegang ≥1% yang dilaporkan; sisanya tidak teridentifikasi. {DISCLAIMER}</p>
     </div>
   );
 }

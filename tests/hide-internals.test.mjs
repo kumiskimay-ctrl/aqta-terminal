@@ -11,7 +11,7 @@ const FORBIDDEN = /idx\.co\.id|KSEI|Yahoo|Hyperliquid|Deribit|COIN-M|\bWatcher\b
 const SKIP_FILES = [
   "TerminalShell.tsx", // atribusi CoinGecko wajib menurut ketentuan API
   "ContextPanel.tsx", // tautan keluar ke halaman publik
-  "OwnershipView.tsx", // alur unggah laporan resmi (instruksi mengunduh dari bursa)
+  // alur unggah laporan resmi (instruksi mengunduh dari bursa)
   "TvWidget.tsx", "LwChart.tsx",
 ];
 const SKIP_DIRS = ["/api/", "/admin", "/privacy", "/terms", "/legal"];
@@ -51,4 +51,13 @@ test("scanner tidak mengirim pesan galat per bursa", () => {
   const s = readFileSync("src/server/scanner.ts", "utf8");
   assert.doesNotMatch(s, /err: r\.status/);
   assert.doesNotMatch(s, /OKX\/Coinbase|feed whale terminal/);
+});
+
+test("publicSource menghapus nama penyedia dari label sumber", async () => {
+  const { publicSource } = await import("@/lib/sourceLabel");
+  const bad = /idx\.co\.id|KSEI|Yahoo|TradingView|CoinGecko|Binance|OKX|Bybit|Deribit|Hyperliquid/i;
+  for (const s of ["Yahoo Finance fundamentals (tidak resmi)", "IDX resmi, dilengkapi Yahoo Finance (tidak resmi)", "KSEI via idx.co.id", "Screener TradingView, fundamental, asumsi sistem", "Binance Futures", "OKX", "CoinGecko", "Harga Yahoo / screener", "Yahoo Finance ^VIX"]) {
+    const o = publicSource(s);
+    assert.ok(o.length > 0 && !bad.test(o), `${s} -> ${o}`);
+  }
 });

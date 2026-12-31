@@ -208,12 +208,11 @@ export const STOCKS_NAV: NavCategory[] = [
     id: "s-start",
     label: "Mulai",
     icon: LayoutDashboard,
-    desc: "Titik awal: gambaran pasar hari ini, peta fitur, dan status data.",
+    desc: "Titik awal: gambaran pasar hari ini dan peta fitur.",
     entries: [
       L("s-home", "Ringkasan", "/stocks?tab=ringkasan", LayoutDashboard, "Indeks, saham paling bergerak, sektor, dan arus asing dalam satu layar"),
       L("s-plan", "Sinyal & Trade Plan", "/stocks?tab=plan", Crosshair, "Outlook, sinyal, dan rencana masuk, stop, target untuk saham: teknikal, arus pelaku, laporan keuangan, valuasi, struktur pemilik, dan likuiditas"),
       L("s-fitur", "Peta Fitur", "/fitur?eco=stocks", BookOpen, "Semua alat dikelompokkan per tujuan, dengan penjelasan singkat"),
-      L("s-modules", "Status modul & data", "/stocks?tab=modul", ClipboardList, "Modul mana yang sudah penuh, dan dari mana datanya"),
     ],
   },
   {

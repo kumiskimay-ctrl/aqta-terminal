@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { publicSource } from "@/lib/sourceLabel";
 import { useRouter } from "next/navigation";
 import { Notice, Panel } from "@/components/ui";
 import { PredictionCard } from "./PredictionCard";
@@ -78,7 +79,7 @@ function Quarterly({ q }: { q: Detail["quarterly"] }) {
   if (!q) return <Panel title="Laporan keuangan per kuartal"><Notice>Laporan kuartalan untuk saham ini belum tersedia. Penilaian memakai dimensi lain.</Notice></Panel>;
   const cols = q.rows.slice(0, 6); const a = q.analysis;
   return (
-    <Panel title="Laporan keuangan per kuartal" meta={`${q.source} · ${q.rows.length} kuartal`}>
+    <Panel title="Laporan keuangan per kuartal" meta={`${publicSource(q.source)} · ${q.rows.length} kuartal`}>
       {a && <div className="m-3 rounded-xl bg-canvas/50 px-4 py-3"><p className="text-[13.5px] font-semibold">{a.conclusion}</p><ul className="mt-1.5 space-y-0.5 text-[12.5px]">{a.points.map((p) => <li key={p.text} className={QT[p.tone]}>• <span className="text-fg-dim">{p.text}</span></li>)}</ul></div>}
       <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-[12.5px]"><thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal"> </th>{cols.map((c) => <th key={c.date} className="text-right font-normal">{qLabel(c.date)}</th>)}</tr></thead>
         <tbody>{QL.filter(([k]) => cols.some((c) => c.v[k] != null)).map(([k, nm]) => <tr key={k} className="border-t border-line/60"><td className="px-4 py-1.5 text-fg-dim">{nm}</td>{cols.map((c) => { const v = c.v[k]; return <td key={c.date} className={`text-right font-mono ${v != null && v < 0 ? "text-down" : ""}`}>{v == null ? "–" : k === "eps" ? v.toFixed(2) : `${v < 0 ? "(" : ""}${big(Math.abs(v))}${v < 0 ? ")" : ""}`}</td>; })}</tr>)}</tbody></table></div>
@@ -123,7 +124,7 @@ export function VerdictView() {
               <div className="flex items-baseline justify-between gap-2"><span className="text-[13.5px] font-semibold">{x.name}</span><span className={`font-mono text-[13px] font-semibold ${tone(x.score)}`}>{x.score == null ? "–" : (x.score > 0 ? "+" : "") + f2(x.score)}</span></div>
               <div className="mt-2">{dimBar(x.score)}</div>
               <ul className="mt-2 space-y-0.5 text-[12px] leading-snug text-fg-dim">{x.why.length ? x.why.map((w) => <li key={w}>{w}</li>) : <li className="text-fg-faint">Tidak ada data untuk dinilai.</li>}</ul>
-              <div className="mt-2 text-[10.5px] text-fg-faint">{x.source}</div>
+              <div className="mt-2 text-[10.5px] text-fg-faint">{publicSource(x.source)}</div>
             </div>))}</div>
         </section>
         <Quarterly q={d.quarterly} />

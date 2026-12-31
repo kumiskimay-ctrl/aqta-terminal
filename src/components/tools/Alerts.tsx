@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { publicSource } from "@/lib/sourceLabel";
 import { DataTable, Panel, useApi, type Column } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
 import { Field, fmt, num } from "./shared";
@@ -42,7 +43,7 @@ export function Alerts() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Panel title="Buat alert harga" meta={data ? `harga: ${data.source}` : ""}>
+      <Panel title="Buat alert harga" meta={data ? `harga: ${publicSource(data.source)}` : ""}>
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
           <Field label="Koin" value={f.coin} onChange={(v) => setF({ ...f, coin: v })} />
           <label className="block text-[11.5px] text-fg-dim">

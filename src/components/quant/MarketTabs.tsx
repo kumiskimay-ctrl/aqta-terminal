@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { publicSource } from "@/lib/sourceLabel";
 import { friendlyError } from "@/lib/clientError";
 import { DataTable, Kpi, Notice, Panel, freshness, useApi, type Column } from "@/components/ui";
 import type { CarryData, CarryRow, PairRow, PairScan } from "@/server/quant/market";
@@ -82,7 +83,7 @@ export function CarryTab({ coin }: { coin: string }) {
                 <tbody className="divide-y divide-line/60 font-mono">
                   {data.dated.map((r) => (
                     <tr key={`${r.source}:${r.contract}`}>
-                      <td className="px-4 py-1.5 font-sans"><span className="font-semibold">{r.contract}</span> <span className="text-[11px] text-fg-faint">{r.source}</span></td>
+                      <td className="px-4 py-1.5 font-sans"><span className="font-semibold">{r.contract}</span> <span className="text-[11px] text-fg-faint">{publicSource(r.source)}</span></td>
                       <td className="px-2">{day(r.expiry)}</td>
                       <td className="px-2 text-right">{r.daysToExpiry.toFixed(0)}</td>
                       <td className={`px-2 text-right ${tone(r.basisPct)}`}>{r.basisPct.toFixed(2)}%</td>

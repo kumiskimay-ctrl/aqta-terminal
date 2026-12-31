@@ -1,6 +1,7 @@
 "use client";
 
 import type { IntelData } from "@/app/api/intel/route";
+import { publicSource } from "@/lib/sourceLabel";
 import type { Insight, Regime } from "@/lib/intel";
 import { Notice, Panel, SkeletonRows, useApi } from "@/components/ui";
 
@@ -88,7 +89,7 @@ function InsightCard({ x }: { x: Insight }) {
       <p className="mt-1.5 text-[13px] text-fg-dim">{x.summary}</p>
       <ul className="mt-2 space-y-1 text-[12.5px]">
         {x.evidence.map((e) => (
-          <li key={e.text} className="text-fg-dim"><b className="font-medium text-fg">{e.kind === "aktual" ? "Data" : "Hitungan"}:</b> {e.text} <span className="text-fg-faint">({e.source}{e.asOf ? `, ${wib(e.asOf)}` : ""})</span></li>
+          <li key={e.text} className="text-fg-dim"><b className="font-medium text-fg">{e.kind === "aktual" ? "Data" : "Hitungan"}:</b> {e.text} <span className="text-fg-faint">({publicSource(e.source)}{e.asOf ? `, ${wib(e.asOf)}` : ""})</span></li>
         ))}
       </ul>
       <p className="mt-2 text-[12px] text-fg-faint">Dasar keyakinan: {x.confidenceWhy}.</p>

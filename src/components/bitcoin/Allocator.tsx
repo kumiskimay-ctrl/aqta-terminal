@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { publicSource } from "@/lib/sourceLabel";
 import type { BtcHistory } from "@/app/api/bitcoin/route";
 import { Notice, Panel, useApi } from "@/components/ui";
 import { price as fmt, usd } from "@/lib/format";
@@ -194,7 +195,7 @@ export function Allocator({ hist }: { hist: BtcHistory | null }) {
             {stats.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line/60 py-1"><dt className="text-fg-dim">{k}</dt><dd className="text-right font-mono">{v}</dd></div>)}
           </dl>
         </details>
-        <p className="text-xs text-fg-faint">Harga: {live.data!.source}, {new Date(live.data!.at).toLocaleString("id-ID")}. On-chain: Coin Metrics, sampai {new Date(calc.asOf * 1000).toLocaleDateString("id-ID")}. SOPR, data whale dan makro belum dihitung. Bukan nasihat keuangan.</p>
+        <p className="text-xs text-fg-faint">Harga: {publicSource(live.data!.source)}, {new Date(live.data!.at).toLocaleString("id-ID")}. On-chain: Coin Metrics, sampai {new Date(calc.asOf * 1000).toLocaleDateString("id-ID")}. SOPR, data whale dan makro belum dihitung. Bukan nasihat keuangan.</p>
       </div>
     );
   }

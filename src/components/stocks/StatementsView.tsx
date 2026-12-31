@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { publicSource } from "@/lib/sourceLabel";
 import { useState } from "react";
 import { LwChart, type SeriesSpec } from "@/components/LwChart";
 import { Kpi, Notice, Panel, useApi } from "@/components/ui";
@@ -67,7 +68,7 @@ function Body({ r }: { r: Extract<Resp, { status: "ready" }> }) {
         {r.dots.length === 0 ? <Notice>Alat lain belum punya data untuk saham ini.</Notice> : <ul className="space-y-1.5 p-4">{r.dots.map((x, i) => <li key={i} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border-l-2 bg-canvas/40 px-3 py-1.5 text-[12.5px] ${DC[x.kind]}`}><span>{x.text}<span className="ml-2 text-[11px] text-fg-faint">{x.source}{x.kind === "berlawanan" ? " · berlawanan dengan kondisi laporan" : x.kind === "selaras" ? " · searah" : ""}</span></span><button className="chip cursor-pointer" onClick={() => router.push(`/stocks?tab=${x.tab}&kode=${r.code}`)}>Buka</button></li>)}</ul>}
         <div className="flex flex-wrap gap-2 border-t border-line/60 px-4 py-2"><button className="chip cursor-pointer" onClick={() => router.push(`/stocks?tab=nilai&kode=${r.code}`)}>Penilaian lengkap</button><button className="chip cursor-pointer" onClick={() => router.push(`/stocks?tab=eagle&kode=${r.code}`)}>Eagle Eye</button><button className="chip cursor-pointer" onClick={() => router.push(`/stocks?tab=valuasi&kode=${r.code}`)}>Valuasi</button><button className="chip cursor-pointer" onClick={() => router.push(`/stocks?tab=narasi&kode=${r.code}`)}>Narasi vs realita</button></div>
       </Panel>
-      <Panel title="Angka laporan" meta={`${r.source}`}>
+      <Panel title="Angka laporan" meta={publicSource(r.source)}>
         <div className="px-4 py-2"><button className="chip cursor-pointer" onClick={() => setRaw(!raw)}>{raw ? "Sembunyikan tabel" : "Tampilkan tabel angka"}</button></div>
         {raw && GROUPS.map(([g, lines]) => (
           <div key={g} className="overflow-x-auto border-t border-line/60"><table className="w-full min-w-[640px] text-[12.5px]"><thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal">{g}</th>{[...r.rows].slice(0, 8).map((c) => <th key={c.date} className="text-right font-normal">{qLabel(c.date)}</th>)}</tr></thead>

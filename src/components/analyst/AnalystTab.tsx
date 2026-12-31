@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { publicSource } from "@/lib/sourceLabel";
 import { clashesWithUnified } from "@/lib/signal";
 import { useEffect, useState } from "react";
 import { Notice, Panel, Pills, freshness, useApi } from "@/components/ui";
@@ -102,7 +103,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
           </Notice>
         )}
         <PlanCard market="crypto" symbol={coin} />
-        <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
+        <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${publicSource(data?.source)} · ${freshness(data, error)}`}>
           {error && <Notice error>{error}</Notice>}
           {!data && !error && <Notice>Mengambil candle 15m/1h/4h/1d dan menghitung indikator…</Notice>}
           {data && (

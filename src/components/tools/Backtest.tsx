@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { publicSource } from "@/lib/sourceLabel";
 import { friendlyError } from "@/lib/clientError";
 import { useState } from "react";
 import { MIN_TRADES, smallSample, wilson95 } from "@/lib/btSample";
@@ -94,7 +95,7 @@ export function Backtest() {
             <Kpi label="Max drawdown" value={`-${res.stats.maxDrawdownPct.toFixed(1)}%`} accent="text-down" />
             <Kpi label="Rata-rata/trade" value={`${res.stats.avgTradePct.toFixed(2)}%`} accent={toneOf(res.stats.avgTradePct)} />
           </div>
-          <Panel title={`Kurva ekuitas · ${res.coin} ${res.tf}`} meta={`${res.bars} candle · ${res.source} · ${new Date(res.from * 1000).toLocaleDateString("id-ID")} – ${new Date(res.to * 1000).toLocaleDateString("id-ID")}`}>
+          <Panel title={`Kurva ekuitas · ${res.coin} ${res.tf}`} meta={`${res.bars} candle · ${publicSource(res.source)} · ${new Date(res.from * 1000).toLocaleDateString("id-ID")} – ${new Date(res.to * 1000).toLocaleDateString("id-ID")}`}>
             <div className="p-4"><MiniSpark values={res.equity} width={900} height={120} /></div>
           </Panel>
           <Panel title="Trade terakhir (maks. 60)">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { publicSource } from "@/lib/sourceLabel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Notice, Panel, Pills } from "@/components/ui";
 import type { Dossier, EdgeKind, GEdge, NodeType } from "@/lib/stocks/signalGraph";
@@ -96,7 +97,7 @@ export function DossierView() {
                       <span className={`chip ${sg.dir > 0 ? "text-up" : sg.dir < 0 ? "text-down" : "text-fg-dim"}`}>{sg.dir > 0 ? "Positif" : sg.dir < 0 ? "Negatif" : "Netral"}</span>
                     </div>
                     <p className="mt-1 text-[12.5px] leading-snug text-fg-dim">{sg.evidence}</p>
-                    <p className="mt-1.5 text-[11px] text-fg-faint">Sumber: {sg.source}</p>
+                    <p className="mt-1.5 text-[11px] text-fg-faint">Sumber: {publicSource(sg.source)}</p>
                   </div>
                 ))}
               </div>
@@ -147,7 +148,7 @@ export function DossierView() {
                           <span className={`rounded border px-1.5 py-0.5 text-[11px] ${KIND[e.kind].cls}`}>{KIND[e.kind].label}</span>
                         </div>
                         <p className="mt-1.5 text-[12.5px] leading-snug text-fg-dim">{e.evidence}</p>
-                        <p className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-fg-faint"><span>Sumber: {e.source}</span><span>Per {e.asOf}</span><span>Kepastian: <b className={`font-medium ${QUALITY[e.quality]}`}>{e.quality}</b></span>{e.href && <span className="text-tick">Buka data asal ↗</span>}</p>
+                        <p className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-fg-faint"><span>Sumber: {publicSource(e.source)}</span><span>Per {e.asOf}</span><span>Kepastian: <b className={`font-medium ${QUALITY[e.quality]}`}>{e.quality}</b></span>{e.href && <span className="text-tick">Buka data asal ↗</span>}</p>
                       </div>
                     ))}
                   </div>

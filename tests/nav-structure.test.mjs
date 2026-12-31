@@ -14,7 +14,7 @@ test("id menu unik di seluruh navigasi", () => {
 test("tiap tab Stocks muncul tepat sekali", () => {
   const tabs = stocksTabs().map(([id]) => id);
   assert.equal(new Set(tabs).size, tabs.length);
-  assert.ok(tabs.length >= 38);
+  assert.ok(tabs.length >= 37);
 });
 
 test("semua tab yang dirender halaman /stocks terjangkau dari menu", () => {

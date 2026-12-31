@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bitcoin, Check, Globe, Landmark, ShieldCheck, BadgeCheck, CalendarOff, Quote } from "lucide-react";
 import { Contact } from "@/components/legal/Contact";
 import { LogoFull } from "@/components/Logo";
+import { ResultsGallery } from "@/components/legal/ResultsGallery";
 import { MarketPreview } from "@/components/MarketPreview";
 import { REFUND_POLICY } from "@/lib/contact";
 import { TOOLS_TOTAL } from "@/lib/loginCatalog";
@@ -143,6 +144,8 @@ export default function HargaPage() {
         </p>
       </section>
 
+
+      <ResultsGallery />
 
       <section aria-label="Cerita pembuat dan testimoni" className="flex flex-col gap-5">
         <figure className="relative overflow-hidden rounded-3xl border border-tick/30 bg-gradient-to-br from-tick/10 via-panel to-panel p-7 sm:p-10">

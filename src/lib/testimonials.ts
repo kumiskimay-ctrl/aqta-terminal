@@ -5,8 +5,8 @@ export const TESTIMONIALS: Testimonial[] = [];
 
 /** Catatan dari pembuat. Teks ini bisa diganti kapan saja oleh pemilik. */
 export const FOUNDER = {
-  name: "Muhammad Aditya Aqta Kusuma",
-  role: "Pembuat AQUANT CORE",
+  name: "Pembuat AQUANT CORE",
+  role: "Trader aktif yang memakai terminalnya sendiri",
   quote:
     "Saya membuat AQUANT CORE karena membaca pasar tidak seharusnya membingungkan. Angka yang tampil berasal dari data pasar nyata. Yang belum terbukti diberi label belum terbukti, dan langganan tidak pernah menagih otomatis.",
 };

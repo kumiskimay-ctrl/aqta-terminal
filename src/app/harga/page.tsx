@@ -152,7 +152,7 @@ export default function HargaPage() {
           <Quote aria-hidden size={56} className="absolute right-6 top-6 text-tick/15" />
           <blockquote className="relative max-w-3xl text-xl font-semibold leading-snug text-fg sm:text-2xl">{FOUNDER.quote}</blockquote>
           <figcaption className="relative mt-5 flex items-center gap-3">
-            <span aria-hidden className="grid size-11 place-items-center rounded-full bg-tick text-[15px] font-extrabold text-canvas">{FOUNDER.name.split(" ").slice(0, 1).map((w) => w[0]).join("")}{FOUNDER.name.split(" ").slice(-1)[0][0]}</span>
+            <span aria-hidden className="grid size-11 place-items-center rounded-full bg-tick text-[15px] font-extrabold text-canvas">AQ</span>
             <span><b className="block text-fg">{FOUNDER.name}</b><span className="text-[12.5px]">{FOUNDER.role}</span></span>
           </figcaption>
         </figure>

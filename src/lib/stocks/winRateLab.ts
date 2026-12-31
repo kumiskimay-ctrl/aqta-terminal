@@ -46,15 +46,16 @@ export function trigger(id: string, c: number[], v: number[], i: number): boolea
   if (id === "cross") return sma(c, 20, i) > sma(c, 50, i) && sma(c, 20, i - 1) <= sma(c, 50, i - 1) && c[i] > s200;
   return false;
 }
-/** Satu transaksi: masuk di penutupan sinyal, keluar setelah `hold` hari atau saat penutupan menyentuh stop. Tidak tumpang tindih per saham. Biaya dikurangkan. */
+/** Satu transaksi: sinyal dihitung dari penutupan hari i, masuk di penutupan hari berikutnya (i+1, tanpa memakai harga yang belum diketahui saat sinyal terbentuk), keluar setelah `hold` hari atau saat penutupan menyentuh stop. Tidak tumpang tindih per saham. Biaya dikurangkan. */
 export function runSetup(P: Panel, id: string, cfg: WrCfg = WR_CFG): Trade[] {
   const out: Trade[] = [];
   for (let k = 0; k < P.codes.length; k++) {
     const c = P.adj[k], v = P.vol[k]; let i = 210;
-    while (i + cfg.hold < c.length) {
-      if (Number.isFinite(c[i]) && trigger(id, c, v, i)) {
-        let exit = i + cfg.hold; for (let j = i + 1; j <= i + cfg.hold; j++) if (c[j] / c[i] - 1 <= -cfg.stop) { exit = j; break; }
-        const r = c[exit] / c[i] - 1 - cfg.cost; if (Number.isFinite(r)) out.push({ k, i, ret: r }); i = exit + 1;
+    while (i + 1 + cfg.hold < c.length) {
+      if (Number.isFinite(c[i]) && Number.isFinite(c[i + 1]) && trigger(id, c, v, i)) {
+        const e = i + 1;
+        let exit = e + cfg.hold; for (let j = e + 1; j <= e + cfg.hold; j++) if (c[j] / c[e] - 1 <= -cfg.stop) { exit = j; break; }
+        const r = c[exit] / c[e] - 1 - cfg.cost; if (Number.isFinite(r)) out.push({ k, i, ret: r }); i = exit + 1;
       } else i++;
     }
   }

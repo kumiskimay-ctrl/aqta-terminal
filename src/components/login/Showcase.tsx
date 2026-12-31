@@ -1,7 +1,6 @@
 import { BellRing, Building2, FlaskConical, Gauge, Landmark, Radar, type LucideIcon } from "lucide-react";
 import { PLANS } from "@/server/billing";
 import { GoogleButton, TrustNote } from "./GoogleButton";
-import { LocalAuth } from "./LocalAuth";
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 
@@ -92,7 +91,6 @@ export function FinalCta() {
       <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-fg-dim">Masuk satu klik lewat Google. Tanpa impor data.</p>
       <div className="mt-6"><GoogleButton size="lg" /></div>
       <TrustNote className="mx-auto mt-4 max-w-sm text-left" />
-      <LocalAuth />
       <p className="mt-8 text-[12px] text-fg-faint">Bukan saran investasi. Keputusan tetap di tangan Anda.</p>
     </section>
   );

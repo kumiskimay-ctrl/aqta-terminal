@@ -4,6 +4,7 @@ import { Why } from "@/components/login/Why";
 import { About, FAQ, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
 import { ResultsGallery } from "@/components/legal/ResultsGallery";
+import { LocalAuth } from "@/components/login/LocalAuth";
 import { GoogleButton } from "@/components/login/GoogleButton";
 import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/Showcase";
 import { ARTICLES } from "@/lib/articles";
@@ -71,7 +72,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-fg-dim">
             Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, setiap analisis dilengkapi bukti dan penjelasan dalam bahasa sederhana.
           </p>
-          <a href="#akun" className="mt-6 inline-flex h-11 items-center rounded-full border border-tick/50 bg-tick/10 px-5 text-[14px] font-bold text-tick transition hover:bg-tick/20">Daftar atau masuk dengan ID dan kata sandi</a>
+          <LocalAuth />
         </section>
 
         <nav aria-label="Lompat ke bagian" className="mx-auto mt-12 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">

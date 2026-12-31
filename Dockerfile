@@ -17,6 +17,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 TZ=
 RUN addgroup -S aqta && adduser -S aqta -G aqta
 COPY --from=build --chown=aqta:aqta /app/.next/standalone ./
 COPY --from=build --chown=aqta:aqta /app/.next/static ./.next/static
+COPY --from=build --chown=aqta:aqta /app/public ./public
 USER aqta
 EXPOSE 3000
 CMD ["node", "server.js"]

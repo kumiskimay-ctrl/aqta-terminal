@@ -17,6 +17,7 @@ export function GET() {
     "",
     "## Halaman utama",
     `- [Beranda dan penjelasan produk](${SITE}/login): apa itu AQUANT CORE, cara kerja, pertanyaan umum`,
+    `- [Apa itu AQUANT CORE (Aquant Core, AquantCore)](${SITE}/tentang): penjelasan singkat dan nama resmi`,
     `- [Harga](${SITE}/harga): paket langganan dan kontak`,
     `- [Artikel](${SITE}/artikel): panduan edukasi membaca pasar`,
     "",

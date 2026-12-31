@@ -19,10 +19,10 @@ export const metadata: Metadata = {
 const JSONLD = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "Organization", "@id": "https://aquantcore.com/#org", name: "AQUANT CORE", alternateName: ["AQUANTCORE", "Aquant Core"], url: "https://aquantcore.com", logo: "https://aquantcore.com/icon.png", sameAs: ["https://www.instagram.com/aquantcore/"] },
+    { "@type": "Organization", "@id": "https://aquantcore.com/#org", name: "AQUANT CORE", alternateName: ["AQUANTCORE", "Aquant Core", "AquantCore", "aquantcore.com"], url: "https://aquantcore.com", logo: "https://aquantcore.com/icon.png", sameAs: ["https://www.instagram.com/aquantcore/"] },
     { "@type": "SoftwareApplication", "@id": "https://aquantcore.com/#app", name: "AQUANT CORE", applicationCategory: "FinanceApplication", operatingSystem: "Web", inLanguage: "id-ID", url: "https://aquantcore.com", publisher: { "@id": "https://aquantcore.com/#org" } },
     { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
-    { "@type": "WebSite", "@id": "https://aquantcore.com/#web", url: "https://aquantcore.com", name: "AQUANT CORE", alternateName: "AQUANTCORE", inLanguage: "id-ID", publisher: { "@id": "https://aquantcore.com/#org" } },
+    { "@type": "WebSite", "@id": "https://aquantcore.com/#web", url: "https://aquantcore.com", name: "AQUANT CORE", alternateName: ["AQUANTCORE", "Aquant Core", "AquantCore"], inLanguage: "id-ID", publisher: { "@id": "https://aquantcore.com/#org" } },
   ],
 };
 
@@ -118,7 +118,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p>Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Lakukan riset sendiri sebelum mengambil keputusan.</p>
           <p className="mt-2">
             Dengan masuk, Anda menyetujui <a href="/terms" className="underline hover:text-fg">ketentuan layanan</a> dan <a href="/privacy" className="underline hover:text-fg">kebijakan privasi</a>
-            {" · "}<a href="/artikel" className="underline hover:text-fg">Artikel</a>{" · "}<a href="/harga" className="underline hover:text-fg">Harga langganan dan kontak</a>
+            {" · "}<a href="/tentang" className="underline hover:text-fg">Apa itu AQUANT CORE</a>{" · "}<a href="/artikel" className="underline hover:text-fg">Artikel</a>{" · "}<a href="/harga" className="underline hover:text-fg">Harga langganan dan kontak</a>
           </p>
         </footer>
       </div>

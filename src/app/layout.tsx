@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: { default: "AQUANT CORE: terminal riset kripto dan saham Indonesia", template: "%s" },
   description: DESC,
   applicationName: "AQUANT CORE",
-  keywords: ["AQUANT CORE", "aquantcore", "aquantcore.com", "terminal kripto", "analisis saham", "saham IDX", "riset kripto", "analisis teknikal", "whale", "likuidasi"],
+  keywords: ["AQUANT CORE", "Aquant Core", "AquantCore", "aquant core adalah", "aquantcore", "aquantcore.com", "terminal kripto", "analisis saham", "saham IDX", "riset kripto", "analisis teknikal", "whale", "likuidasi"],
   appleWebApp: { capable: true, title: "AQUANT CORE", statusBarStyle: "black-translucent" },
   openGraph: { type: "website", siteName: "AQUANT CORE", locale: "id_ID", url: SITE_URL, title: "AQUANT CORE: terminal riset kripto dan saham Indonesia", description: DESC },
   twitter: { card: "summary_large_image", title: "AQUANT CORE", description: DESC },

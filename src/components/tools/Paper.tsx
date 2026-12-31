@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, useApi, type Column } from "@/components/ui";
+import { stopFillPrice } from "@/lib/stopFill";
 import { useLocal } from "@/lib/useLocal";
 import { DEFAULT_ACCT, MAX_HISTORY, cleanAcct, historyStats, liqPrice, mergeAcct, nextRev, px, tidyPrice, withSlTp, type Acct, type Closed, type Pos } from "@/lib/paper";
 import { Field, SideToggle, money, num, toneOf } from "./shared";
@@ -117,7 +118,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
         let reason: string | null = null;
         let exit = price;
         if (up <= -p.margin * 0.95) reason = "Likuidasi (simulasi)";
-        else if (p.sl != null && (p.side === "LONG" ? price <= p.sl : price >= p.sl)) { reason = "Stop loss"; exit = p.sl; }
+        else if (p.sl != null && (p.side === "LONG" ? price <= p.sl : price >= p.sl)) { reason = "Stop loss"; exit = stopFillPrice(p.side === "LONG" ? 1 : -1, p.sl, price); }
         else if (p.tp != null && (p.side === "LONG" ? price >= p.tp : price <= p.tp)) { reason = "Take profit"; exit = p.tp; }
         if (!reason) {
           keep.push(p);

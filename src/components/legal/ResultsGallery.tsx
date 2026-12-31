@@ -85,9 +85,6 @@ export function ResultsGallery() {
         <button type="button" onClick={() => go(-1)} aria-label="Geser ke kiri" className="absolute left-1 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-canvas/85 text-fg backdrop-blur sm:flex">‹</button>
         <button type="button" onClick={() => go(1)} aria-label="Geser ke kanan" className="absolute right-1 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-canvas/85 text-fg backdrop-blur sm:flex">›</button>
       </div>
-      <p className="mx-auto max-w-3xl rounded-2xl border border-warn/30 bg-warn/5 px-4 py-3 text-center text-[12.5px] leading-relaxed">
-        <b className="text-fg">Baca ini dulu.</b> Ini hasil pribadi pembuat, bukan hasil pengguna AQUANT CORE, dan masa lalu tidak menjamin hasil berikutnya. Persentase di kartu futures dihitung dari margin dengan leverage tinggi; hanya kartu yang dipilih pembuat yang ditampilkan, bukan seluruh trade. Untung besar berarti rugi besar pula bila arah salah, dan banyak trader kehilangan seluruh modalnya. Hanya trading dengan uang yang siap hilang.
-      </p>
     </section>
   );
 }

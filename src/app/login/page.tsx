@@ -3,6 +3,7 @@ import { LogoMark, LogoWordmark } from "@/components/Logo";
 import { Why } from "@/components/login/Why";
 import { About, FAQ, Faq } from "@/components/login/About";
 import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
+import { ResultsGallery } from "@/components/legal/ResultsGallery";
 import { GoogleButton } from "@/components/login/GoogleButton";
 import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/Showcase";
 import { ARTICLES } from "@/lib/articles";
@@ -87,6 +88,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </div>
           ))}
         </dl>
+
+        <div className="mt-16 overflow-hidden text-[13.5px] text-fg-dim"><ResultsGallery /></div>
 
         <div className="mt-20"><Showcase /></div>
         <div className="mt-20"><Why toolCount={TOOL_COUNT} eco={ECO_COUNTS} /></div>

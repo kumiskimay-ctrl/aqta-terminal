@@ -67,7 +67,7 @@ async function discoverTron(): Promise<RadarData> {
     const b58 = tronToBase58(h.address);
     items.push({ id: `tron:${b58}`, chain: "tron", chainName: chain.name, address: b58, label: e.label, kind: e.kind, balanceUsd: h.usd, holdings: [{ symbol: "USDT", usd: h.usd }], signal: null });
   }
-  notes.push("Sumber Tron: pemegang USDT-TRC20 terbesar (Tronscan). Bursa, DEX, kontrak, dan penerbit disaring berdasarkan tag Tronscan; saldo = USDT. Pergerakan = 24 jam terakhir dari TronGrid.");
+  notes.push("Sumber Tron: pemegang USDT-TRC20 terbesar. Bursa, DEX, kontrak, dan penerbit disaring berdasarkan label publik; saldo = USDT. Pergerakan = 24 jam terakhir.");
   return { chain: "tron", chainName: chain.name, items, universe: holders.length, at: Date.now(), notes };
 }
 
@@ -180,7 +180,7 @@ export async function discover(chainId: string): Promise<RadarData> {
         add(h.address, HOLDER_TOKENS[i].sym, h.usd);
       }
     });
-  } else notes.push("Daftar pemegang stablecoin hanya tersedia untuk Ethereum; chain ini memakai transfer stablecoin besar terbaru (Etherscan) dan watcher.");
+  } else notes.push("Daftar pemegang stablecoin hanya tersedia untuk Ethereum; chain ini memakai transfer stablecoin besar terbaru dan pemantau on-chain.");
 
   // 2) transfer besar yang baru terdeteksi watcher project
   const sig = new Map<string, NonNullable<RadarItem["signal"]>>();
@@ -188,7 +188,8 @@ export async function discover(chainId: string): Promise<RadarData> {
     try {
       for (const [a, v] of await recentBigTransfers(chain)) if (!labelOf(a)) sig.set(a, v);
     } catch (e) {
-      notes.push(`Transfer besar terbaru ${chain.name} gagal dimuat: ${e instanceof Error ? e.message : "error"}.`);
+      console.error("[flow-radar]", chain.name, e instanceof Error ? e.message : String(e));
+      notes.push(`Transfer besar terbaru ${chain.name} belum bisa dimuat; hasil bisa kurang lengkap.`);
     }
   }
   try {
@@ -247,7 +248,7 @@ export async function discover(chainId: string): Promise<RadarData> {
     const holdings = [...c.holdings.entries()].map(([symbol, usd]) => ({ symbol, usd })).sort((x, y) => y.usd - x.usd);
     return { id: `${chain.id}:${c.address}`, chain: chain.id, chainName: chain.name, address: c.address, label: e.label, kind: e.kind, balanceUsd: holdings.length ? holdings.reduce((s, h) => s + h.usd, 0) : null, holdings, signal: c.signal };
   });
-  notes.push(chain.id === "ethereum" ? "Sumber: pemegang USDT/USDC terbesar (Ethplorer) dan transfer besar terdeteksi watcher. Bursa, kontrak, dan alamat super-ramai disaring; saldo = USDT/USDC + ETH. Pergerakan = 24 jam terakhir, nilai USD pada harga sekarang." : `Sumber ${chain.name}: transfer stablecoin ≥ $${BIG_TRANSFER / 1000}K dalam 24 jam terakhir (Etherscan) dan watcher. Bursa, kontrak, dan alamat super-ramai disaring; saldo = native + stablecoin yang terdeteksi. Pergerakan = 24 jam terakhir.`);
+  notes.push(chain.id === "ethereum" ? "Sumber: pemegang USDT/USDC terbesar dan transfer besar yang terdeteksi. Bursa, kontrak, dan alamat super-ramai disaring; saldo = USDT/USDC + ETH. Pergerakan = 24 jam terakhir, nilai USD pada harga sekarang." : `Sumber ${chain.name}: transfer stablecoin ≥ $${BIG_TRANSFER / 1000}K dalam 24 jam terakhir dan pemantau on-chain. Bursa, kontrak, dan alamat super-ramai disaring; saldo = native + stablecoin yang terdeteksi. Pergerakan = 24 jam terakhir.`);
   return { chain: chain.id, chainName: chain.name, items, universe, at: Date.now(), notes };
 }
 

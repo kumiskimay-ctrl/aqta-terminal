@@ -1,3 +1,4 @@
+import { logAndSanitize } from "@/lib/apiError";
 import { createHash } from "node:crypto";
 import type { AiMeta, AiResponse, Analysis, Packet } from "@/lib/ai/types";
 import { rDel, rGet, rIncrBy, rIncrWindow, rSetEx } from "../redis";
@@ -144,7 +145,7 @@ async function generate(o: RunOptions, key: string): Promise<AiResponse> {
     }
   } catch (e) {
     await recordAiCost(cost);
-    return { ok: false, code: "llm", message: `Layanan AI gagal: ${e instanceof Error ? e.message : "tidak diketahui"}` };
+    return { ok: false, code: "llm", message: logAndSanitize("ai-engine", e, "Analisis AI belum bisa dibuat saat ini. Coba lagi sebentar lagi.") };
   }
   await recordAiCost(cost);
   await recordAiCall(o.feature);

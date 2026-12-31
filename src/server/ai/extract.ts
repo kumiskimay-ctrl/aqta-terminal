@@ -2,6 +2,7 @@
  * Ekstraksi janji manajemen dengan AI. LLM hanya MEMILIH kalimat; kalimat harus ada persis di teks,
  * dan semua angka diambil parser deterministik dari kalimat itu. LLM tidak bisa menambah angka.
  */
+import { logAndSanitize } from "@/lib/apiError";
 import { createHash } from "node:crypto";
 import { quotesIn } from "@/lib/stocks/docText";
 import { candidatesFrom, type Candidate } from "@/lib/stocks/promises";
@@ -33,6 +34,6 @@ export async function aiExtractPromises(user: string, text: string, docYear: num
     if (quotes.length) await rSetEx(key, JSON.stringify(quotes), 30 * 86_400).catch(() => undefined);
     return build(quotes, false);
   } catch (e) {
-    return { ok: false, message: `Layanan AI gagal: ${e instanceof Error ? e.message : "tidak diketahui"}` };
+    return { ok: false, message: logAndSanitize("ai-extract", e, "Analisis AI belum bisa dibuat saat ini. Coba lagi sebentar lagi.") };
   }
 }

@@ -49,3 +49,11 @@ test("Forensik pelanggan tidak punya input manual", async () => {
   assert.ok(!/<input\b/.test(src), "ForensicsView tidak boleh berisi input manual");
   assert.ok(!/SAMPLE|angka fiktif/.test(src), "tidak boleh ada data contoh fiktif");
 });
+
+test("pesan yang sampai ke pelanggan dari AI dan Flow Radar tidak memuat galat mentah atau nama penyedia", () => {
+  const eng = readFileSync(new URL("../src/server/ai/engine.ts", import.meta.url), "utf8") + readFileSync(new URL("../src/server/ai/extract.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(eng, /Layanan AI gagal: \$\{/, "pesan galat LLM mentah tidak boleh dikirim ke pelanggan");
+  const fr = readFileSync(new URL("../src/server/flowRadar.ts", import.meta.url), "utf8");
+  const notes = [...fr.matchAll(/notes\.push\(([^;]*)\);/g)].map((m) => m[1]).join("\n");
+  assert.doesNotMatch(notes, /Etherscan|Ethplorer|Tronscan|TronGrid|e\.message|watcher/i);
+});

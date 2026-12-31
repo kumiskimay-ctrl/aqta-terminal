@@ -52,7 +52,8 @@ test("merge: riwayat tetap utuh saat SL digabung", () => {
 
 test("nextRev selalu naik walau jam mundur dan su dipertahankan oleh cleanAcct", async () => {
   const { nextRev, withSlTp } = await import("../src/lib/paper.ts");
-  assert.ok(nextRev(Date.now() + 1e9) > Date.now() + 1e9);
+  const future = Date.now() + 1e9; // satu nilai dasar: Date.now() kedua bisa maju 1 ms dan membuat tes kebetulan gagal
+  assert.ok(nextRev(future) > future);
   const c = cleanAcct({ ...DEFAULT_ACCT, positions: [withSlTp(pos(), 0.02, null)] });
   assert.ok(c.positions[0].su > 0);
 });

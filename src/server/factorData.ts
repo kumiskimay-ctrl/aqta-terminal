@@ -134,7 +134,7 @@ export async function readyPanel(deadline: number): Promise<{ status: "ready"; p
   return buildPanelPx({ deadline });
 }
 export const archiveEvents = (dataVersion: string, body: unknown) => rSet(`aqta:exp:events:v1:${dataVersion}`, JSON.stringify(body));
-export const EVENT_CACHE = "aqta:event:result:v1";
+export const EVENT_CACHE = "aqta:event:result:v2";
 export const EVENT_TTL = PX_TTL;
 
 /** Komposit multi-faktor walk-forward: hitung sekali per data baru, arsipkan permanen, cache 22 jam. */

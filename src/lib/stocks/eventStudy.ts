@@ -61,7 +61,13 @@ export function runEventStudy(P: Panel, o: { cooldown?: number; placebo?: number
       if (obs.length >= 10) {
         for (let d = 0; d < nPl; d++) {
           const pr: number[] = [];
-          for (const [k] of ev) { const i = 253 + Math.floor(rnd() * Math.max(1, n - 1 - h - 253)); const r = P.adj[k][i + h] / P.adj[k][i] - 1; if (Number.isFinite(r)) pr.push(r); }
+          // Peristiwa pada tanggal yang sama (mis. hari anjlok pasar) berbagi satu tanggal acak, supaya plasebo meniru penumpukan itu dan p tidak terlalu optimistis.
+          const redraw = new Map<number, number>();
+          for (const [k, i0] of ev) {
+            let i = redraw.get(i0);
+            if (i === undefined) { i = 253 + Math.floor(rnd() * Math.max(1, n - 1 - h - 253)); redraw.set(i0, i); }
+            const r = P.adj[k][i + h] / P.adj[k][i] - 1; if (Number.isFinite(r)) pr.push(r);
+          }
           if (!pr.length) continue;
           done++; const pm = mean(pr); if (pm >= m) ge++; if (pm <= m) le++;
         }

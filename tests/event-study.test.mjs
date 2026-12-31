@@ -43,3 +43,18 @@ test("pencari analog: mengembalikan tetangga berurutan kemiripan dan baseline", 
   assert.ok(Number.isFinite(a.dist[0].baseMean));
   assert.equal(features(t.adj, t.vol, 100), null);
 });
+
+test("event study: peristiwa menumpuk di satu tanggal (efek pasar sehari) tidak dinyatakan signifikan", () => {
+  // Pada satu hari semua saham anjlok -8% lalu seluruh pasar memantul +3%: itu SATU pengamatan pasar, bukan 60 pengamatan bebas.
+  const r = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(5);
+  const g = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  const days = 1300, crash = 700, mkt = Array.from({ length: days }, (_, i) => g() * 0.01 + (i === crash ? -0.08 : i === crash + 1 ? 0.03 : 0)); // faktor pasar bersama sd 1%/hari
+  const stocks = Array.from({ length: 60 }, (_, k) => {
+    let p = 1000; const c = [p], vol = [1e6], t = [1_600_000_000];
+    for (let i = 1; i < days; i++) { p *= 1 + g() * 0.012 + mkt[i]; c.push(p); vol.push(1e6); t.push(1_600_000_000 + i * 86400); }
+    return { code: "S" + String(k).padStart(3, "0"), sector: "A", t, c, adj: c, vol };
+  });
+  const d = runEventStudy(buildPanel(stocks), { placebo: 2000 }).find((e) => e.id === "drop7");
+  assert.ok(d.n >= 40, `n=${d.n}`);
+  assert.ok(d.stats.every((s) => !s.significant), JSON.stringify(d.stats.map((s) => [s.h, s.pAdj])));
+});

@@ -12,7 +12,11 @@ test("baca nominal hanya dari notifikasi uang masuk yang jelas", () => {
   assert.equal(parseIncomingAmount("Pembayaran diterima sebesar Rp 130.007,00"), 130007);
   assert.equal(parseIncomingAmount("Kamu membayar Rp50.123 ke TOKO"), null);
   assert.equal(parseIncomingAmount("Promo cashback Rp10.000 untukmu"), null);
-  assert.equal(parseIncomingAmount("Kamu menerima Rp50.123. Saldo Rp900.000"), null);
+  assert.equal(parseIncomingAmount("Kamu menerima Rp50.123. Saldo Rp900.000"), 50123);
+  assert.equal(parseIncomingAmount("Yeay! Rp50.123 sudah masuk ke saldo bisnismu"), 50123);
+  assert.equal(parseIncomingAmount("Saldo DANA bertambah Rp50.123"), 50123);
+  assert.equal(parseIncomingAmount("Budi meminta uang Rp50.123, dana masuk setelah kamu setuju"), null);
+  assert.equal(parseIncomingAmount("Kamu menerima Rp50.123 dan Rp10.000"), null);
 });
 
 test("nominal unik, aktif sekali saja", async () => {

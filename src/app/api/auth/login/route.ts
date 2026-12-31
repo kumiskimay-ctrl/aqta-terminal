@@ -4,7 +4,7 @@ import { OAUTH_COOKIE, appUrl, canonicalLoginUrl, googleAuthUrl, isSecure, pkceC
 
 export async function GET(req: Request) {
   // Domain tambahan: mulai login dari domain utama supaya cookie dan alamat kembali dari Google cocok.
-  const canon = canonicalLoginUrl(req.url, process.env.APP_URL);
+  const canon = canonicalLoginUrl(req.url, process.env.APP_URL, req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
   if (canon) return NextResponse.redirect(canon);
   const base = appUrl(req);
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";

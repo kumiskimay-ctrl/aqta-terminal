@@ -54,12 +54,16 @@ export function appUrl(req: Request): string {
 }
 
 /** Bila login dimulai dari alamat lain (mis. domain tambahan), kembalikan alamat login di domain utama agar cookie OAuth dan alamat kembali dari Google sama. */
-export function canonicalLoginUrl(reqUrl: string, appUrlEnv: string | undefined): string | null {
+export function canonicalLoginUrl(reqUrl: string, appUrlEnv: string | undefined, hostHeader?: string | null): string | null {
   const base = appUrlEnv?.replace(/\/+$/, "");
   if (!base) return null;
   try {
-    const here = new URL(reqUrl).origin;
-    return here === new URL(base).origin ? null : `${base}/api/auth/login`;
+    // Di server sendiri (di balik Caddy) req.url berisi alamat internal (0.0.0.0:3000); yang benar ada di header Host.
+    // Tanpa header Host, pakai alamat dari URL. Membandingkan req.url saja membuat pengalihan berputar tanpa henti.
+    const want = new URL(base);
+    const host = hostHeader?.split(",")[0].trim().toLowerCase();
+    const same = host ? host === want.host : new URL(reqUrl).origin === want.origin;
+    return same ? null : `${base}/api/auth/login`;
   } catch { return null; }
 }
 

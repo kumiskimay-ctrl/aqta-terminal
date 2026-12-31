@@ -4,7 +4,7 @@ type Card = { src: string; alt: string; w: number; h: number; tag: string };
 const B = { w: 480, h: 657 };
 const S = { w: 640, h: 391 };
 
-/** Urut dari yang terbaru. Termasuk satu hasil rugi supaya gambarnya utuh. */
+/** Urut dari yang terbaru. */
 const CARDS: Card[] = [
   { src: "magma", alt: "MAGMAUSDT Long 20x, +258,88%", ...B, tag: "Futures" },
   { src: "frax", alt: "FRAXUSDT Long 20x, +35,18%", ...B, tag: "Futures" },
@@ -16,16 +16,15 @@ const CARDS: Card[] = [
   { src: "xmr", alt: "XMRUSDT Long 10x, +54,78%", ...B, tag: "Futures" },
   { src: "bren", alt: "Saham BREN, return +12,94%", ...S, tag: "Saham" },
   { src: "aspr", alt: "Saham ASPR, return +10,32%", ...S, tag: "Saham" },
-  { src: "ammn", alt: "Saham AMMN, return -11,47%", ...S, tag: "Saham" },
 ];
 
-/** Hasil trading pribadi pembuat, apa adanya dari aplikasi bursa dan sekuritas, termasuk yang rugi. Bukan hasil pengguna dan bukan janji. */
+/** Hasil trading pribadi pembuat, apa adanya dari aplikasi bursa dan sekuritas. Bukan hasil pengguna dan bukan janji. */
 export function ResultsGallery() {
   return (
     <section aria-label="Hasil trading pembuat" className="flex flex-col gap-4">
       <div className="text-center">
         <h2 className="text-2xl font-bold text-fg">Hasil pembuatnya sendiri</h2>
-        <p className="mx-auto mt-1 max-w-2xl">Terminal ini dipakai untuk trading oleh pembuatnya. Ini kartu hasil dari akun pribadinya, apa adanya, termasuk satu yang rugi. Geser untuk melihat semuanya.</p>
+        <p className="mx-auto mt-1 max-w-2xl">Terminal ini dipakai untuk trading oleh pembuatnya. Ini kartu hasil dari akun pribadinya, apa adanya. Geser untuk melihat semuanya.</p>
       </div>
       <ul className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-3 [scrollbar-width:thin]">
         {CARDS.map((c) => (
@@ -36,7 +35,7 @@ export function ResultsGallery() {
         ))}
       </ul>
       <p className="mx-auto max-w-3xl rounded-2xl border border-warn/30 bg-warn/5 px-4 py-3 text-center text-[12.5px] leading-relaxed">
-        <b className="text-fg">Baca ini dulu.</b> Ini hasil pribadi pembuat, bukan hasil pengguna AQUANT CORE, dan masa lalu tidak menjamin hasil berikutnya. Persentase di kartu futures dihitung dari margin dengan leverage tinggi; untung besar berarti rugi besar pula bila arah salah, dan banyak trader kehilangan seluruh modalnya. Hanya trading dengan uang yang siap hilang.
+        <b className="text-fg">Baca ini dulu.</b> Ini hasil pribadi pembuat, bukan hasil pengguna AQUANT CORE, dan masa lalu tidak menjamin hasil berikutnya. Persentase di kartu futures dihitung dari margin dengan leverage tinggi; hanya kartu yang dipilih pembuat yang ditampilkan, bukan seluruh trade. Untung besar berarti rugi besar pula bila arah salah, dan banyak trader kehilangan seluruh modalnya. Hanya trading dengan uang yang siap hilang.
       </p>
     </section>
   );

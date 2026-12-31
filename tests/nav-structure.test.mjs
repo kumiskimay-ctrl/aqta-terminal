@@ -70,3 +70,11 @@ test("IntelView: tab Lintas emiten tanpa input hubungan manual", () => {
   const seg = src.slice(a, b);
   assert.ok(!/<input|<select|aqta\.intel\.rels|propagate\(/.test(seg), "Lintas emiten tidak boleh meminta pelanggan mengetik hubungan");
 });
+
+test("setiap tab Saham punya panduan baca di HowTo, dan HowTo tidak memuat tab yang sudah tidak ada", () => {
+  const src = readFileSync(new URL("../src/components/stocks/HowTo.tsx", import.meta.url), "utf8");
+  const keys = new Set([...src.matchAll(/^  ([a-z0-9]+): \{ what:/gm)].map((m) => m[1]));
+  const tabs = new Set(stocksTabs().map(([id]) => id));
+  for (const t of tabs) assert.ok(keys.has(t), `tab tanpa panduan: ${t}`);
+  for (const k of keys) assert.ok(tabs.has(k), `panduan untuk tab yang tidak ada di menu: ${k}`);
+});

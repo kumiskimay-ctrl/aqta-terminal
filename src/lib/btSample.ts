@@ -10,3 +10,6 @@ export function wilson95(wins: number, n: number): [number, number] | null {
 
 export const MIN_TRADES = 30;
 export const smallSample = (n: number) => n < MIN_TRADES;
+
+/** Keterangan di bawah angka win rate: jumlah trade, plus peringatan bila sampel kecil. */
+export const sampleSub = (n: number): string => (n === 0 ? "belum ada trade" : `${n} trade${smallSample(n) ? " · sampel kecil, belum bermakna" : ""}`);

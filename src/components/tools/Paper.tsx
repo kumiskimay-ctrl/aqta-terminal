@@ -1,5 +1,6 @@
 "use client";
 
+import { sampleSub } from "@/lib/btSample";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, useApi, type Column } from "@/components/ui";
 import { stopFillPrice } from "@/lib/stopFill";
@@ -302,7 +303,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
         <Kpi label="Ekuitas simulasi" value={money(equity)} accent={toneOf(equity - acct.start)} sub={`${pct(((equity - acct.start) / acct.start) * 100)} dari modal awal ${money(acct.start)}`} />
         <Kpi label="Saldo tersedia" value={money(acct.cash)} />
         <Kpi label="PnL terealisasi" value={money(realized)} accent={toneOf(realized)} sub={`${pct((realized / acct.start) * 100)} dari modal awal`} />
-        <Kpi label="Win rate" value={stats.winRate != null ? `${stats.winRate.toFixed(0)}%` : "–"} sub={`${stats.n} trade selesai`} />
+        <Kpi label="Win rate" value={stats.winRate != null ? `${stats.winRate.toFixed(0)}%` : "–"} sub={sampleSub(stats.n)} />
       </div>
       <Panel title="Buka posisi simulasi" meta={data ? `harga: ${data.source}` : error ?? ""}>
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 lg:grid-cols-7">
@@ -386,7 +387,7 @@ export function Paper({ init }: { init: { coin?: string; side?: string; sl?: str
         {stats.n > 0 && (
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
             <Kpi label="Trade selesai" value={String(stats.n)} />
-            <Kpi label="Win rate" value={stats.winRate != null ? `${stats.winRate.toFixed(0)}%` : "–"} />
+            <Kpi label="Win rate" value={stats.winRate != null ? `${stats.winRate.toFixed(0)}%` : "–"} sub={sampleSub(stats.n)} />
             <Kpi label="Profit factor" value={stats.profitFactor == null ? "–" : Number.isFinite(stats.profitFactor) ? stats.profitFactor.toFixed(2) : "∞"} sub="total untung ÷ total rugi" />
             <Kpi label="Rata-rata % margin" value={pct(stats.avgRoe)} accent={toneOf(stats.avgRoe ?? 0)} />
             <Kpi label="Terbaik" value={stats.best != null ? money(stats.best) : "–"} accent="text-up" />

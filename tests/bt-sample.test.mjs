@@ -16,3 +16,10 @@ test("smallSample: batas 30 trade", () => {
   assert.equal(smallSample(MIN_TRADES - 1), true);
   assert.equal(smallSample(MIN_TRADES), false);
 });
+
+import { sampleSub } from "@/lib/btSample";
+test("sampleSub: kosong, kecil, cukup", () => {
+  assert.equal(sampleSub(0), "belum ada trade");
+  assert.match(sampleSub(5), /sampel kecil/);
+  assert.equal(sampleSub(30), "30 trade");
+});

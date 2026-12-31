@@ -150,7 +150,7 @@ export default function HargaPage() {
           <ol className="mt-2 list-decimal pl-5">
             <li>Masuk dengan akun Google.</li>
             <li>Buka halaman Langganan, pilih paket 1, 3, atau 6 bulan.</li>
-            <li>Selesaikan pembayaran lewat Midtrans. Akses aktif otomatis setelah pembayaran berhasil.</li>
+            <li>{process.env.QRIS === "1" ? "Bayar lewat QRIS dengan nominal yang tertera. Akses aktif setelah pembayaran terbaca." : "Selesaikan pembayaran lewat Midtrans. Akses aktif otomatis setelah pembayaran berhasil."}</li>
           </ol>
         </div>
         <div>

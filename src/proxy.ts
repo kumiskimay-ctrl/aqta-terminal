@@ -5,7 +5,7 @@ import { accessState, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
 /** Tetap bisa dibuka walau langganan belum aktif. */
-const UNPAID_OK = ["/langganan", "/api/billing/checkout"];
+const UNPAID_OK = ["/langganan", "/api/billing/checkout", "/api/billing/qris", "/qris.jpg"];
 
 import { CDN_CACHE, isSharedApi } from "@/lib/sharedApi";
 import { isPublic } from "@/lib/publicPaths";

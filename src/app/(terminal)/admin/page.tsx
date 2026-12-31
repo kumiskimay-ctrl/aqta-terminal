@@ -42,6 +42,42 @@ function AiPanel() {
   );
 }
 
+interface Tagihan { id: string; email: string; plan: string; amount: number; at: number }
+
+function BayarPanel({ onPaid }: { onPaid: () => void }) {
+  const [d, setD] = useState<{ invoices: Tagihan[]; last: { at: number; text: string; result: string } | null } | null>(null);
+  const load = useCallback(async () => {
+    const res = await fetch("/api/admin/pembayaran", { cache: "no-store" });
+    setD(res.ok ? await res.json() : null);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const act = async (t: Tagihan, action: "paid" | "rejected") => {
+    if (!window.confirm(`${action === "paid" ? "Setujui" : "Tolak"} Rp${t.amount.toLocaleString("id-ID")} dari ${t.email}?`)) return;
+    await fetch("/api/admin/pembayaran", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.id, action }) });
+    await load();
+    onPaid();
+  };
+  if (!d) return null;
+  return (
+    <Panel title="Tagihan QRIS menunggu" meta={`${d.invoices.length}`}>
+      <div className="space-y-2 p-4 text-[13px] text-fg-dim">
+        {d.invoices.length === 0 && <p>Tidak ada tagihan menunggu.</p>}
+        {d.invoices.map((t) => (
+          <div key={t.id} className="flex flex-wrap items-center gap-2">
+            <b className="font-mono text-fg">Rp{t.amount.toLocaleString("id-ID")}</b>
+            <span>{t.email} · {t.plan} · {when(t.at)}</span>
+            <button type="button" onClick={() => act(t, "paid")} className="rounded-lg border border-line-strong px-2 py-0.5 hover:bg-raised hover:text-fg">Setujui</button>
+            <button type="button" onClick={() => act(t, "rejected")} className="rounded-lg border border-line-strong px-2 py-0.5 hover:bg-raised hover:text-fg">Tolak</button>
+          </div>
+        ))}
+        {d.last && <p className="text-[12px] text-fg-faint">Notifikasi terakhir ({when(d.last.at)}, {d.last.result}): {d.last.text}</p>}
+      </div>
+    </Panel>
+  );
+}
+
 export default function AdminPage() {
   const [users, setUsers] = useState<U[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +102,7 @@ export default function AdminPage() {
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <AiPanel />
+      <BayarPanel onPaid={() => void load()} />
       <Panel title="Pengguna" meta={users ? `${users.length} akun` : ""}>
         {error ? (
           <Notice error>{error}</Notice>

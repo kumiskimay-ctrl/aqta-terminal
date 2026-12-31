@@ -48,7 +48,7 @@ export default function PrivacyPage() {
         IP untuk keamanan dan keandalan.
       </p>
       <h2>Pembayaran</h2>
-      <p>Pembayaran diproses oleh Midtrans. Kami mengirim email Anda dan jumlah tagihan ke Midtrans; data pembayaran Anda diisi langsung di halaman mereka.</p>
+      <p>{process.env.QRIS === "1" ? "Pembayaran dilakukan lewat QRIS dari aplikasi pembayaran Anda. Kami menyimpan email, paket, jumlah, dan waktu tagihan, serta teks notifikasi uang masuk terakhir paling lama 7 hari." : "Pembayaran diproses oleh Midtrans. Kami mengirim email Anda dan jumlah tagihan ke Midtrans; data pembayaran Anda diisi langsung di halaman mereka."}</p>
       <h2>Menghapus data</h2>
       <p>
         Anda bisa mencabut akses AQUANT CORE kapan saja di <a className="text-tick underline" href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.

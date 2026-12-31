@@ -109,6 +109,12 @@ function neutralize(v: number[], ks: number[], P: Panel): number[] {
   return v.map((x, j) => x - (m.get(P.sectors[ks[j]] ?? "?") ?? 0));
 }
 
+/** Arah faktor ditetapkan dari dalam-sampel saja; memakai seluruh sampel membocorkan data uji ke pilihan arah dan membuat faktor yang berbalik tanda lolos uji luar-sampel. */
+export function pickDirection(isMean: number, fullMean: number): 1 | -1 {
+  const m = Number.isFinite(isMean) && isMean !== 0 ? isMean : fullMean;
+  return m >= 0 ? 1 : -1;
+}
+
 export interface IcStats { n: number; mean: number; sd: number; icir: number; t: number; p: number; hit: number }
 export function icStats(ic: number[]): IcStats {
   const x = ic.filter(Number.isFinite);
@@ -155,8 +161,8 @@ export function runFactorLab(P: Panel, cfg: Config = DEFAULT_CONFIG, o: { trials
     const icN = obs.map((o2) => spearman(neutralize(o2.f, o2.ks, P), neutralize(o2.r, o2.ks, P)));
     const split = Math.floor(obs.length * (1 - cfg.oosFraction));
     const full = icStats(ic);
-    const dir: 1 | -1 = full.mean >= 0 ? 1 : -1;
     const IS = icStats(ic.slice(0, split)), OOS = icStats(ic.slice(split));
+    const dir = pickDirection(IS.mean, full.mean);
     const decay = HORIZONS.map((h) => ({ horizon: h, ic: mean(observations(F.id, P, cfg, h).map((o2) => spearman(o2.f, o2.r)).filter(Number.isFinite)) }));
     const reg = obs.map((o2) => mkt(o2.i));
     const sel = (bull: boolean) => ic.filter((_, j) => Number.isFinite(reg[j]) && (reg[j] > 0) === bull);
@@ -195,7 +201,7 @@ export function runFactorLab(P: Panel, cfg: Config = DEFAULT_CONFIG, o: { trials
     const oosSame = Number.isFinite(OOS.mean) && OOS.mean * dir > 0;
     const keep = Number.isFinite(OOS.mean) && Number.isFinite(IS.mean) && OOS.mean * dir >= 0.5 * IS.mean * dir;
     if (full.n < 12) reasons.push(`sampel hanya ${full.n} periode rebalance`);
-    if (pB < 0.05 && oosSame && keep) { status = "HEALTHY"; reasons.push(`p terkoreksi ${trialsTotal} hipotesis = ${pB.toFixed(3)} (<0,05)`, "IC luar-sampel searah dan ≥ separuh dalam-sampel"); }
+    if (pB < 0.05 && oosSame && keep && IS.mean * dir > 0) { status = "HEALTHY"; reasons.push(`p terkoreksi ${trialsTotal} hipotesis = ${pB.toFixed(3)} (<0,05)`, "IC luar-sampel searah dan ≥ separuh dalam-sampel"); }
     else if (Math.abs(IS.t) >= 2 && !keep) { status = "DECAYING"; reasons.push(`IC dalam-sampel signifikan (t=${IS.t.toFixed(1)}) tetapi luar-sampel ${Number.isFinite(OOS.mean) ? OOS.mean.toFixed(3) : "n/a"} < separuhnya`); }
     else if (Math.abs(full.t) < 1 && !oosSame) { status = "INVALIDATED"; reasons.push(`tidak ada keunggulan prediktif (t=${full.t.toFixed(1)}) dan luar-sampel tidak searah`); }
     else reasons.push(pB >= 0.05 ? `tidak signifikan setelah koreksi ${trialsTotal} hipotesis (p=${pB.toFixed(2)})` : "belum konsisten luar-sampel");

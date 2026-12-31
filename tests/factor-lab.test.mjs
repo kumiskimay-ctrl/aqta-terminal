@@ -46,3 +46,12 @@ test("tanpa look-ahead: faktor memakai data ≤ t (mengubah masa depan tidak men
   const px2 = px.map((p) => ({ ...p, adj: p.adj.map((x, j) => (j > i ? x * 7 : x)), c: p.c.map((x, j) => (j > i ? x * 7 : x)) }));
   assert.equal(factorValue("mom12_1", buildPanel(px2), 3, i), before);
 });
+
+import { pickDirection } from "../src/lib/stocks/factorLab.ts";
+test("arah faktor ditentukan dari dalam-sampel, bukan seluruh sampel", () => {
+  // IC dalam-sampel +0,03 lalu luar-sampel sangat negatif: rata-rata penuh negatif, tetapi arah tetap +1
+  assert.equal(pickDirection(0.03, -0.02), 1);
+  assert.equal(pickDirection(-0.03, 0.02), -1);
+  // dalam-sampel tak terdefinisi: jatuh ke seluruh sampel
+  assert.equal(pickDirection(NaN, -0.01), -1);
+});

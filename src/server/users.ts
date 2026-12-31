@@ -1,5 +1,5 @@
 import { hashEmail } from "./userStore";
-import { rDel, rGet, rIncrWindow, rMget, rSadd, rSet, rSmembers, rSrem } from "./redis";
+import { rDel, rGet, rHeal, rIncrWindow, rMget, rSadd, rSet, rSmembers, rSrem } from "./redis";
 
 /** Profil, peran, penangguhan akun, dan pembatasan laju. */
 export interface Profile {
@@ -87,7 +87,9 @@ export async function isBlocked(email: string): Promise<boolean> {
 /** Pembatas laju lintas-instance (Redis) untuk jalur sensitif seperti login. */
 export async function limited(bucket: string, id: string, max: number, windowSec: number): Promise<boolean> {
   try {
-    return (await rIncrWindow(`aqta:rl:${bucket}:${id}`, windowSec)) > max;
+    const n = await rIncrWindow(`aqta:rl:${bucket}:${id}`, windowSec);
+    if (n > max && n % 10 !== 0) await rHeal(`aqta:rl:${bucket}:${id}`, windowSec); // kunci macet tanpa TTL: sembuhkan sekarang
+    return n > max;
   } catch {
     return false; // Redis mati: jangan mengunci pengguna sah
   }

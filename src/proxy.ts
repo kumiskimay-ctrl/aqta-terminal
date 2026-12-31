@@ -20,7 +20,7 @@ export async function proxy(req: NextRequest) {
     if (pathname.startsWith("/api/auth/")) {
       // Alur login tanpa sesi: batas per IP lewat Redis (dipakai bersama semua instance), gagal-terbuka bila Redis mati.
       const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "anon";
-      if (await limited("auth", ip, 60, 60)) return NextResponse.json({ error: "Terlalu banyak permintaan." }, { status: 429 });
+      if (await limited("auth", ip, 240, 60)) return NextResponse.json({ error: "Terlalu banyak permintaan." }, { status: 429 });
     }
     const h = new Headers(req.headers);
     h.delete("x-aqta-user");

@@ -93,6 +93,12 @@ export async function rIncrWindow(key: string, windowSec: number): Promise<numbe
   if (redisKind() === "upstash") {
     const n = await remote<number>(["INCR", key]);
     if (n === 1) await remote(["EXPIRE", key, windowSec]);
+    else if (n % 10 === 0) {
+      // Penyembuhan: bila EXPIRE pertama gagal (galat jaringan atau kuota harian), kunci tanpa masa berlaku
+      // akan terkunci selamanya. Cek TTL berkala dan pasang ulang.
+      const ttl = await remote<number>(["TTL", key]).catch(() => 0);
+      if (ttl === -1) await remote(["EXPIRE", key, windowSec]).catch(() => undefined);
+    }
     return n;
   }
   alive(key);
@@ -100,6 +106,15 @@ export async function rIncrWindow(key: string, windowSec: number): Promise<numbe
   mem.set(key, String(n));
   if (n === 1) memTtl.set(key, Date.now() + windowSec * 1000);
   return n;
+}
+/** Pasang masa berlaku bila kunci penghitung ternyata tidak punya (macet). Aman dipanggil berulang. */
+export async function rHeal(key: string, windowSec: number): Promise<void> {
+  if (redisKind() !== "upstash") return;
+  try {
+    if ((await remote<number>(["TTL", key])) === -1) await remote(["EXPIRE", key, windowSec]);
+  } catch {
+    /* abaikan: pemeriksaan ulang terjadi di permintaan berikutnya */
+  }
 }
 /** Simpan nilai dengan masa berlaku (detik). */
 export async function rSetEx(key: string, value: string, ttlSec: number): Promise<void> {

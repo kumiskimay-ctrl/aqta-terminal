@@ -119,7 +119,7 @@ export function AiResult({ res, busy }: { res: (AiResponse & { facts?: unknown }
           </div>
           <div className="flex flex-wrap items-center gap-1.5"><span>Sumber:</span>{m.sources.map((s) => <SrcChip key={s.id} id={s.id} sources={m.sources} />)}</div>
           {m.dropped > 0 && <p className="text-warn">{m.dropped} butir dibuang otomatis karena memuat angka yang tidak ada di data atau janji keuntungan.</p>}
-          <p>Dibuat AI dari data AQUANT LABS. Bukan saran investasi; periksa sumbernya sebelum mengambil keputusan.</p>
+          <p>Dibuat AI dari data AQUANT CORE. Bukan saran investasi; periksa sumbernya sebelum mengambil keputusan.</p>
         </footer>
       </div>
     </Panel>

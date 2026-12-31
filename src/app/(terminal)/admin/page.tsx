@@ -11,6 +11,7 @@ interface U {
   logins: number;
   blocked: boolean;
   role: "admin" | "user";
+  paidUntil: number;
 }
 const when = (t: number) => new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
 
@@ -57,6 +58,11 @@ export default function AdminPage() {
     await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: u.email, blocked: !u.blocked }) });
     await load();
   };
+  const addMonth = async (u: U) => {
+    if (!window.confirm(`Tambah 30 hari untuk ${u.email}?`)) return;
+    await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: u.email, addDays: 30 }) });
+    await load();
+  };
   return (
     <div className="flex flex-col gap-3 p-3 sm:p-4">
       <AiPanel />
@@ -76,6 +82,7 @@ export default function AdminPage() {
                   <th className="px-2 py-2 font-medium">Peran</th>
                   <th className="px-2 py-2 font-medium">Login</th>
                   <th className="px-2 py-2 font-medium">Terakhir</th>
+                  <th className="px-2 py-2 font-medium">Aktif sampai</th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
@@ -86,6 +93,10 @@ export default function AdminPage() {
                     <td className="px-2 py-2 text-fg-dim">{u.role}</td>
                     <td className="px-2 py-2 text-fg-dim">{u.logins}×</td>
                     <td className="px-2 py-2 text-fg-dim">{when(u.lastSeen)}</td>
+                    <td className="px-2 py-2 text-fg-dim">
+                      {u.paidUntil > Date.now() ? when(u.paidUntil) : "-"}
+                      <button type="button" onClick={() => addMonth(u)} className="ml-2 rounded-lg border border-line-strong px-2 py-0.5 hover:bg-raised hover:text-fg">+30 hari</button>
+                    </td>
                     <td className="px-4 py-2 text-right">
                       <button type="button" onClick={() => toggle(u)} className="rounded-lg border border-line-strong px-2.5 py-1 text-fg-dim transition hover:bg-raised hover:text-fg">
                         {u.blocked ? "Aktifkan" : "Tangguhkan"}

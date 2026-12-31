@@ -19,7 +19,7 @@ export interface Assumptions {
 export const DEFAULT_ASSUMPTIONS: Assumptions = { riskFree: 0.065, erp: 0.06, costDebt: 0.09, tax: 0.22, terminalGrowth: 0.04, years: 5, defaultGrowth: 0.05, growthCap: 0.15 };
 
 const ok = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
-export interface Method { name: string; fair: number | null; upside: number | null; how: string; skipped?: string }
+export interface Method { name: string; fair: number | null; upside: number | null; how: string; skipped?: string; /** bobot dalam nilai tengah: 2 = metode inti, 1 = pendukung, 0,5 = pembanding */ weight: number }
 
 export interface AutoValuation {
   price: number;
@@ -43,6 +43,9 @@ export interface ValInput {
   sector: string | null;
   sectorPe: number | null;
   sectorPb: number | null;
+  /** jumlah emiten sepadan yang dipakai untuk sectorPe/sectorPb (0 = median seluruh sektor) */
+  peerN?: number;
+  peerCodes?: string[];
   beta: number | null;
   fund: Fund;
 }
@@ -75,7 +78,8 @@ export function autoValuation(i: ValInput, a: Assumptions = DEFAULT_ASSUMPTIONS)
   else if (growthRaw !== growth) notes.push(`Pertumbuhan historis ${(growthRaw * 100).toFixed(1)}% dibatasi ke ${(growth * 100).toFixed(1)}% (batas 0–${(a.growthCap * 100).toFixed(0)}%).`);
 
   const methods: Method[] = [];
-  const push = (name: string, fair: number | null, how: string, skipped?: string) => methods.push({ name, fair: fair != null && Number.isFinite(fair) && fair > 0 ? fair : null, upside: fair != null && fair > 0 ? upside(fair, i.price) : null, how, skipped });
+  const push = (name: string, fair: number | null, how: string, skipped?: string, weight = 1) => methods.push({ name, fair: fair != null && Number.isFinite(fair) && fair > 0 ? fair : null, upside: fair != null && fair > 0 ? upside(fair, i.price) : null, how, skipped, weight });
+  const peerTxt = i.peerN && i.peerN >= 3 ? `median ${i.peerN} emiten sepadan di sektor (ukuran mirip${i.peerCodes?.length ? `: ${i.peerCodes.slice(0, 5).join(", ")}${i.peerCodes.length > 5 ? "…" : ""}` : ""})` : "median seluruh sektor";
 
   // DCF (tidak untuk bank/asuransi: arus kas bebas tidak bermakna).
   let dcfRes: AutoValuation["dcf"] = null;
@@ -93,7 +97,7 @@ export function autoValuation(i: ValInput, a: Assumptions = DEFAULT_ASSUMPTIONS)
     else {
       const d = dcf(base);
       dcfRes = { perShare: d.perShare, terminalShare: d.terminalShare, ev: d.ev };
-      push("DCF", d.perShare, `FCF dasar ${fcfSource}, pertumbuhan ${(growth * 100).toFixed(1)}%/thn selama ${a.years} thn, WACC ${(wacc * 100).toFixed(1)}%, terminal ${(a.terminalGrowth * 100).toFixed(1)}%`);
+      push("DCF", d.perShare, `FCF dasar ${fcfSource}, pertumbuhan ${(growth * 100).toFixed(1)}%/thn selama ${a.years} thn, WACC ${(wacc * 100).toFixed(1)}%, terminal ${(a.terminalGrowth * 100).toFixed(1)}%`, undefined, 2);
       reverse = reverseDcf({ fcf0, years: a.years, terminalGrowth: a.terminalGrowth, wacc, netDebt, shares }, i.price);
       sc = scenarios(base, [
         { name: "Bear", growth: growth - 0.05, wacc: wacc + 0.02, terminalGrowth: Math.max(0, a.terminalGrowth - 0.01) },
@@ -106,21 +110,36 @@ export function autoValuation(i: ValInput, a: Assumptions = DEFAULT_ASSUMPTIONS)
   // Multiple relatif terhadap median sektor.
   const eps = ok(f.eps) ? f.eps : i.pe && i.pe > 0 ? i.price / i.pe : null;
   const bvps = ok(f.bvps) ? f.bvps : i.pb && i.pb > 0 ? i.price / i.pb : null;
-  if (eps != null && eps > 0 && i.sectorPe) push("PER sektor", fairByPer(eps, i.sectorPe), `EPS ${eps.toFixed(1)} × median PER sektor ${i.sectorPe.toFixed(1)}×`);
-  else push("PER sektor", null, "", "EPS negatif/tidak tersedia atau median sektor tidak ada.");
-  if (bvps != null && bvps > 0 && i.sectorPb) push("PBV sektor", fairByPbv(bvps, i.sectorPb), `BVPS ${bvps.toFixed(1)} × median PBV sektor ${i.sectorPb.toFixed(2)}×`);
-  else push("PBV sektor", null, "", "BVPS tidak tersedia atau median sektor tidak ada.");
-  // PBV wajar Gordon: (ROE − g) / (COE − g)
+  if (eps != null && eps > 0 && i.sectorPe) push("PER peer", fairByPer(eps, i.sectorPe), `EPS ${eps.toFixed(1)} × ${peerTxt} ${i.sectorPe.toFixed(1)}×`, undefined, isFinancial ? 1 : 1);
+  else push("PER peer", null, "", "EPS negatif/tidak tersedia atau pembanding sektor tidak ada.");
+  // PBV pembanding hanya cross-check: tidak memperhitungkan kualitas (ROE) sehingga bobot kecil.
+  if (bvps != null && bvps > 0 && i.sectorPb) push("PBV peer", fairByPbv(bvps, i.sectorPb), `BVPS ${bvps.toFixed(1)} × ${peerTxt} ${i.sectorPb.toFixed(2)}× (pembanding: tidak menilai kualitas ROE)`, undefined, 0.5);
+  else push("PBV peer", null, "", "BVPS tidak tersedia atau pembanding sektor tidak ada.");
+  // PBV wajar (justified P/B, Gordon): (ROE − g) / (COE − g). ROE dibatasi 30% agar laba sesaat tidak dianggap abadi.
   if (ok(f.roe) && bvps != null && bvps > 0) {
-    const roe = f.roe / 100;
+    const roeRaw = f.roe / 100;
+    const roe = Math.min(roeRaw, 0.3);
     const g = Math.min(a.terminalGrowth, coe - 0.01);
     const j = (roe - g) / (coe - g);
-    if (j > 0) push("PBV wajar (ROE)", bvps * j, `BVPS × (ROE ${(roe * 100).toFixed(1)}% − g ${(g * 100).toFixed(1)}%) / (COE ${(coe * 100).toFixed(1)}% − g)`);
+    if (roe !== roeRaw) notes.push(`ROE ${(roeRaw * 100).toFixed(1)}% dibatasi ke 30% untuk PBV wajar (laba tinggi sulit bertahan selamanya).`);
+    if (j > 0) push("PBV wajar (ROE)", bvps * j, `BVPS × (ROE ${(roe * 100).toFixed(1)}% − g ${(g * 100).toFixed(1)}%) / (COE ${(coe * 100).toFixed(1)}% − g) = ${j.toFixed(2)}× BVPS`, undefined, isFinancial ? 2 : 1);
     else push("PBV wajar (ROE)", null, "", "ROE di bawah pertumbuhan jangka panjang: PBV wajar tidak positif.");
   } else push("PBV wajar (ROE)", null, "", "ROE atau BVPS tidak tersedia.");
+  // Pemeriksaan kewajaran data: EPS × saham vs laba bersih, dan harga × saham vs market cap.
+  if (shares != null && i.mcap && i.price > 0 && Math.abs((shares * i.price) / i.mcap - 1) > 0.15) notes.push("Jumlah saham dari laporan tidak cocok dengan market cap (selisih >15%); hasil per saham berbasis jumlah saham perlu dibaca hati-hati.");
+  if (isFinancial) notes.push("Emiten keuangan dinilai terutama dengan PBV wajar (ROE vs biaya ekuitas) dan PER pembanding; DCF arus kas bebas tidak dipakai.");
 
-  const fairs = methods.map((m) => m.fair).filter(ok).sort((p, q) => p - q);
-  const summary = fairs.length ? { low: fairs[0], mid: fairs.length % 2 ? fairs[(fairs.length - 1) / 2] : (fairs[fairs.length / 2 - 1] + fairs[fairs.length / 2]) / 2, high: fairs[fairs.length - 1], upsideMid: null as number | null, n: fairs.length } : null;
+  const live = methods.filter((m) => ok(m.fair)).map((m) => ({ v: m.fair as number, w: m.weight })).sort((p, q) => p.v - q.v);
+  const totalW = live.reduce((x, m) => x + m.w, 0);
+  const wmed = (): number => {
+    let c = 0;
+    for (const m of live) { c += m.w; if (c >= totalW / 2) return m.v; }
+    return live[live.length - 1].v;
+  };
+  // Nilai tengah = median berbobot (metode inti berbobot 2, pembanding 0,5); kisaran = terendah–tertinggi metode inti/pendukung (pembanding berbobot kecil tidak melebarkan kisaran).
+  const core = live.filter((m) => m.w >= 1);
+  const span = core.length ? core : live;
+  const summary = live.length ? { low: Math.min(span[0].v, wmed()), mid: wmed(), high: Math.max(span[span.length - 1].v, wmed()), upsideMid: null as number | null, n: live.length } : null;
   if (summary) summary.upsideMid = upside(summary.mid, i.price);
   if (summary && summary.n < 2) notes.push("Hanya satu metode yang bisa dihitung; kisaran nilai wajar kurang kokoh.");
 

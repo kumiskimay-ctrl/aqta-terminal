@@ -37,7 +37,7 @@ export function parseDaily(body: unknown, code: string, sector: string | null): 
 }
 
 export async function fetchPx(code: string, sector: string | null): Promise<Px> {
-  const res = await fetch(template().replace("{sym}", encodeURIComponent(`${code}.JK`)), { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-LABS/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  const res = await fetch(template().replace("{sym}", encodeURIComponent(`${code}.JK`)), { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-CORE/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`Yahoo menjawab ${res.status}`);
   return parseDaily(await res.json(), code, sector);
 }
@@ -70,15 +70,12 @@ export async function registerAndRun(px: Px[], asOf = Date.now()): Promise<LabRe
     await rSet(K.run(h, day), JSON.stringify({ asOf, codeVersion: CODE_VERSION, dataVersion: res.dataVersion, n: res.universe.n, ic: f.full.mean, icir: f.full.icir, t: f.full.t, oosIc: f.outSample.mean, status: f.status, reasons: f.reasons }));
     await rSadd(K.runs(h), day);
   }
-  await rSetEx(K.result, JSON.stringify(res), PX_TTL);
+  await rSet(K.result, JSON.stringify(res)); // beku permanen: hitung sekali, ganti versi kunci bila metode berubah
   return res;
 }
 
-export async function loadFactorState(o: { deadline: number }): Promise<FactorState> {
-  const cached = await rGet(K.result);
-  if (cached) {
-    try { return { status: "ready", result: JSON.parse(cached) as LabResult, progress: { have: UNIVERSE_N, need: UNIVERSE_N, failed: 0, building: false } }; } catch { /* hitung ulang */ }
-  }
+/** Menyiapkan panel harga (mengambil yang kurang). Tidak menyentuh hasil lab yang sudah dibekukan. */
+async function buildPanelPx(o: { deadline: number }): Promise<{ status: "ready"; px: Px[]; progress: Progress } | { status: "building"; progress: Progress } | { status: "error"; error: string }> {
   let u: { code: string; sector: string | null }[];
   try { u = await universe(); } catch (e) { return { status: "error", error: `Daftar emiten gagal dimuat: ${e instanceof Error ? e.message : "gagal"}` }; }
   const failed = new Set(await rSmembers(K.fail));
@@ -104,7 +101,18 @@ export async function loadFactorState(o: { deadline: number }): Promise<FactorSt
   const progress: Progress = { have: px.length, need: u.length - [...failedNow].filter((c) => u.some((x) => x.code === c)).length, failed: failedNow.size, building: stillTodo.length > 0 };
   if (stillTodo.length > 0) return { status: "building", progress };
   if (px.length < 40) return { status: "error", error: `Hanya ${px.length} saham yang riwayatnya berhasil diambil (butuh minimal 40).` };
-  return { status: "ready", result: await registerAndRun(px), progress };
+  return { status: "ready", px, progress };
+}
+
+
+export async function loadFactorState(o: { deadline: number }): Promise<FactorState> {
+  const cached = await rGet(K.result);
+  if (cached) {
+    try { return { status: "ready", result: JSON.parse(cached) as LabResult, progress: { have: UNIVERSE_N, need: UNIVERSE_N, failed: 0, building: false } }; } catch { /* hitung ulang */ }
+  }
+  const r = await buildPanelPx(o);
+  if (r.status !== "ready") return r;
+  return { status: "ready", result: await registerAndRun(r.px), progress: r.progress };
 }
 
 export interface RunPoint { date: string; ic: number; oosIc: number; t: number; status: string }
@@ -122,11 +130,8 @@ export async function experimentCount(): Promise<number> { return (await rSmembe
 
 /** Panel harga dari cache; hanya valid setelah loadFactorState() berstatus ready. */
 export async function readyPanel(deadline: number): Promise<{ status: "ready"; px: Px[]; progress: Progress } | { status: "building"; progress: Progress } | { status: "error"; error: string }> {
-  const st = await loadFactorState({ deadline });
-  if (st.status !== "ready") return st;
-  const u = await universe();
-  const { px } = await loadPanelPx(u);
-  return { status: "ready", px, progress: st.progress };
+  // Selalu memastikan harga segar tersedia; hasil lab yang beku tidak menggantikan panel harga.
+  return buildPanelPx({ deadline });
 }
 export const archiveEvents = (dataVersion: string, body: unknown) => rSet(`aqta:exp:events:v1:${dataVersion}`, JSON.stringify(body));
 export const EVENT_CACHE = "aqta:event:result:v1";
@@ -144,6 +149,6 @@ export async function loadCompositeState(deadline: number): Promise<{ status: "r
   const P = buildPanel(r.px);
   const res = runComposite(P, { trialsTotal });
   await rSet(`aqta:exp:comp:v1:${P.codes.length}:${P.dates[P.dates.length - 1]}:${P.dates.length}`, JSON.stringify(res));
-  await rSetEx("aqta:quant:result:v2", JSON.stringify(res), PX_TTL);
+  await rSet("aqta:quant:result:v2", JSON.stringify(res)); // beku permanen
   return { status: "ready", result: res };
 }

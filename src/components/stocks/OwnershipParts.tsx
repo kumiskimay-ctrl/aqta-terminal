@@ -1,14 +1,14 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { Archive, ArrowLeftRight, Building2, Info, Layers, Network, Users } from "lucide-react";
+import { Archive, ArrowLeftRight, Building2, Info, Layers, Lightbulb, Network, Users } from "lucide-react";
 
 export type TabDef<T extends string> = { id: T; label: string; hint: string; Icon: ComponentType<{ className?: string; size?: number }> };
 
 /** Tab berupa kartu: ikon garis, nama pendek, dan satu kalimat "untuk apa". */
 export function TabCards<T extends string>({ tabs, value, onChange }: { tabs: TabDef<T>[]; value: T; onChange: (t: T) => void }) {
   return (
-    <div role="tablist" aria-label="Alat kepemilikan" className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div role="tablist" aria-label="Alat kepemilikan" className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-7">
       {tabs.map(({ id, label, hint, Icon }) => {
         const on = id === value;
         return (
@@ -24,7 +24,8 @@ export function TabCards<T extends string>({ tabs, value, onChange }: { tabs: Ta
   );
 }
 
-export const OWN_TABS: TabDef<"struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri">[] = [
+export const OWN_TABS: TabDef<"temuan" | "struktur" | "jaringan" | "pemilik" | "perubahan" | "grup" | "treasuri">[] = [
+  { id: "temuan", label: "Temuan pasar", hint: "Ringkasan: siapa menguasai, mana yang tipis, ke mana bergerak", Icon: Lightbulb },
   { id: "struktur", label: "Pemilik per saham", hint: "Siapa saja pemegang ≥1% dari satu saham", Icon: Building2 },
   { id: "jaringan", label: "Peta hubungan", hint: "Gambar siapa memegang saham apa", Icon: Network },
   { id: "pemilik", label: "Investor multi-saham", hint: "Satu nama muncul di banyak emiten", Icon: Users },

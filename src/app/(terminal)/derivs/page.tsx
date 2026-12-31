@@ -18,7 +18,7 @@ const TABS: [Tab, ReactNode][] = [
   ["heatmap", <><Grid3x3 className="size-3.5 opacity-80" aria-hidden />Heatmap likuidasi</>],
   ["funding", "Funding & OI lintas bursa"],
   ["liq", "Likuidasi"],
-  ["options", "Opsi (Deribit)"],
+  ["options", "Opsi"],
 ];
 
 const INTRO: Record<string, [string, string, string]> = {
@@ -26,7 +26,7 @@ const INTRO: Record<string, [string, string, string]> = {
   heatmap: ["Heatmap likuidasi", "Area harga tempat banyak posisi akan terlikuidasi, sering jadi magnet harga.", "Warna terang menandakan likuidasi menumpuk di level harga itu."],
   funding: ["Funding dan OI lintas bursa", "Perbandingan funding dan open interest antar bursa.", "Perbedaan besar antar bursa bisa menandakan kepadatan posisi di satu sisi."],
   liq: ["Likuidasi", "Likuidasi paksa long dan short terbaru.", "Lonjakan likuidasi satu sisi sering menandai pembersihan posisi berlebih."],
-  options: ["Opsi (Deribit)", "Pasar opsi: ekspektasi volatilitas dan posisi put/call.", "Put lebih ramai dari call menandakan lindung nilai atau kekhawatiran."],
+  options: ["Opsi", "Pasar opsi: ekspektasi volatilitas dan posisi put/call.", "Put lebih ramai dari call menandakan lindung nilai atau kekhawatiran."],
 };
 
 function Inner() {

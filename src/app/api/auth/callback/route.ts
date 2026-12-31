@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ECO_COOKIE, ECO_MAX_AGE } from "@/lib/ecosystem";
 import { getPrefs } from "@/server/userStore";
 import { isBlocked, recordLogin } from "@/server/users";
+import { isLocalIdentity } from "@/server/localAccounts";
 import {
   OAUTH_COOKIE,
   SESSION_COOKIE,
@@ -47,7 +48,8 @@ export async function GET(req: NextRequest) {
     return fail(req, "google");
   }
 
-  if (!profile.emailVerified || !isAllowed(profile.email)) {
+  // Domain akun situs tidak boleh dipakai lewat Google, supaya identitas akun situs tidak bisa dipalsukan.
+  if (!profile.emailVerified || isLocalIdentity(profile.email) || !isAllowed(profile.email)) {
     console.warn(`[auth] ditolak: ${profile.email}`);
     return fail(req, "ditolak");
   }
@@ -55,7 +57,9 @@ export async function GET(req: NextRequest) {
   if (await isBlocked(profile.email)) return fail(req, "blokir");
   await recordLogin(profile).catch((e) => console.error("[auth] gagal mencatat profil:", e));
 
-  const res = NextResponse.redirect(`${appUrl(req)}/`);
+  const toPlans = req.cookies.get("aqta_next")?.value === "langganan";
+  const res = NextResponse.redirect(`${appUrl(req)}${toPlans ? "/langganan" : "/"}`);
+  res.cookies.delete({ name: "aqta_next", path: "/api/auth" });
   // Bawa ekosistem terakhir dari akun ke perangkat ini (gagal tidak menghalangi login).
   const last = await getPrefs(profile.email).then((p) => p.lastEco).catch(() => null);
   if (last) res.cookies.set(ECO_COOKIE, last, { httpOnly: true, secure: isSecure(req), sameSite: "lax", path: "/", maxAge: ECO_MAX_AGE });

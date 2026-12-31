@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { friendlyError } from "@/lib/clientError";
 import { useEffect, useMemo, useState } from "react";
 import { DataTable, Kpi, Notice, Panel, Pills, type Column } from "@/components/ui";
 import { flowStats, marketFlow, RULES, type Day, type FlowStat, type Signal } from "@/lib/stocks/flow";
@@ -56,7 +57,7 @@ export function FlowView() {
         setAuto({ days: j.days.map(unpackDay), loaded: true, building: j.building, have: j.have, target: j.target, error: j.status && !j.status.ok ? j.status.error : undefined });
         if (j.building && n < 12) timer = setTimeout(() => void pull(n + 1), 4_000);
       } catch (e) {
-        if (!stop) setAuto((a) => ({ ...a, loaded: true, building: false, error: e instanceof Error ? e.message : "gagal dimuat" }));
+        if (!stop) setAuto((a) => ({ ...a, loaded: true, building: false, error: friendlyError(e, "Data belum bisa dimuat. Coba lagi sebentar lagi.") }));
       }
     };
     void pull(0);

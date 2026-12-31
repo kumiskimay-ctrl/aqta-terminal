@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { buildPanel } from "@/lib/stocks/factorLab";
 import { runEventStudy } from "@/lib/stocks/eventStudy";
-import { archiveEvents, EVENT_CACHE, EVENT_TTL, readyPanel } from "@/server/factorData";
-import { rGet, rSetEx } from "@/server/redis";
+import { archiveEvents, EVENT_CACHE, readyPanel } from "@/server/factorData";
+import { rGet, rSet } from "@/server/redis";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,6 +16,6 @@ export async function GET() {
   const events = runEventStudy(P);
   const body = { asOf: Date.now(), dataVersion: `${P.codes.length}:${P.dates[P.dates.length - 1]}:${P.dates.length}`, universe: { n: P.codes.length, from: P.dates[0], to: P.dates[P.dates.length - 1] }, events, tests: events.length * events[0].stats.length };
   await archiveEvents(body.dataVersion, body);
-  await rSetEx(EVENT_CACHE, JSON.stringify(body), EVENT_TTL);
+  await rSet(EVENT_CACHE, JSON.stringify(body)); // beku permanen
   return NextResponse.json({ status: "ready", ...body });
 }

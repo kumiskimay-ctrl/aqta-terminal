@@ -96,7 +96,7 @@ export function WhalePositions() {
           </ul>
         )}
       </Panel>
-      <Panel title="Posisi terbuka whale Hyperliquid" meta={`${rows.length} posisi dari ${data.whales} akun terbesar`} className="min-h-[60dvh]">
+      <Panel title="Posisi terbuka whale" meta={`${rows.length} posisi dari ${data.whales} akun terbesar`} className="min-h-[60dvh]">
         <div className="flex flex-col gap-2 border-b border-line/70 px-3 py-2.5 md:flex-row md:items-center">
           <Pills
             options={[

@@ -27,11 +27,12 @@ const KIND_LABEL: Record<WhaleEvent["kind"], string> = { position: "Posisi whale
 
 /** Feed alert whale real-time + notifikasi browser untuk event di atas ambang. */
 export function LiveFeed() {
-  const { data, error } = useApi<WhaleData>("/api/whales", 15_000);
   const [kind, setKind] = useState<Kind>("all");
   const [min, setMin] = useState("1000000");
   const [coin, setCoin] = useState("");
   const [notify, setNotify] = useState(false);
+  // Bila notifikasi di halaman ini aktif, tetap ambil data walau tab tersembunyi.
+  const { data, error } = useApi<WhaleData>("/api/whales", 30_000, notify);
   const [nMin, setNMin] = useState("5000000");
   const [msg, setMsg] = useState<string | null>(null);
   const pending = useRef<WhaleEvent[]>([]);
@@ -83,7 +84,7 @@ export function LiveFeed() {
     setMsg(null);
     if (notify) return setNotify(false);
     const p = await askPermission();
-    if (p === "unsupported") return setMsg("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT LABS ke Layar Utama dulu.");
+    if (p === "unsupported") return setMsg("Browser ini belum mendukung notifikasi. Di iPhone, tambahkan AQUANT CORE ke Layar Utama dulu.");
     if (p === "denied") return setMsg("Notifikasi diblokir di browser. Buka pengaturan situs (ikon gembok di bilah alamat), izinkan Notifikasi, lalu coba lagi.");
     if (p !== "granted") return setMsg("Izin notifikasi belum diberikan.");
     setNotify(true);

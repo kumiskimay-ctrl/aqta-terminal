@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { friendlyError } from "@/lib/clientError";
 import { Notice, Panel } from "@/components/ui";
 import type { QuantReport, StrategyId } from "@/server/quant/report";
 import { ReportView } from "./ReportView";
@@ -50,7 +51,7 @@ export function LabTab({ allowed, initial, coin, coinB, autorun = false }: { all
       if (!r.ok || body.error) throw new Error(body.error ?? `Gagal (${r.status})`);
       setRep(body);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Backtest gagal");
+      setErr(friendlyError(e, "Backtest belum bisa dijalankan. Coba lagi sebentar lagi."));
       setRep(null);
     }
     setBusy(false);
@@ -95,11 +96,11 @@ export function LabTab({ allowed, initial, coin, coinB, autorun = false }: { all
               <label className="block text-[12px] text-fg-dim">Selisih harga<span className="ml-1 text-fg-faint">(slippage, bps)</span><input className="input mt-1 h-10 w-28" inputMode="decimal" value={slip} onChange={(e) => setSlip(e.target.value)} /></label>
               <button className="btn btn-primary h-10 px-5" onClick={() => run()} disabled={busy}>{busy ? "Menghitung… (10–40 detik)" : "Jalankan uji"}</button>
             </div>
-            <p className="mt-2 text-[11.5px] text-fg-dim">100 bps = 1%. Nilai awal (5 dan 2) cocok untuk futures Binance reguler.</p>
+            <p className="mt-2 text-[11.5px] text-fg-dim">100 bps = 1%. Nilai awal (5 dan 2) cocok untuk futures reguler.</p>
           </div>
         </div>
         <p className="border-t border-line/70 px-4 py-2.5 text-[11.5px] leading-relaxed text-fg-dim">
-          Memakai seluruh histori nyata Binance. Parameter hanya dipilih dari data latih, dan angka utama selalu dari periode uji yang terpisah. {multi ? "Daftar koin: ±26 perpetual dengan volume terbesar saat ini, jadi hasil cenderung lebih bagus dari kenyataan (survivorship bias)." : ""}
+          Memakai seluruh histori nyata. Parameter hanya dipilih dari data latih, dan angka utama selalu dari periode uji yang terpisah. {multi ? "Daftar koin: ±26 perpetual dengan volume terbesar saat ini, jadi hasil cenderung lebih bagus dari kenyataan (survivorship bias)." : ""}
         </p>
       </Panel>
       {err && <Notice error>{err}</Notice>}

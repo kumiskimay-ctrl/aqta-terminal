@@ -26,6 +26,10 @@ const digits = (t: string) => [...t.matchAll(/\d[\d.,]*/g)].map((m) => m[0].repl
 /** Rutin = laporan kepemilikan saham berkala; tidak dikirim ke AI agar kuota hemat. */
 export const isRoutine = (i: NewsItem) => i.topics.includes("Kepemilikan");
 
+/** Hanya topik material yang dikirim ke AI; sisanya tetap tampil sebagai berita tanpa analisis (hemat token). */
+export const IMPORTANT_TOPICS = ["Aksi korporasi", "Dividen", "Laporan keuangan", "Regulasi"];
+export const needsAi = (i: NewsItem) => !isRoutine(i) && i.topics.some((t) => IMPORTANT_TOPICS.includes(t));
+
 export function routineAnalysis(i: NewsItem): NewsAi {
   return {
     ringkasan: `Pengumuman rutin: ${i.title}. Tidak dianalisis AI karena berupa laporan berkala.`,

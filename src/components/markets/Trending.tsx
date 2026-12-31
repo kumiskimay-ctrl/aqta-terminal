@@ -45,7 +45,7 @@ export function Trending() {
           ))}
         </div>
       </Panel>
-      <Panel title="Sektor trending" meta="CoinGecko">
+      <Panel title="Sektor trending">
         <ul className="flex flex-col gap-1 p-2">
           {data.categories.map((k) => (
             <li key={k.id} className="flex items-center justify-between gap-3 rounded-xl px-3 py-3 hover:bg-raised/50">

@@ -1,7 +1,29 @@
 import type { Metadata } from "next";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, LogoWordmark } from "@/components/Logo";
+import { Why } from "@/components/login/Why";
+import { About, FAQ, Faq } from "@/components/login/About";
+import { Glossary, Proof, VerdictFlow } from "@/components/login/Proof";
+import { GoogleButton } from "@/components/login/GoogleButton";
+import { FinalCta, Honesty, PricingTeaser, Showcase } from "@/components/login/Showcase";
+import { ARTICLES } from "@/lib/articles";
+import { ECO_COUNTS, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCatalog";
 
-export const metadata: Metadata = { title: "Masuk · AQUANT LABS" };
+export const metadata: Metadata = {
+  title: "AQUANT CORE: terminal riset kripto dan saham Indonesia",
+  description: "Masuk ke AQUANT CORE: satu akun untuk riset kripto dan saham Indonesia, dengan keputusan yang disertai alasan, tingkat keyakinan, dan batas risiko.",
+  alternates: { canonical: "/login" },
+  robots: { index: true, follow: true },
+};
+
+const JSONLD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": "https://aquantcore.com/#org", name: "AQUANT CORE", alternateName: ["AQUANTCORE", "Aquant Core"], url: "https://aquantcore.com", logo: "https://aquantcore.com/icon.png", sameAs: ["https://www.instagram.com/aquantcore/"] },
+    { "@type": "SoftwareApplication", "@id": "https://aquantcore.com/#app", name: "AQUANT CORE", applicationCategory: "FinanceApplication", operatingSystem: "Web", inLanguage: "id-ID", url: "https://aquantcore.com", publisher: { "@id": "https://aquantcore.com/#org" } },
+    { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    { "@type": "WebSite", "@id": "https://aquantcore.com/#web", url: "https://aquantcore.com", name: "AQUANT CORE", alternateName: "AQUANTCORE", inLanguage: "id-ID", publisher: { "@id": "https://aquantcore.com/#org" } },
+  ],
+};
 
 const ERRORS: Record<string, string> = {
   blokir: "Akun ini ditangguhkan. Hubungi pemilik terminal.",
@@ -17,55 +39,85 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const message = error ? (ERRORS[error] ?? "Login gagal. Coba lagi.") : null;
 
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden px-5 py-10">
-      {/* Latar: kisi halus dan cahaya */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(var(--color-line)_1px,transparent_1px),linear-gradient(90deg,var(--color-line)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]"
-      />
-      <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[40rem] -translate-x-1/2 rounded-full bg-tick/10 blur-3xl" />
+    <main className="relative min-h-dvh overflow-x-hidden">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSONLD) }} />
+      <div aria-hidden className="login-grid pointer-events-none absolute inset-x-0 top-0 h-[44rem] opacity-40" />
+      <div aria-hidden className="login-blob pointer-events-none absolute -top-40 left-[8%] h-[28rem] w-[28rem] rounded-full bg-tick/20 blur-3xl" />
+      <div aria-hidden className="login-blob login-blob-2 pointer-events-none absolute -top-24 right-[6%] h-[24rem] w-[24rem] rounded-full bg-[#3b82f6]/15 blur-3xl" />
 
-      <div className="panel relative w-full max-w-sm p-7 sm:p-8">
-        <div className="flex items-center gap-3">
-          <LogoMark size={44} className="drop-shadow-[0_8px_24px_rgba(0,230,138,0.35)]" />
-          <div>
-            <h1 className="text-[18px] font-semibold tracking-tight">AQUANT LABS</h1>
-            <p className="text-fg-dim">Kripto, saham IDX, on-chain, dan makro</p>
-          </div>
+      <header className="sticky top-0 z-20 border-b border-line/30 bg-canvas/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 lg:px-10">
+          <span className="flex items-center gap-2.5"><LogoMark size={30} /><LogoWordmark size={14} /></span>
+          <div className="flex items-center gap-2"><a href="/artikel" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Artikel</a><a href="/harga" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Harga</a><a href="#akun" className="hidden h-9 items-center rounded-full px-3 text-[13px] font-semibold text-fg-dim transition hover:text-fg sm:flex">Daftar</a><GoogleButton size="sm" label="Masuk" /></div>
         </div>
+      </header>
 
-        <p className="mt-6 text-fg-dim">Masuk dengan akun Google yang sudah diizinkan untuk membuka terminal.</p>
-
+      <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-12 lg:px-10 lg:pt-20">
         {message && (
-          <p role="alert" className="mt-4 rounded-lg border border-down/30 bg-down/10 px-3 py-2 text-down">
+          <p role="alert" className="mx-auto mb-8 max-w-xl rounded-xl border border-down/30 bg-down/10 px-4 py-3 text-center text-down">
             {message}
           </p>
         )}
 
-        <a
-          href="/api/auth/login"
-          className="mt-6 flex h-11 w-full items-center justify-center gap-3 rounded-xl bg-white font-semibold text-[#1f1f1f] shadow-sm transition hover:bg-white/90"
-        >
-          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
-            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-            <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-          </svg>
-          Masuk dengan Google
-        </a>
+        <section className="mx-auto max-w-3xl text-center">
+          <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-tick/30 bg-tick/10 px-3.5 py-1.5 text-[12.5px] font-semibold text-tick">
+            <span className="login-ping relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-tick opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-tick" /></span>
+            {TOOL_COUNT} alat dalam satu akun
+          </p>
+          <h1 className="mt-5 text-[34px] font-extrabold leading-[1.08] tracking-tight sm:text-[52px]">
+            Terminal riset untuk <span className="login-text">kripto</span> dan <span className="login-text">saham Indonesia</span>
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-fg-dim">
+            Lihat harga, ke mana uang besar bergerak, siapa pemilik sebuah saham, dan apakah harganya wajar, semua di satu tempat. Data terisi otomatis, setiap analisis dilengkapi bukti dan penjelasan dalam bahasa sederhana.
+          </p>
+        </section>
 
-        <p className="mt-5 text-center text-[11.5px] text-fg-faint">
-          Dengan masuk, Anda menyetujui{" "}
-          <a href="/terms" className="underline hover:text-fg">
-            ketentuan layanan
-          </a>{" "}
-          dan{" "}
-          <a href="/privacy" className="underline hover:text-fg">
-            kebijakan privasi
-          </a>
-          .
-        </p>
+        <nav aria-label="Lompat ke bagian" className="mx-auto mt-12 flex flex-wrap justify-center gap-2 text-[13px] font-semibold">
+          <a href="#unggulan" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Yang Anda dapat</a>
+          <a href="#verdict" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Cara menilai</a>
+          <a href="#cocok" className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">Cocok untuk siapa</a>
+          {ECO_COUNTS.map((e) => <a key={e.id} href={`#alat-${e.id}`} className="rounded-full border border-line/40 bg-surface/60 px-3.5 py-1.5 text-fg-dim transition hover:border-tick/50 hover:text-fg">{e.name.replace("AQUANT ", "")} · {e.n} alat</a>)}
+        </nav>
+
+        <dl className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line/40 bg-line/40 md:grid-cols-4" aria-label="Ringkasan platform">
+          {([[String(TOOL_COUNT), "alat dalam satu akun"], ["2", "ruang kerja: kripto dan saham BEI"], ["Otomatis", "data terisi sendiri, tanpa impor"], ["Mudah", "setiap hasil dijelaskan sederhana"]] as const).map(([n, l]) => (
+            <div key={l} className="bg-surface/80 px-4 py-4 text-center backdrop-blur">
+              <dt className="font-mono text-[22px] font-extrabold leading-none text-tick">{n}</dt>
+              <dd className="mt-1.5 text-[12px] leading-snug text-fg-dim">{l}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="mt-20"><Showcase /></div>
+        <div className="mt-20"><Why toolCount={TOOL_COUNT} eco={ECO_COUNTS} /></div>
+        <div className="mt-20"><About /></div>
+        <div className="mt-20"><ToolCatalog /></div>
+        <div className="mt-20"><Honesty /></div>
+        <div className="mt-20"><VerdictFlow /></div>
+        <div className="mt-20"><Proof /></div>
+        <div className="mt-20"><PricingTeaser /></div>
+        <section aria-labelledby="belajar" className="mx-auto mt-20 max-w-5xl">
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="belajar" className="text-[24px] font-extrabold tracking-tight sm:text-[28px]">Belajar membaca pasar</h2>
+            <a href="/artikel" className="shrink-0 text-[13px] font-semibold text-tick hover:underline">Semua artikel</a>
+          </div>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-3">
+            {ARTICLES.slice(0, 3).map((a) => (
+              <li key={a.slug}><a href={`/artikel/${a.slug}`} className="block h-full rounded-2xl border border-line/40 bg-surface/50 p-4 transition hover:border-tick/40"><span className="text-[11.5px] font-semibold text-tick">{a.category}</span><span className="mt-1.5 block text-[14.5px] font-bold leading-snug">{a.title}</span></a></li>
+            ))}
+          </ul>
+        </section>
+        <div className="mt-20"><Faq /></div>
+        <div className="mt-16"><Glossary /></div>
+        <div className="mt-20"><FinalCta /></div>
+
+        <footer className="mt-16 border-t border-line/30 pt-6 text-center text-[12px] leading-relaxed text-fg-faint">
+          <p>Semua data, chart, dan sinyal hanya untuk informasi dan edukasi, bukan saran investasi. Lakukan riset sendiri sebelum mengambil keputusan.</p>
+          <p className="mt-2">
+            Dengan masuk, Anda menyetujui <a href="/terms" className="underline hover:text-fg">ketentuan layanan</a> dan <a href="/privacy" className="underline hover:text-fg">kebijakan privasi</a>
+            {" · "}<a href="/artikel" className="underline hover:text-fg">Artikel</a>{" · "}<a href="/harga" className="underline hover:text-fg">Harga langganan dan kontak</a>
+          </p>
+        </footer>
       </div>
     </main>
   );

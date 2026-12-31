@@ -6,6 +6,10 @@ import { onchainProbe } from "./onchain";
 import { corr, ewmaVol, logReturns, mean, rollingMean, rollingZ, std } from "./math";
 import { prepAsset, PPY, type AssetData } from "./strategies";
 import { analyzeVol, type VolAnalysis } from "./vol";
+import { fitHmm2, type HmmFit } from "./hmm";
+import { kalmanTrend } from "./kalman";
+import { expectedShortfall, stressScale } from "./risk";
+import { brierSkill, ece, effectiveFactors, posteriorEdge } from "./calibration";
 
 /**
  * Keputusan Quant per koin. Faktor causal → bobot dinamis dari IC bergulir (tanpa data masa depan) dengan penalti korelasi
@@ -38,6 +42,8 @@ export interface Calib {
   expectancySe: number;
   avgWin: number;
   avgLoss: number;
+  /** peluang posterior expectancy > 0 (normal-normal, prior rata-rata 0 dan simpangan 1% per sinyal); bukan p-value */
+  pEdge?: number;
 }
 export interface QuantDecision {
   coin: string;
@@ -53,7 +59,15 @@ export interface QuantDecision {
   calibrationTable: Calib[];
   price: number;
   levels: { entry: number; sl: number; tp: number[]; rr: number[]; slPct: number } | null;
-  sizing: { riskPctEquity: number; positionPctEquity: number; kellyFull: number; kellyUsed: number; volCapPct: number; note: string } | null;
+  sizing: { riskPctEquity: number; positionPctEquity: number; kellyFull: number; kellyUsed: number; volCapPct: number; stressScale?: number; note: string } | null;
+  /** HMM dua keadaan: peluang rezim bergejolak sekarang (filter causal). supported=false bila data tidak mendukung dua rezim. */
+  /** expected shortfall historis 5% (rata-rata return harian di 5% hari terburuk, negatif) dan VaR-nya */
+  tail?: { es5: number; es1: number } | null;
+  hmm?: { supported: boolean; pStressNow: number; calmSigmaAnnPct: number; stressSigmaAnnPct: number; stressExpectedDays: number; calmShare: number } | null;
+  /** validasi probabilitas di data uji kronologis (60/40 dengan purge): Brier skill > 0 berarti lebih baik dari tebakan dasar */
+  validation?: { nTrain: number; nTest: number; brier: number; brierBase: number; skill: number; ece: number } | null;
+  /** faktor aktif vs faktor independen efektif (rasio partisipasi nilai eigen korelasi): menunjukkan redundansi sinyal */
+  redundancy?: { active: number; effective: number } | null;
   factors: FactorView[];
   regime: VolAnalysis;
   evidence: { bullish: string[]; bearish: string[]; contradictions: string[]; whyWait: string[] };
@@ -149,6 +163,8 @@ function buildFactors(a: AssetData, btc: AssetData | null, oiZ: number[] | null)
     const dsd = rollingMean(diff.map((x) => x * x), 60).map(Math.sqrt);
     rs = diff.map((_, t) => (t >= 30 ? clip((dc[t] - dc[t - 30]) / (dsd[t] * Math.sqrt(30))) : NaN));
   }
+  // tren Kalman (parameter tetap, causal): kemiringan ÷ galat baku; kolinearitas dengan momentum ditangani penalti korelasi + bobot IC
+  const kal = kalmanTrend(cum, a.vol).z.map(clip);
   const fwd = a.lr.map((_, t) => (t + H < T ? cum[t + H] - cum[t] : NaN));
   const fwdZ = fwd.map((v, t) => v / (a.vol[t] * Math.sqrt(H)));
   return {
@@ -158,10 +174,11 @@ function buildFactors(a: AssetData, btc: AssetData | null, oiZ: number[] | null)
       { id: "rev", name: "Reversal 3h", note: "−Σ log-return 3 hari ÷ (σ·√3)" },
       { id: "fund", name: "Funding z-score (7h vs 90h)", note: "Posisi crowded; arah ditentukan data (IC)" },
       { id: "cvd", name: "Taker flow / CVD z-score", note: "Imbalance taker 10 hari vs 90 hari" },
+      { id: "kal", name: "Tren Kalman (kemiringan ÷ galat)", note: "Filter Kalman tren lokal pada log-harga; parameter tetap sehingga tidak ada kebocoran. Dikoreksi redundansi terhadap momentum" },
       { id: "rs", name: "Kekuatan relatif vs BTC (30h)", note: "Return relatif ÷ vol relatif; 0 untuk BTC" },
       ...(oiZ ? [{ id: "oi", name: "Perubahan open interest 7h (z 90h)", note: "Δln(OI USD) 7 hari, Bybit berhistori panjang; arah ditentukan data (IC)" }] : []),
     ],
-    f: [mom, mom20, rev, fundZ, cvdZ, rs, ...(oiZ ? [oiZ] : [])],
+    f: [mom, mom20, rev, fundZ, cvdZ, kal, rs, ...(oiZ ? [oiZ] : [])],
     fwdZ,
     fwd,
   };
@@ -246,11 +263,11 @@ async function compute(coin: string): Promise<QuantDecision> {
   const compNow = comp[last];
 
   // kalibrasi: sinyal historis yang hasilnya sudah diketahui
-  const hist: { c: number; o: number }[] = [];
+  const hist: { c: number; o: number; t: number }[] = [];
   for (let t = start; t + H < T; t++) {
     const c = comp[t];
     if (!Number.isFinite(c) || Math.abs(c) < TH || !Number.isFinite(F.fwd[t])) continue;
-    hist.push({ c: Math.abs(c), o: Math.sign(c) * (Math.exp(F.fwd[t]) - 1) - COST_RT });
+    hist.push({ c: Math.abs(c), o: Math.sign(c) * (Math.exp(F.fwd[t]) - 1) - COST_RT, t });
   }
   const mags = hist.map((h) => h.c).sort((x, y) => x - y);
   const q1 = mags[Math.floor(mags.length / 3)] ?? TH;
@@ -285,6 +302,7 @@ async function compute(coin: string): Promise<QuantDecision> {
       expectancySe: n > 1 ? std(xs) / Math.sqrt(nEff) : 0,
       avgWin: ws.length ? mean(ws) : 0,
       avgLoss: ls.length ? -mean(ls) : 0,
+      pEdge: n > 1 ? posteriorEdge(rawE, std(xs) / Math.sqrt(nEff), 0.01).pPositive : undefined,
     };
   });
   const absNow = Math.abs(compNow);
@@ -304,8 +322,31 @@ async function compute(coin: string): Promise<QuantDecision> {
   else if (curCal.expectancy / Math.max(1e-9, curCal.expectancySe) < 1) whyWait.push(`Expectancy ${(curCal.expectancy * 100).toFixed(2)}% belum melebihi 1 galat baku (t<1): tidak dapat dibedakan dari nol.`);
   else if (regime.regime === "ekstrem") whyWait.push("Rezim volatilitas ekstrem: sinyal ditahan.");
   else decision = compNow > 0 ? "LONG" : "SHORT";
-  const strong = decision !== "WAIT" && !!curCal && curCal.ciLow > 0.5 && curCal.expectancy / Math.max(1e-9, curCal.expectancySe) >= 2;
+  // validasi probabilitas: bin dibentuk dari 60% awal (dengan jeda H sinyal agar hasil tidak tumpang tindih), diuji pada 40% akhir
+  let validation: QuantDecision["validation"] = null;
+  {
+    const cut = Math.floor(hist.length * 0.6);
+    const tr = hist.slice(0, Math.max(0, cut - H)), te = hist.slice(cut);
+    if (tr.length >= 90 && te.length >= 60) {
+      const mg = tr.map((h) => h.c).sort((x, y) => x - y);
+      const e1 = mg[Math.floor(mg.length / 3)], e2 = mg[Math.floor((2 * mg.length) / 3)];
+      const bin = (c: number) => (c >= e2 ? 2 : c >= e1 ? 1 : 0);
+      const wr = [0, 1, 2].map((b) => {
+        const xs = tr.filter((h) => bin(h.c) === b);
+        const nE = Math.max(1, xs.length / H), raw = xs.length ? xs.filter((h) => h.o > 0).length / xs.length : 0.5, lam = nE / (nE + 120);
+        return 0.5 + lam * (raw - 0.5);
+      });
+      const base = tr.filter((h) => h.o > 0).length / tr.length;
+      const p = te.map((h) => wr[bin(h.c)]), y = te.map((h) => (h.o > 0 ? 1 : 0));
+      const bs = brierSkill(p, y, base);
+      validation = { nTrain: tr.length, nTest: te.length, brier: bs.brier, brierBase: bs.brierBase, skill: bs.skill, ece: ece(p, y) };
+    }
+  }
+  const strong0 = decision !== "WAIT" && !!curCal && curCal.ciLow > 0.5 && curCal.expectancy / Math.max(1e-9, curCal.expectancySe) >= 2;
+  // label "signifikan" juga mensyaratkan probabilitas terkalibrasi lebih baik dari tebakan dasar di data uji kronologis
+  const strong = strong0 && !(validation && validation.skill <= 0);
   const evidenceLevel: QuantDecision["evidenceLevel"] = decision === "WAIT" ? "tidak-ada" : strong ? "signifikan" : "indikatif";
+  if (strong0 && !strong) warnings.push("Probabilitas belum lebih baik dari tebakan dasar pada data uji kronologis (Brier skill ≤ 0): label 'signifikan' ditahan menjadi 'indikatif'.");
   const sgn = decision === "LONG" ? 1 : -1;
 
   // level & ukuran posisi
@@ -313,6 +354,8 @@ async function compute(coin: string): Promise<QuantDecision> {
     const tr = ser.c.map((_, i) => (i ? Math.max(ser.h[i] - ser.l[i], Math.abs(ser.h[i] - ser.c[i - 1]), Math.abs(ser.l[i] - ser.c[i - 1])) : ser.h[i] - ser.l[i]));
     return mean(tr.slice(-14));
   })();
+  const hmmFit: HmmFit | null = fitHmm2(a.lr.slice(1));
+  const hmm: QuantDecision["hmm"] = hmmFit ? { supported: hmmFit.supported, pStressNow: hmmFit.pStressNow, calmSigmaAnnPct: hmmFit.calm.sigma * Math.sqrt(PPY) * 100, stressSigmaAnnPct: hmmFit.stress.sigma * Math.sqrt(PPY) * 100, stressExpectedDays: hmmFit.stress.expectedDays, calmShare: hmmFit.calm.share } : null;
   let levels: QuantDecision["levels"] = null;
   let sizing: QuantDecision["sizing"] = null;
   if (decision !== "WAIT" && curCal) {
@@ -326,8 +369,21 @@ async function compute(coin: string): Promise<QuantDecision> {
     // signifikan: ¼-Kelly dari batas bawah CI (maks 1%); indikatif: uji kecil 0,25% ekuitas
     const riskPct = evidenceLevel === "signifikan" ? Math.min(1, Math.max(0.25, used * 100)) : 0.25;
     const volCap = (0.2 / regime.forecast.d5) * 100;
-    const posPct = Math.min(riskPct / levels.slPct * 100, volCap);
-    sizing = { riskPctEquity: riskPct, positionPctEquity: posPct, kellyFull: kelly, kellyUsed: used, volCapPct: volCap, note: evidenceLevel === "signifikan" ? "Risiko = ¼-Kelly dari batas bawah CI95 win-rate (1% ekuitas maks). Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun." : "Bukti INDIKATIF (belum signifikan): risiko dibatasi 0,25% ekuitas sebagai uji kecil. Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun." };
+    const stress = hmm?.supported ? stressScale(hmm.pStressNow) : 1;
+    const posPct = Math.min(riskPct / levels.slPct * 100, volCap) * stress;
+    sizing = { riskPctEquity: riskPct, positionPctEquity: posPct, kellyFull: kelly, kellyUsed: used, volCapPct: volCap, stressScale: stress, note: (stress < 1 ? `Dikurangi ×${stress.toFixed(2)} karena HMM menilai peluang rezim bergejolak ${(hmm!.pStressNow * 100).toFixed(0)}%. ` : "") + (evidenceLevel === "signifikan" ? "Risiko = ¼-Kelly dari batas bawah CI95 win-rate (1% ekuitas maks). Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun." : "Bukti INDIKATIF (belum signifikan): risiko dibatasi 0,25% ekuitas sebagai uji kecil. Ukuran posisi = risiko ÷ jarak SL, dibatasi target volatilitas 20%/tahun.") };
+  }
+
+  // redundansi: korelasi antar faktor aktif (jendela 730 hari) → jumlah faktor independen efektif
+  let redundancy: QuantDecision["redundancy"] = null;
+  {
+    const act = cur.w.map((w, i) => (w !== 0 ? i : -1)).filter((i) => i >= 0);
+    if (act.length >= 2) {
+      const lo = Math.max(0, T - 730);
+      const cols = act.map((i) => F.f[i].slice(lo).map((v) => (Number.isFinite(v) ? v : 0)));
+      const C = cols.map((x) => cols.map((y) => { const c = corr(x, y); return Number.isFinite(c) ? c : 0; }));
+      redundancy = { active: act.length, effective: effectiveFactors(C) };
+    } else if (act.length === 1) redundancy = { active: 1, effective: 1 };
   }
 
   // bukti
@@ -371,6 +427,10 @@ async function compute(coin: string): Promise<QuantDecision> {
     price,
     levels,
     sizing,
+    hmm,
+    tail: (() => { const e5 = expectedShortfall(a.lr.slice(1), 0.05), e1 = expectedShortfall(a.lr.slice(1), 0.01); return e5 !== null && e1 !== null ? { es5: e5, es1: e1 } : null; })(),
+    validation,
+    redundancy,
     factors,
     regime,
     evidence: { bullish: bull, bearish: bear, contradictions: contra, whyWait },
@@ -398,7 +458,7 @@ async function compute(coin: string): Promise<QuantDecision> {
 export async function quantDecision(coinIn: string): Promise<QuantDecision> {
   const coin = coinIn.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/USDT$/, "");
   if (!coin) throw new Error("Koin tidak valid");
-  const r = await cached(`qd:${coin}`, 15 * 60_000, () => compute(coin));
+  const r = await cached(`qd2:${coin}`, 15 * 60_000, () => compute(coin));
   return { ...r.value, at: r.at, stale: r.stale };
 }
 
@@ -410,11 +470,13 @@ export interface DecisionRow {
   winRateLow: number | null;
   expectancyPct: number | null;
   regime: string;
+  /** tingkat bukti statistik: signifikan, indikatif (positif tapi belum signifikan), atau tidak-ada */
+  evidence: QuantDecision["evidenceLevel"];
   note: string;
 }
 /** Pindai banyak pair teratas menurut volume. Dibatasi agar aman dari rate limit API gratis. */
 export async function quantScan(limit = 20): Promise<{ at: number; rows: DecisionRow[]; scanned: number; failed: string[] }> {
-  const r = await cached(`qscan:${limit}`, 20 * 60_000, async () => {
+  const r = await cached(`qscan2:${limit}`, 20 * 60_000, async () => {
     const uni = (await currentUniverse()).slice(0, limit);
     const res = await pool(uni, 3, (u) => quantDecision(u.coin));
     const rows: DecisionRow[] = [];
@@ -422,7 +484,7 @@ export async function quantScan(limit = 20): Promise<{ at: number; rows: Decisio
     res.forEach((x, i) => {
       if (x.status === "fulfilled") {
         const d = x.value;
-        rows.push({ coin: d.coin, decision: d.decision, composite: d.composite, confidence: d.confidence, winRateLow: d.calibrated?.ciLow ?? null, expectancyPct: d.calibrated ? d.calibrated.expectancy * 100 : null, regime: d.regime.regime, note: d.evidence.whyWait[0] ?? d.evidence.contradictions[0] ?? "" });
+        rows.push({ coin: d.coin, decision: d.decision, composite: d.composite, confidence: d.confidence, winRateLow: d.calibrated?.ciLow ?? null, expectancyPct: d.calibrated ? d.calibrated.expectancy * 100 : null, regime: d.regime.regime, evidence: d.evidenceLevel, note: d.evidence.whyWait[0] ?? d.evidence.contradictions[0] ?? "" });
       } else failed.push(uni[i].coin);
     });
     rows.sort((a, b) => (b.confidence ?? -1) - (a.confidence ?? -1) || Math.abs(b.composite) - Math.abs(a.composite));

@@ -37,10 +37,13 @@ export function NewsPanel() {
         })
         .catch(() => alive && setError(true));
     void load();
-    const id = setInterval(load, REFRESH_MS);
+    const id = setInterval(() => { if (!document.hidden) void load(); }, REFRESH_MS);
+    const onVisible = () => { if (!document.hidden) void load(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 

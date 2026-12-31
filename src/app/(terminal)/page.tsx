@@ -65,7 +65,7 @@ function Movers({ data }: { data: MarketsData | null }) {
 }
 
 function WhaleTape() {
-  const { data, error } = useApi<WhaleData>("/api/whales", 15_000);
+  const { data, error } = useApi<WhaleData>("/api/whales", 30_000);
   const events = (data?.events ?? []).slice(0, 9);
   const tone = (s: string) => (s === "long" || s === "buy" ? "text-up" : s === "short" || s === "sell" ? "text-down" : "text-wallet");
   return (
@@ -80,7 +80,7 @@ function WhaleTape() {
     >
       {!data && !error && <SkeletonRows rows={7} />}
       {error && !data && <Notice error>{error}</Notice>}
-      {data && !events.length && <Notice>{data.warming ? "Watcher whale baru mulai, event pertama muncul dalam ±1 menit." : "Belum ada event besar."}</Notice>}
+      {data && !events.length && <Notice>{data.warming ? "Pemantauan whale baru dimulai, event pertama muncul dalam ±1 menit." : "Belum ada event besar."}</Notice>}
       <ul className="min-h-0 flex-1 overflow-y-auto">
         {events.map((e) => (
           <li key={e.id} className="border-t border-line/40 px-3 py-2 first:border-0">

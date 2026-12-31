@@ -21,10 +21,10 @@ const BAR: { cat: string; href: string; label: string }[] = [
   { cat: "ai", href: "/analyst?tab=analyst", label: "AI" },
 ];
 const BAR_STOCKS: { cat: string; href: string; label: string }[] = [
-  { cat: "s-overview", href: "/stocks?tab=ringkasan", label: "Home" },
-  { cat: "s-markets", href: "/stocks?tab=screener", label: "Pasar" },
-  { cat: "s-research", href: "/stocks?tab=peluang", label: "Riset" },
-  { cat: "s-roadmap", href: "/stocks?tab=modul", label: "Modul" },
+  { cat: "s-start", href: "/stocks?tab=ringkasan", label: "Home" },
+  { cat: "s-market", href: "/stocks?tab=screener", label: "Pasar" },
+  { cat: "s-one", href: "/stocks?tab=saham", label: "Bedah" },
+  { cat: "s-flow", href: "/stocks?tab=aliran", label: "Arus" },
 ];
 
 /** Navigasi HP: bar bawah dengan empat pintasan, dan drawer berisi seluruh menu, pencarian, serta akun. */
@@ -80,7 +80,7 @@ export function MobileNav({ email, admin }: { email: string | null; admin?: bool
           <div className="absolute inset-0 bg-canvas/70 backdrop-blur-sm" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col border-r border-line-strong bg-panel">
             <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
-              <Link href={ECO_META[eco].home} onClick={() => setDrawer(false)} className="flex items-center gap-2.5" aria-label="AQUANT LABS, ke beranda">
+              <Link href={ECO_META[eco].home} onClick={() => setDrawer(false)} className="flex items-center gap-2.5" aria-label="AQUANT CORE, ke beranda">
                 <LogoMark size={32} />
                 <LogoWordmark size={14} />
               </Link>

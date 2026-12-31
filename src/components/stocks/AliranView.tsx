@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Notice, Panel } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { big } from "@/components/quant/fmt";
 import type { ChainOut, Dot, FlowEvent, Wallet } from "@/lib/stocks/flowChain";
 

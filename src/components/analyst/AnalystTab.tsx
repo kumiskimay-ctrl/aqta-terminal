@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { clashesWithUnified } from "@/lib/signal";
 import { useEffect, useState } from "react";
 import { Notice, Panel, Pills, freshness, useApi } from "@/components/ui";
 import { price, timeWib } from "@/lib/format";
 import { useTerminal } from "@/lib/store";
+import dynamic from "next/dynamic";
+import { LazyFallback } from "@/components/LazyFallback";
+import { PlanCard } from "@/components/plan/PlanCard";
+import type { PlanData } from "@/app/api/plan/route";
+import type { ConsensusPayload } from "@/server/consensus";
 import { ConsensusCard } from "./ConsensusCard";
 
 interface TfRow {
@@ -30,12 +36,15 @@ export interface AnalysisData {
   warnings: string[];
   derivatives: { fundingPct: number; oiUsd: number | null } | null;
   tfs: TfRow[];
+  extra: { name: string; vote: number; text: string }[];
   scenarios: { bullish: string; bearish: string };
   invalidation: string;
   conclusion: string;
   method: string;
   limitations: string[];
 }
+
+const DecisionTab = dynamic(() => import("@/components/quant/DecisionTab").then((m) => m.DecisionTab), { loading: LazyFallback });
 
 const tone = (d: string) => (d === "LONG" ? "text-up" : d === "SHORT" ? "text-down" : "text-tick");
 
@@ -47,17 +56,25 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
   useEffect(() => setCoin(initialCoin), [initialCoin]);
   const { data, error, loading } = useApi<AnalysisData>(`/api/analyst/analyze?coin=${encodeURIComponent(coin)}`, 60_000);
 
+  const { data: cons } = useApi<ConsensusPayload>(`/api/crypto/consensus?coin=${encodeURIComponent(coin)}`, 120_000);
+  const { data: planData } = useApi<PlanData>(`/api/plan?m=crypto&s=${encodeURIComponent(coin)}`, 300_000);
+  const finalDir = cons?.consensus.final ?? null;
+  const planSig = planData?.plan.signal.id ?? null;
+  const planClash = clashesWithUnified(finalDir, planSig);
+
   const paperHref =
     data?.levels && data.decision !== "WAIT"
       ? `/tools?tab=paper&coin=${data.coin}&side=${data.decision}&sl=${data.levels.sl}&tp=${data.levels.tp[1]}`
       : null;
 
+  const pickCoin = (c: string) => {
+    setCoin(c);
+    run({ type: "setTicker", symbol: c });
+  };
+
   return (
-    <div className="grid gap-3 xl:grid-cols-3">
-      <div className="flex flex-col gap-3 xl:col-span-2">
-        <ConsensusCard coin={coin} here="analyst" />
-        <Panel title={`Sinyal teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-4 py-2.5">
+    <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface/70 px-4 py-3">
             <form
               className="flex items-center gap-2"
               onSubmit={(e) => {
@@ -76,6 +93,16 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
             <Pills options={[["BTC", "BTC"], ["ETH", "ETH"], ["SOL", "SOL"], ["BNB", "BNB"], ["XRP", "XRP"], ["DOGE", "DOGE"]]} value={coin} onChange={(c) => setCoin(c)} />
             {loading && <span className="text-[11.5px] text-fg-dim">menghitung…</span>}
           </div>
+    <div className="grid gap-3 xl:grid-cols-3">
+      <div className="flex flex-col gap-3 xl:col-span-2">
+        <ConsensusCard coin={coin} here="analyst" />
+        {planClash && (
+          <Notice>
+            Rencana trading di bawah dibuat dari grafik harian saja dan belum menimbang statistik masa lalu, perilaku whale, dan keadaan makro. Verdict terpadu di atas adalah acuan utama. Bila berbeda arah, ikuti verdict atau kurangi ukuran posisi.
+          </Notice>
+        )}
+        <PlanCard market="crypto" symbol={coin} />
+        <Panel title={`Detail teknikal ${coin} · timing 15m–1d`} meta={`${data?.source ?? ""} · ${freshness(data, error)}`}>
           {error && <Notice error>{error}</Notice>}
           {!data && !error && <Notice>Mengambil candle 15m/1h/4h/1d dan menghitung indikator…</Notice>}
           {data && (
@@ -123,7 +150,7 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
                   ))}
                 </div>
               )}
-              {data.levels && <p className="text-[11.5px] text-fg-dim">Jarak SL {data.levels.riskPct.toFixed(2)}% dari entry · R/R hingga TP3 = 1 : {data.levels.rr[2]}</p>}
+              {data.levels && <p className="text-[11.5px] text-fg-dim">Level ini untuk timing jangka pendek (15m sampai 1d); untuk swing atau jangka panjang pakai Rencana trading di atas. Jarak SL {data.levels.riskPct.toFixed(2)}% dari entry · R/R hingga TP3 = 1 : {data.levels.rr[2]}</p>}
 
               {data.warnings.map((w) => (
                 <p key={w} className="text-[12.5px] text-tick">⚠ {w}</p>
@@ -138,7 +165,6 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
               <div className="flex flex-wrap gap-2">
                 {paperHref && <Link href={paperHref} className="btn btn-primary">Uji di Paper Trading</Link>}
                 <Link href={`/tools?tab=calc&coin=${data.coin}${data.levels ? `&entry=${data.levels.entry}&sl=${data.levels.sl}&tp=${data.levels.tp[1]}&side=${data.decision}` : ""}`} className="btn">Hitung ukuran posisi</Link>
-                <Link href={`/quant?tab=decision&coin=${data.coin}`} className="btn">Keputusan Quant (bukti statistik)</Link>
                 <Link href="/charts" className="btn">Buka chart</Link>
               </div>
             </div>
@@ -173,6 +199,18 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
             </div>
           )}
         </Panel>
+        {data && data.extra.length > 0 && (
+          <Panel title="Posisi pasar derivatif" meta="menyesuaikan skor">
+            <ul className="space-y-2 p-4 text-[12px]">
+              {data.extra.map((f) => (
+                <li key={f.name} className="flex gap-2">
+                  <span className={`mt-0.5 w-4 shrink-0 text-center font-bold ${f.vote > 0 ? "text-up" : f.vote < 0 ? "text-down" : "text-fg-faint"}`}>{f.vote > 0 ? "▲" : f.vote < 0 ? "▼" : "–"}</span>
+                  <span className="text-fg-dim"><b className="text-fg">{f.name}.</b> {f.text}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
         <Panel title="Metode & batasan">
           <div className="space-y-2 p-4 text-[11.5px] leading-relaxed text-fg-dim">
             {data && <p>{data.method}</p>}
@@ -182,6 +220,12 @@ export function AnalystTab({ initialCoin }: { initialCoin: string }) {
           </div>
         </Panel>
       </div>
+    </div>
+    <div className="px-1 pt-1">
+      <h2 className="text-[15px] font-bold">Bukti statistik dari data masa lalu</h2>
+      <p className="text-[12.5px] text-fg-dim">Bagian kedua dari verdict di atas: apakah sinyal seperti ini dulu benar-benar menghasilkan, seberapa besar posisi yang wajar, dan kondisi pasar saat ini.</p>
+    </div>
+    <DecisionTab coin={coin} setCoin={pickCoin} embedded />
     </div>
   );
 }

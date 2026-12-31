@@ -22,10 +22,10 @@ export function LinkedCard({ code }: { code: string }) {
 
   return (
     <Panel title={`${code} di sumber lain`} meta="pemilik · grup · arus asing · keterbukaan informasi">
-      {nothing ? <Notice>Belum ada data tersambung untuk {code}. Data ini terisi otomatis dari idx.co.id.</Notice> : (
+      {nothing ? <Notice>Belum ada data tersambung untuk {code}. Data ini terisi otomatis.</Notice> : (
         <div className="grid gap-4 p-4 lg:grid-cols-2">
           <section aria-label="Pemilik">
-            <h3 className="mb-1 font-medium">Pemilik di atas 5%{owners && <span className="ml-2 text-[12px] font-normal text-fg-faint">KSEI, {owners.date}</span>}</h3>
+            <h3 className="mb-1 font-medium">Pemilik di atas 5%{owners && <span className="ml-2 text-[12px] font-normal text-fg-faint">data resmi, {owners.date}</span>}</h3>
             {owners ? (
               <>
                 <p className="mb-2 text-[12px] text-fg-dim">Total {owners.totalPct.toFixed(1)}% dipegang investor besar, {owners.foreignPct.toFixed(1)}% di antaranya asing.</p>
@@ -72,7 +72,6 @@ export function LinkedCard({ code }: { code: string }) {
               </>
             ) : <p className="text-[13px] text-fg-dim">Data arus asing belum masuk.</p>}
             <button type="button" className={`${CHIP} mt-2`} onClick={() => router.push("/stocks?tab=arus")}>Buka Arus asing</button>
-            <button type="button" className={`${CHIP} mt-2 ml-1`} onClick={() => router.push(`/stocks?tab=broker&v=inventory&kode=${code}`)}>Inventory asing</button>
             <button type="button" className={`${CHIP} mt-2 ml-1`} onClick={() => router.push(`/stocks?tab=dossier&kode=${code}`)}>Research Dossier</button>
           </section>
 

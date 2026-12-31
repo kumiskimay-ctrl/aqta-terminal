@@ -3,6 +3,7 @@
  * (faktor, IC, kalibrasi historis horizon 5 hari, tepat untuk ada-tidaknya edge). Aturan deterministik, tanpa data karangan:
  * arah hanya diberikan bila KEDUA mesin searah; selain itu hasilnya WAIT dengan penjelasan mengapa dan apa yang ditunggu.
  */
+import { buildMarketContext, type CtxInput, type MarketContext } from "./cryptoContext";
 export type Dir = "LONG" | "SHORT" | "WAIT";
 export type EvidenceLevel = "signifikan" | "indikatif" | "tidak-ada";
 
@@ -42,12 +43,37 @@ export interface Consensus {
   conflict: string | null;
   actions: string[];
   caveats: string[];
+  /** faktor non-indikator (makro, posisi, kekuatan relatif); null bila tidak dinilai */
+  context: MarketContext | null;
 }
 
 const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
 const ID = (d: Dir) => (d === "LONG" ? "naik" : d === "SHORT" ? "turun" : "netral");
 
-export function buildConsensus(tech: TechIn | null, quant: QuantIn | null): Consensus {
+export function buildConsensus(tech: TechIn | null, quant: QuantIn | null, ctx?: Omit<CtxInput, "dir"> | null): Consensus {
+  return withContext(baseConsensus(tech, quant), ctx ?? null);
+}
+
+const DOWN: Record<Grade, Grade> = { kuat: "sedang", sedang: "lemah", lemah: "lemah", "tidak-ada": "tidak-ada" };
+/** Menambahkan konteks pasar. Arah tidak pernah dibalik; bila konteks menentang, tingkat turun satu level dan alasan ditambahkan. */
+function withContext(c: Omit<Consensus, "context">, ctx: Omit<CtxInput, "dir"> | null): Consensus {
+  const dir: Dir = c.final !== "WAIT" ? c.final : c.lean;
+  if (!ctx || dir === "WAIT") return { ...c, context: null };
+  const m = buildMarketContext({ ...ctx, dir });
+  if (m.stance === "data kurang") return { ...c, context: m };
+  const out: Consensus = { ...c, context: m, reasons: [...c.reasons] };
+  if (c.final !== "WAIT") {
+    if (m.stance === "menentang") {
+      out.grade = DOWN[c.grade];
+      out.headline = `${c.headline}; konteks pasar menentang (tingkat diturunkan)`;
+      out.actions = ["Konteks pasar menentang arah ini: kecilkan ukuran posisi atau tunggu konteks membaik.", ...c.actions];
+    } else if (m.stance === "mendukung") out.reasons.push(m.note);
+    if (m.stance === "menentang") out.reasons.push(m.note);
+  } else if (m.stance === "menentang") out.reasons.push(`Condongan ${dir} juga ditentang konteks pasar: ${m.note}`);
+  return out;
+}
+
+function baseConsensus(tech: TechIn | null, quant: QuantIn | null): Omit<Consensus, "context"> {
   const caveats = uniq([...(tech?.warnings ?? []), ...(quant?.warnings ?? [])]);
   const tNote = tech ? `${tech.decision}${tech.confidence != null ? ` · confidence ${tech.confidence}` : ""} · validitas ${tech.validity}` : "tidak tersedia";
   const qNote = quant ? `${quant.decision} · bukti ${quant.evidenceLevel}${quant.confidence != null ? ` · batas bawah win-rate ${quant.confidence}%` : ""} · rezim vol ${quant.regime}` : "tidak tersedia";
@@ -126,4 +152,19 @@ export function buildConsensus(tech: TechIn | null, quant: QuantIn | null): Cons
       ? ["Jangan memperlakukan ini sebagai rekomendasi; tunggu Quant ikut mengarah " + lean + ".", "Bila tetap ingin bertransaksi, anggap ini trade taktis berukuran sangat kecil dengan stop dari teknikal."]
       : ["Tunggu setup teknikal " + lean + " yang valid (konfirmasi candle di level kunci) sebelum masuk.", "Edge statistik memberi arah; teknikal memberi titik masuk dan stop."],
   };
+}
+
+/** Ringkasan sangat singkat dalam bahasa awam: apa arti verdict ini bagi orang yang ingin bertindak. Deterministik. */
+export function plainMeaning(c: Consensus): string {
+  const ctx = c.context && c.context.stance !== "data kurang" ? c.context.stance : null;
+  const extra = ctx === "menentang" ? " Keadaan pasar di sekitar koin ini kurang mendukung, jadi kurangi ukuran posisi." : ctx === "mendukung" ? " Keadaan pasar di sekitar koin ini ikut mendukung." : "";
+  if (c.final === "WAIT") {
+    if (c.status === "bertentangan") return "Dua cara menilai berbeda arah. Paling aman menunggu sampai keduanya sepakat, tanpa perlu terburu-buru." + extra;
+    if (c.lean !== "WAIT") return `Belum ada alasan cukup kuat untuk masuk. Kecenderungan sementara ${c.lean === "LONG" ? "naik" : "turun"}, tetapi itu belum layak diikuti.` + extra;
+    return "Belum ada peluang yang jelas. Menunggu juga keputusan yang sah." + extra;
+  }
+  const dir = c.final === "LONG" ? "naik" : "turun";
+  if (c.grade === "kuat") return `Beberapa cara menilai sepakat harga cenderung ${dir}. Tetap pasang batas rugi sebelum masuk.` + extra;
+  if (c.grade === "sedang") return `Ada kecenderungan ${dir}, tetapi belum meyakinkan. Gunakan posisi kecil dan batas rugi yang ketat.` + extra;
+  return `Kecenderungan ${dir} masih lemah. Lebih baik menunggu konfirmasi tambahan.` + extra;
 }

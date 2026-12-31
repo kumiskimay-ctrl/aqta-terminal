@@ -17,7 +17,7 @@ export function AutoValuationPanel({ d }: { d: Detail }) {
         {s ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div><p className="text-[11.5px] text-fg-dim">Kisaran nilai wajar</p><p className="font-mono text-[15px] font-semibold">{rpf(s.low)} – {rpf(s.high)}</p></div>
-            <div><p className="text-[11.5px] text-fg-dim">Median metode</p><p className="font-mono text-[15px] font-semibold">{rpf(s.mid)}</p></div>
+            <div><p className="text-[11.5px] text-fg-dim">Nilai tengah (berbobot)</p><p className="font-mono text-[15px] font-semibold">{rpf(s.mid)}</p></div>
             <div><p className="text-[11.5px] text-fg-dim">Selisih vs harga</p><p className={`font-mono text-[15px] font-semibold ${toneCls(s.upsideMid == null ? null : s.upsideMid)}`}>{s.upsideMid == null ? "–" : sign(s.upsideMid * 100)}</p></div>
             <div><p className="text-[11.5px] text-fg-dim">Harga pasar</p><p className="font-mono text-[15px] font-semibold">{rpf(v.price)}</p></div>
           </div>

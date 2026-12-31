@@ -122,7 +122,7 @@ export function Screener() {
         />
       </div>
       {error && !data ? (
-        <Notice error>CoinGecko gagal dimuat: {error}</Notice>
+        <Notice error>Data pasar belum bisa dimuat. Coba lagi sebentar lagi.</Notice>
       ) : !data ? (
         <SkeletonRows rows={12} />
       ) : (

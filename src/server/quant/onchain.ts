@@ -12,11 +12,11 @@ interface Row {
   time: string;
   [k: string]: string | undefined;
 }
-const num = (v: string | undefined) => {
+export const num = (v: string | undefined) => {
   const x = v === undefined ? NaN : Number(v);
   return Number.isFinite(x) ? x : NaN;
 };
-async function cmFetch(asset: string, metrics: string): Promise<Row[]> {
+export async function cmFetch(asset: string, metrics: string): Promise<Row[]> {
   const res = await fetch(`${CM}?assets=${asset}&frequency=1d&page_size=10000&start_time=2011-01-01&metrics=${metrics}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`Coin Metrics HTTP ${res.status}`);
   return ((await res.json()) as { data: Row[] }).data;

@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { SearchCoin } from "@/app/api/search/route";
-import { coinsToAssets, registerAssets } from "@/lib/assets";
+import { coinsToAssets, registerAssets, resolveAsset } from "@/lib/assets";
 import { MODULES } from "@/lib/modules";
-import { IDX_STOCKS } from "@/data/idx";
 import { search, type Result, type ResultKind } from "@/lib/commands";
 import { useTerminal } from "@/lib/store";
 
@@ -14,7 +13,7 @@ const SECTION: Record<ResultKind, string> = {
   tool: "Tool",
   wallet: "Wallet",
   action: "Aksi",
-  coin: "Semua kripto (CoinGecko)",
+  coin: "Crypto",
   page: "Modul",
 };
 
@@ -67,7 +66,10 @@ export function CommandBar({ inputRef, mod }: Props) {
   }, [query]);
 
   const results = useMemo(() => {
-    const local = search(query, { asset, wallet: state.wallet, pinned: state.pinned, recents: state.recents });
+    // Sebelum mengetik tidak ada saran apa pun.
+    if (!query.trim()) return [];
+    // Tautan ke situs luar tidak ditampilkan; pencarian hanya untuk isi aplikasi.
+    const local = search(query, { asset, wallet: state.wallet, pinned: state.pinned, recents: state.recents }).filter((r) => r.kind !== "tool");
     const q = query.trim().toLowerCase();
     const pages: Result[] =
       q.length >= 2
@@ -87,7 +89,10 @@ export function CommandBar({ inputRef, mod }: Props) {
       hint: "detail",
       action: { type: "navigate" as const, href: `/coin/${c.id}`, symbol: c.symbol, coin: { id: c.id, symbol: c.symbol, name: c.name } },
     }));
-    return [...local, ...pages, ...coinsFound];
+    const found = [...local, ...pages, ...coinsFound];
+    // Tebakan "ticker manual" hanya muncul kalau tidak ada hasil lain.
+    const real = found.filter((r) => !r.detail.startsWith("Ticker manual"));
+    return real.length ? real : found;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `coins` menandai katalog bertambah
   }, [query, asset, coins, state.wallet, state.pinned, state.recents, remote]);
   const optionId = (i: number) => `${listId}-opt-${i}`;
@@ -102,6 +107,12 @@ export function CommandBar({ inputRef, mod }: Props) {
     inputRef.current?.blur();
   };
 
+  const go = (href: string, result: Result) => {
+    run(result.action);
+    router.push(href);
+    close();
+  };
+
   const execute = (result: Result | undefined) => {
     if (!result) return;
     const action = result.action;
@@ -109,7 +120,32 @@ export function CommandBar({ inputRef, mod }: Props) {
       if (action.coin) registerAssets(coinsToAssets([action.coin]));
       run(action);
       router.push(action.href);
-    } else run(action);
+      close();
+      return;
+    }
+    // Ticker yang dikenal membuka halamannya, bukan hanya mengganti ticker aktif.
+    if (action.type === "setTicker") {
+      const a = resolveAsset(action.symbol);
+      if (a.cls === "equity" && a.symbol.endsWith(".JK")) return go(`/stocks?tab=detail&kode=${a.base}`, result);
+      if (a.cls === "crypto" && a.gecko) return go(`/coin/${a.gecko}`, result);
+      if (a.cls === "crypto" && !a.base.includes(":")) {
+        // Koin di luar katalog lokal: cari id CoinGecko-nya lalu buka.
+        run(action);
+        fetch(`/api/search?q=${encodeURIComponent(a.base)}`)
+          .then((r) => r.json() as Promise<{ coins?: SearchCoin[] }>)
+          .then((d) => {
+            const hit = d.coins?.find((c) => c.symbol.toLowerCase() === a.base.toLowerCase());
+            if (hit) {
+              registerAssets(coinsToAssets([{ id: hit.id, symbol: hit.symbol, name: hit.name }]));
+              router.push(`/coin/${hit.id}`);
+            }
+          })
+          .catch(() => {});
+        close();
+        return;
+      }
+    }
+    run(action);
     close();
   };
 
@@ -138,7 +174,7 @@ export function CommandBar({ inputRef, mod }: Props) {
   return (
     <div className="relative max-w-3xl">
       <div
-        className={`flex h-9 items-center gap-2 rounded-xl border bg-panel/80 px-3 transition ${
+        className={`relative z-30 flex h-9 items-center gap-2 rounded-xl border bg-panel/80 px-3 transition ${
           open ? "border-tick shadow-[0_0_0_3px_rgb(255_171_46/0.15)]" : "border-line-strong"
         }`}
       >
@@ -157,7 +193,7 @@ export function CommandBar({ inputRef, mod }: Props) {
           onKeyDown={onKeyDown}
           role="combobox"
           aria-label="Command bar"
-          aria-expanded={open}
+          aria-expanded={open && query.trim().length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && results.length ? optionId(active) : undefined}
@@ -178,7 +214,8 @@ export function CommandBar({ inputRef, mod }: Props) {
           {/* Meredupkan area kerja; klik di sini menutup hasil karena input kehilangan fokus. */}
           <div aria-hidden className="fixed inset-x-0 bottom-0 top-14 z-20 bg-canvas/75 backdrop-blur-sm" />
 
-          {/* Layar sempit: hasil memakai lebar penuh; layar lebar: menempel di bawah input. */}
+          {query.trim() && (
+          /* Layar sempit: hasil memakai lebar penuh; layar lebar: menempel di bawah input. */
           <div className="fixed inset-x-2 top-16 z-40 overflow-hidden rounded-2xl border border-line-strong bg-panel shadow-[0_20px_48px_rgb(3_8_14/0.65)] sm:absolute sm:inset-x-0 sm:top-full sm:mt-2">
             <ul
               id={listId}
@@ -188,8 +225,7 @@ export function CommandBar({ inputRef, mod }: Props) {
             >
               {results.length === 0 && (
                 <li role="presentation" className="px-2.5 py-3 text-fg-dim">
-                  Tidak ada yang cocok. Ketik ticker seperti LINK, kata kunci tool seperti tv, atau
-                  tempel alamat 0x.
+                  Tidak ada yang cocok. Ketik kode koin atau saham, nama menu, atau tempel alamat 0x.
                 </li>
               )}
               {results.map((r, i) => (
@@ -216,25 +252,8 @@ export function CommandBar({ inputRef, mod }: Props) {
               ))}
             </ul>
 
-            <p className="flex flex-wrap gap-x-4 gap-y-0.5 border-t border-line px-2.5 py-1.5 text-[11.5px] text-fg-dim">
-              <span>
-                <code className="font-mono text-fg">eth</code> ganti ticker
-              </span>
-              <span>
-                <code className="font-mono text-fg">tv</code> buka TradingView
-              </span>
-              <span>
-                <code className="font-mono text-fg">sol cg</code> CoinGlass untuk SOL
-              </span>
-              <span>
-                <code className="font-mono text-fg">0x…</code> pasang wallet
-              </span>
-              <span className="hidden sm:ml-auto sm:inline">
-                Katalog: {coins > 0 ? `${coins} kripto teratas` : "kripto belum termuat"},{" "}
-                {IDX_STOCKS.length} saham IDX, plus pencarian semua kripto
-              </span>
-            </p>
           </div>
+          )}
         </>
       )}
     </div>

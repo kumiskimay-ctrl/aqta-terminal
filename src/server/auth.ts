@@ -53,6 +53,16 @@ export function appUrl(req: Request): string {
   return fromEnv || new URL(req.url).origin;
 }
 
+/** Bila login dimulai dari alamat lain (mis. domain tambahan), kembalikan alamat login di domain utama agar cookie OAuth dan alamat kembali dari Google sama. */
+export function canonicalLoginUrl(reqUrl: string, appUrlEnv: string | undefined): string | null {
+  const base = appUrlEnv?.replace(/\/+$/, "");
+  if (!base) return null;
+  try {
+    const here = new URL(reqUrl).origin;
+    return here === new URL(base).origin ? null : `${base}/api/auth/login`;
+  } catch { return null; }
+}
+
 export function isSecure(req: Request): boolean {
   return appUrl(req).startsWith("https://");
 }
@@ -161,4 +171,14 @@ export async function exchangeCode(opts: {
     name: typeof payload.name === "string" ? payload.name : String(payload.email ?? ""),
     picture: typeof payload.picture === "string" ? payload.picture : undefined,
   };
+}
+
+/**
+ * Email pengguna untuk rute API: diverifikasi ulang dari cookie sesi (JWT), bukan dipercaya dari header.
+ * Header x-aqta-user hanya untuk server component; rute yang mengubah data atau memakai kuota memakai ini.
+ */
+export async function sessionUser(req: Request): Promise<string | null> {
+  const m = /(?:^|;\s*)aqta_session=([^;]+)/.exec(req.headers.get("cookie") ?? "");
+  const s = await readSession(m ? decodeURIComponent(m[1]) : undefined);
+  return s?.email ?? null;
 }

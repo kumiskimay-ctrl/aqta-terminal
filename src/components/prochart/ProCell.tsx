@@ -70,7 +70,7 @@ export const PANES: { id: IndId; label: string; desc: string }[] = [
   { id: "funding", label: "Funding tertimbang OI", desc: "Funding 8 jam rata-rata, bobot OI" },
   { id: "oi", label: "Open interest (candle)", desc: "OI gabungan dalam USD" },
   { id: "delta", label: "Delta bid/ask futures", desc: "Taker beli − jual per candle" },
-  { id: "ls", label: "Rasio long/short akun", desc: "Akun long ÷ short (OKX)" },
+  { id: "ls", label: "Rasio long/short akun", desc: "Akun long ÷ short" },
   { id: "rsi", label: "RSI 14", desc: "Relative Strength Index" },
   { id: "macd", label: "MACD 12, 26, 9", desc: "Moving Average Convergence Divergence" },
 ];
@@ -820,7 +820,7 @@ export function ProCell({
     ctx.fillText(`${cfg.coin}USDT perp · ${cfg.tf} · ${data?.exchange ?? ""}`, 12 * k, 26 * k);
     ctx.fillStyle = "#ffab2e";
     ctx.textAlign = "right";
-    ctx.fillText("AQUANT LABS", out.width - 12 * k, 26 * k);
+    ctx.fillText("AQUANT CORE", out.width - 12 * k, 26 * k);
     ctx.textAlign = "left";
     ctx.drawImage(shot, 0, 40);
     if (!hidden) ctx.drawImage(cv, 0, 40, shot.width, shot.height);
@@ -857,7 +857,7 @@ export function ProCell({
         />
         {/* Tanda air */}
         <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 select-none font-mono text-[44px] font-bold tracking-[0.3em] text-fg/[0.035]" style={{ top: Math.max(40, (paneTops[1] ?? 300) / 2 - 24) }}>
-          AQUANT LABS
+          AQUANT CORE
         </div>
         {/* Legenda per pane */}
         {calc && bar && (

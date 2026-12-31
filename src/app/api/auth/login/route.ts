@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { limited } from "@/server/users";
-import { OAUTH_COOKIE, appUrl, googleAuthUrl, isSecure, pkceChallenge, randomToken } from "@/server/auth";
+import { OAUTH_COOKIE, appUrl, canonicalLoginUrl, googleAuthUrl, isSecure, pkceChallenge, randomToken } from "@/server/auth";
 
 export async function GET(req: Request) {
+  // Domain tambahan: mulai login dari domain utama supaya cookie dan alamat kembali dari Google cocok.
+  const canon = canonicalLoginUrl(req.url, process.env.APP_URL);
+  if (canon) return NextResponse.redirect(canon);
   const base = appUrl(req);
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (await limited("login", ip, 20, 600)) return NextResponse.redirect(`${base}/login?error=limit`);

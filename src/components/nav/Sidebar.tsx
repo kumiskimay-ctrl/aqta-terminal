@@ -69,7 +69,7 @@ export function Sidebar({ email, admin }: { email: string | null; admin?: boolea
   return (
     <aside aria-label="Sidebar" className={`hidden shrink-0 flex-col border-r border-line bg-panel/80 transition-[width] duration-200 md:flex ${expanded ? "w-64" : "w-16"}`}>
       <div className={`flex h-14 shrink-0 items-center ${expanded ? "justify-between pl-4 pr-2" : "justify-center"}`}>
-        <Link href={ECO_META[ecoOfPath(pathname)].home} className="flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-tick" aria-label="AQUANT LABS, ke beranda">
+        <Link href={ECO_META[ecoOfPath(pathname)].home} className="flex items-center gap-2.5 outline-none focus-visible:ring-2 focus-visible:ring-tick" aria-label="AQUANT CORE, ke beranda">
           <LogoMark size={expanded ? 32 : 36} className="drop-shadow-[0_6px_16px_rgba(0,230,138,0.25)]" />
           {expanded && <LogoWordmark size={14} />}
         </Link>

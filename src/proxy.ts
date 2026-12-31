@@ -1,16 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "@/server/auth";
-import { isBlocked, limitedLocal } from "@/server/users";
+import { isBlocked, limited, limitedLocal } from "@/server/users";
+import { accessState, paywallOn } from "@/server/billing";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isCryptoPath, isEcosystem, isStocksPath, type Ecosystem } from "@/lib/ecosystem";
 
-/** Semua halaman dan /api terkunci kecuali login, kebijakan privasi, ketentuan, alur OAuth, dan /api/cron (dijaga CRON_SECRET, bukan sesi). */
-const PUBLIC = ["/login", "/privacy", "/terms", "/api/auth/", "/api/cron/"];
+/** Tetap bisa dibuka walau langganan belum aktif. */
+const UNPAID_OK = ["/langganan", "/api/billing/checkout"];
 
 import { CDN_CACHE, isSharedApi } from "@/lib/sharedApi";
+import { isPublic } from "@/lib/publicPaths";
+import { legacyHostRedirect } from "@/lib/legacyHost";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
+  const moved = legacyHostRedirect(req.headers.get("host"), req.method, pathname, req.nextUrl.search);
+  if (moved) return NextResponse.redirect(moved, 308);
+  if (isPublic(pathname)) {
+    // Jalur publik tidak punya sesi: buang header identitas kiriman klien supaya tidak bisa dipakai menyamar.
+    if (pathname.startsWith("/api/auth/")) {
+      // Alur login tanpa sesi: batas per IP lewat Redis (dipakai bersama semua instance), gagal-terbuka bila Redis mati.
+      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "anon";
+      if (await limited("auth", ip, 60, 60)) return NextResponse.json({ error: "Terlalu banyak permintaan." }, { status: 429 });
+    }
+    const h = new Headers(req.headers);
+    h.delete("x-aqta-user");
+    return NextResponse.next({ request: { headers: h } });
+  }
 
   const session = await readSession(req.cookies.get(SESSION_COOKIE)?.value);
   if (session && (await isBlocked(session.email))) {
@@ -19,6 +34,19 @@ export async function proxy(req: NextRequest) {
   }
   if (session && pathname.startsWith("/api/") && limitedLocal(`api:${session.email}`, 900, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak permintaan. Coba lagi sebentar." }, { status: 429 });
+  }
+  if (session && paywallOn() && !UNPAID_OK.includes(pathname)) {
+    const st = await accessState(session.email);
+    if (st === "unknown") {
+      const msg = "Status langganan sementara tidak bisa diperiksa. Coba lagi sebentar.";
+      return pathname.startsWith("/api/")
+        ? NextResponse.json({ error: msg }, { status: 503, headers: { "retry-after": "15" } })
+        : new NextResponse(msg, { status: 503, headers: { "retry-after": "15", "content-type": "text/plain; charset=utf-8" } });
+    }
+    if (st === "no") {
+      if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Langganan belum aktif. Buka /langganan." }, { status: 402 });
+      return NextResponse.redirect(new URL("/langganan", req.url));
+    }
   }
   if (session) {
     // Teruskan email ke server component lewat header yang tidak bisa dipalsukan klien.
@@ -42,10 +70,12 @@ export async function proxy(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sesi habis. Silakan login lagi." }, { status: 401 });
   }
-  const login = new URL("/login", req.url);
-  return NextResponse.redirect(login);
+  const res = NextResponse.redirect(new URL("/login", req.url));
+  // Ingat bahwa pengunjung mau berlangganan, agar setelah login langsung ke sana.
+  if (pathname === "/langganan") res.cookies.set("aqta_next", "langganan", { httpOnly: true, sameSite: "lax", path: "/api/auth", maxAge: 600 });
+  return res;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest|robots.txt|logo-mark\\.png|logo-full\\.png|sw\\.js).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest|icons/|robots.txt|sitemap.xml|llms.txt|logo-mark\\.png|logo-full\\.png|sw\\.js).*)"],
 };

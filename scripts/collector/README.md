@@ -33,3 +33,11 @@ Menggantikan tugas terjadwal Claude (langkah A ringkasan saham, broker dan arus 
 - Jadwal hari kerja setelah bursa tutup: cron `40 18 * * 1-5` (jam komputer WIB) atau Task Scheduler Windows.
 - Kode keluar 3 = Cloudflare menantang; skrip berhenti dan tidak melewatinya. Jangan jalankan dari GitHub Actions: IP datacenter hampir pasti ditolak.
 - Token tulis tidak boleh ditulis di dalam berkas atau di-commit; isi lewat variabel lingkungan `CRON_SECRET`.
+
+## Ingest harian IDX tanpa Claude (ringkasan saham, broker, pemilik >5%, laporan keuangan)
+Dulu langkah ini dijalankan lewat jadwal Claude di desktop. Sekarang ada skrip mandiri `scripts/ingest-idx-browser.mjs` (Playwright, tanpa AI) yang membuka idx.co.id di Chromium dan mengirim data ke aplikasi.
+- Windows: klik dua kali `scripts/jalankan-ingest-idx.bat`. Pertama kali meminta `INGEST_TOKEN` (sama dengan di Vercel), memasang Playwright, dan membuat jadwal hari kerja 18.40 (jam komputer harus WIB, komputer menyala).
+- macOS/Linux: `cd scripts && npm i --no-save --no-package-lock playwright && npx playwright install chromium`, lalu cron `40 18 * * 1-5 cd /path/aqta-terminal && INGEST_TOKEN=... node scripts/ingest-idx-browser.mjs`.
+- Opsi: `HEADFUL=1` (tampilkan browser), `STEPS=A,B,C` (pilih langkah).
+- Bila Cloudflare menampilkan verifikasi, skrip berhenti dengan kode 2 dan tidak mencoba melewatinya. Cobalah `HEADFUL=1` dari jaringan rumah.
+- Belum teruji terhadap idx.co.id dari sandbox (domain diblokir); jalankan sekali manual dan lihat keluarannya sebelum mematikan jadwal Claude lama.

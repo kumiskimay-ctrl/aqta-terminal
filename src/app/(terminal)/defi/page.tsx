@@ -9,7 +9,7 @@ import { Icon } from "@/components/icons";
 import { LwChart } from "@/components/LwChart";
 import { RankBars } from "@/components/RankBars";
 import { PageIntro, CoinIcon, DataTable, Delta, Kpi, Notice, Panel, Pills, SkeletonRows, Tabs, freshness, useApi, type Column } from "@/components/ui";
-import { pct, price, usd } from "@/lib/format";
+import { pct, usd } from "@/lib/format";
 import type { DefiData } from "@/lib/types";
 
 

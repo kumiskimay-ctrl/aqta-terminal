@@ -1,4 +1,4 @@
-/** "Jejak Pengendali Terhubung": menyambungkan broker flow dengan kepemilikan KSEI, grup usaha, arus asing, pola bandar, dan skor quant. Murni aturan, tiap titik membawa sumbernya. */
+/** "Jejak Pengendali Terhubung": menyambungkan broker flow dengan kepemilikan resmi, grup usaha, arus asing, pola bandar, dan skor quant. Murni aturan, tiap titik membawa sumbernya. */
 import type { InventoryResult, ActionLabel } from "./brokerFlow";
 
 export interface DotsInput {
@@ -31,7 +31,7 @@ export function connectDots(x: DotsInput): DotsOut {
   }
   if (x.owners) {
     const up = x.owners.holders.filter((h) => (h.delta ?? 0) > 0), dn = x.owners.holders.filter((h) => (h.delta ?? 0) < 0);
-    dots.push({ kind: up.length > dn.length ? "selaras" : dn.length > up.length ? "berlawanan" : "info", text: `Pemegang >5% (KSEI ${x.owners.date}): ${x.owners.holders.slice(0, 3).map((h) => `${h.i.slice(0, 24)} ${h.pct?.toFixed(1) ?? "?"}%`).join("; ")}. Porsi asing ${x.owners.foreignPct.toFixed(1)}%.${up.length || dn.length ? ` Berubah: ${up.length} menambah, ${dn.length} mengurangi.` : ""}`, source: "KSEI via idx.co.id", asOf: x.owners.date });
+    dots.push({ kind: up.length > dn.length ? "selaras" : dn.length > up.length ? "berlawanan" : "info", text: `Pemegang >5% (data resmi ${x.owners.date}): ${x.owners.holders.slice(0, 3).map((h) => `${h.i.slice(0, 24)} ${h.pct?.toFixed(1) ?? "?"}%`).join("; ")}. Porsi asing ${x.owners.foreignPct.toFixed(1)}%.${up.length || dn.length ? ` Berubah: ${up.length} menambah, ${dn.length} mengurangi.` : ""}`, source: "Data kepemilikan resmi", asOf: x.owners.date });
     if (ctrl.some((b) => b.type === "F") && x.owners.foreignPct < 5) dots.push({ kind: "info", text: "Pengendali asing menumpuk padahal pemegang >5% asing nyaris tidak ada; porsinya masih di bawah ambang pelaporan.", source: "Gabungan" });
   }
   if (x.signal) dots.push({ kind: x.signal.label === "Akumulasi" ? "selaras" : x.signal.label === "Distribusi" ? "berlawanan" : "info", text: `Pola harga-volume: ${x.signal.label}. ${x.signal.reasons.slice(0, 2).join("; ")}.`, source: "Deteksi pola Bandar & ritel" });

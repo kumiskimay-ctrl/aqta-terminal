@@ -157,7 +157,7 @@ export function analyzeWhales(all: WhaleEvent[], positions: WhalePosition[], win
     if (dom > 0.6 && addrs.size > 1) reasons.push(`Satu dompet menyumbang ${(dom * 100).toFixed(0)}% nilai, jadi sinyal ini bisa hanya mewakili satu pelaku.`);
     if (onchain / tot >= 0.5) reasons.push(`${((onchain / tot) * 100).toFixed(0)}% nilainya arus bursa on-chain, yang bobotnya lebih kecil karena tidak langsung berarti beli atau jual.`);
     const pb = posBy.get(coin);
-    if (pb && pb.long + pb.short >= 2e6) reasons.push(`Posisi terbuka whale Hyperliquid: long ${usd(pb.long)} vs short ${usd(pb.short)}.`);
+    if (pb && pb.long + pb.short >= 2e6) reasons.push(`Posisi terbuka whale: long ${usd(pb.long)} vs short ${usd(pb.short)}.`);
     // klaster: tiga event searah atau lebih dalam 10 menit
     const sorted = [...list].sort((x, y) => x.e.t - y.e.t);
     for (const dir of [1, -1]) {
@@ -216,7 +216,7 @@ export function analyzeWhales(all: WhaleEvent[], positions: WhalePosition[], win
     if (big && big.long + big.short >= 1e7) {
       const share = big.long / (big.long + big.short);
       if (share >= 0.65 || share <= 0.35)
-        C.push({ tone: "warn", title: `Posisi ${big.coin} condong ${share >= 0.65 ? "long" : "short"}`, text: `Whale Hyperliquid memegang ${usd(big.long)} long dan ${usd(big.short)} short di ${big.coin} (${Math.round(Math.max(share, 1 - share) * 100)}% satu sisi). Posisi yang terlalu seragam rawan ${share >= 0.65 ? "long squeeze bila harga turun" : "short squeeze bila harga naik"}.` });
+        C.push({ tone: "warn", title: `Posisi ${big.coin} condong ${share >= 0.65 ? "long" : "short"}`, text: `Whale memegang ${usd(big.long)} long dan ${usd(big.short)} short di ${big.coin} (${Math.round(Math.max(share, 1 - share) * 100)}% satu sisi). Posisi yang terlalu seragam rawan ${share >= 0.65 ? "long squeeze bila harga turun" : "short squeeze bila harga naik"}.` });
     }
     if (nearLiq.length)
       C.push({ tone: "warn", title: "Posisi dekat likuidasi", text: nearLiq.map((p) => `${p.coin} ${p.side} ${usd(p.usd)} (${(p.dist * 100).toFixed(1)}% dari harga likuidasi${p.leverage ? `, leverage ${p.leverage.toFixed(0)}×` : ""})`).join("; ") + ". Gerakan harga kecil bisa memicu likuidasi paksa." });

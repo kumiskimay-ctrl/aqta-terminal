@@ -1,4 +1,5 @@
 import { verdict, type Verdict, type VerdictInput } from "@/lib/stocks/verdict";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { unpackDay } from "@/lib/stocks/flowAuto";
 import { stockSignal, type FlowRow } from "@/lib/stocks/flowSignals";
 import { sectorStats } from "@/lib/stocks/market";
@@ -22,7 +23,7 @@ async function compositeOf(code: string): Promise<{ rank: number | null; verdict
 
 /** Penilaian mendalam satu saham. Di-cache 15 menit dan dipakai bersama semua pengguna. */
 export function loadVerdict(code: string) {
-  return cached(`verdict:${code}`, 15 * 60_000, async () => {
+  return cached(`verdict:${code}`, sinceClose(), async () => {
     const qtr = await loadQuarterly(code).catch(() => null);
     const [det, lab, lk, comp, days] = await Promise.all([loadDetail(code), loadLab(code).then((x) => x.value).catch(() => null), loadLinked(code).catch(() => null), compositeOf(code), loadFlowDays().catch(() => [])]);
     if (!det) return null;
@@ -49,7 +50,7 @@ export function loadVerdict(code: string) {
 export interface BoardRow { code: string; name: string; sector: string | null; price: number | null; value: number | null; stance: Verdict["stance"]; score: number; coverage: number; top: string }
 /** Papan cepat untuk SEMUA saham dari data massal (screener, arus asing, KSEI). Satu hitungan dipakai semua pengguna; cache 10 menit. */
 export function loadBoard() {
-  return cached("verdict:board", 10 * 60_000, async () => {
+  return cached("verdict:board", sinceClose(), async () => {
     const [idx, days, own] = await Promise.all([loadIdx(), loadFlowDays().catch(() => []), loadOwners().catch(() => null)]);
     const st = new Map(sectorStats(idx.value).map((s) => [s.sector, s]));
     const flow = new Map<string, { net: number; vol: number }>();

@@ -72,7 +72,7 @@ function Body({ r }: { r: Extract<Resp, { status: "ready" }> }) {
         {raw && GROUPS.map(([g, lines]) => (
           <div key={g} className="overflow-x-auto border-t border-line/60"><table className="w-full min-w-[640px] text-[12.5px]"><thead className="text-fg-dim"><tr className="text-left"><th className="px-4 py-1.5 font-normal">{g}</th>{[...r.rows].slice(0, 8).map((c) => <th key={c.date} className="text-right font-normal">{qLabel(c.date)}</th>)}</tr></thead>
             <tbody>{lines.filter(([id]) => r.rows.some((c) => c.v[id] != null)).map(([id, nm]) => <tr key={id} className="border-t border-line/60"><td className="px-4 py-1.5 text-fg-dim">{nm}</td>{[...r.rows].slice(0, 8).map((c) => { const v = c.v[id]; return <td key={c.date} className={`text-right font-mono ${v != null && v < 0 ? "text-down" : ""}`}>{idr(v)}</td>; })}</tr>)}</tbody></table></div>))}
-        <p className="border-t border-line/60 px-4 py-2 text-[11.5px] text-fg-faint">Angka dalam rupiah (jt = juta, M = miliar, T = triliun). Sumber gratis, tidak resmi, bisa tertunda atau tidak lengkap; cocokkan dengan laporan di idx.co.id sebelum memutuskan. {DISCLAIMER}</p>
+        <p className="border-t border-line/60 px-4 py-2 text-[11.5px] text-fg-faint">Angka dalam rupiah (jt = juta, M = miliar, T = triliun). Sumber gratis, tidak resmi, bisa tertunda atau tidak lengkap; cocokkan dengan laporan resmi emiten sebelum memutuskan. {DISCLAIMER}</p>
       </Panel>
     </>
   );

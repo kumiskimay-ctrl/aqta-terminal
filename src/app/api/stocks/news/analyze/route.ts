@@ -1,3 +1,4 @@
+import { sessionUser } from "@/server/auth";
 import { NextResponse } from "next/server";
 import { IDX_STOCKS } from "@/data/idx";
 import { mentionedStocks } from "@/lib/stocks/newsInsight";
@@ -19,7 +20,7 @@ Tambahkan dua bidang di objek JSON yang sama:
 const fail = (message: string, status: number) => NextResponse.json({ ok: false, code: "llm", message }, { status });
 
 export async function POST(req: Request) {
-  const user = req.headers.get("x-aqta-user");
+  const user = await sessionUser(req);
   if (!user) return fail("Sesi habis. Silakan login lagi.", 401);
   const body = (await req.json().catch(() => null)) as { link?: unknown } | null;
   const names = new Map(IDX_STOCKS);

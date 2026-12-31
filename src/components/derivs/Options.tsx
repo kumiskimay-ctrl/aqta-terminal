@@ -24,7 +24,7 @@ export function Options() {
         onChange={setCcy}
       />
       {error && !data ? (
-        <Notice error>Deribit gagal dimuat: {error}</Notice>
+        <Notice error>Data opsi belum bisa dimuat. Coba lagi sebentar lagi.</Notice>
       ) : !data ? (
         <SkeletonRows rows={10} />
       ) : (
@@ -67,7 +67,7 @@ export function Options() {
             </Panel>
           </div>
           {data.dvol.length > 1 && (
-            <Panel title={`DVOL ${ccy} 90 hari`} meta="Indeks volatilitas tersirat Deribit (ala VIX kripto)">
+            <Panel title={`DVOL ${ccy} 90 hari`} meta="Indeks volatilitas tersirat (ala VIX kripto)">
               <LwChart className="h-56" series={[{ kind: "area", data: data.dvol.map((p) => ({ time: Math.floor(p.t / 1000), value: p.v })), color: "#a78bfa", title: "DVOL" }]} />
             </Panel>
           )}

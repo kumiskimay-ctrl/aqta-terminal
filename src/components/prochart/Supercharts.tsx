@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DrawToolbar, DRAW_COLORS, Glyph } from "./DrawToolbar";
+import { DrawToolbar, DRAW_COLORS } from "./DrawToolbar";
 import type { Tool } from "./drawings";
 import { MarketSidebar } from "./MarketSidebar";
 import { DEFAULT_INDS, OVERLAYS, PANES, ProCell, type CellCfg, type ChartType, type IndId } from "./ProCell";
@@ -182,7 +182,7 @@ export function Supercharts({ initialCoin = "BTC" }: { initialCoin?: string }) {
                 </button>
               ))}
             </div>
-            <p className="px-2 pb-1 text-[11px] text-fg-faint">Semua perpetual USDT di Binance/OKX. Bisa juga klik dari daftar pasar di kanan.</p>
+            <p className="px-2 pb-1 text-[11px] text-fg-faint">Semua perpetual USDT. Bisa juga klik dari daftar pasar di kanan.</p>
           </Menu>
         </div>
         <select
@@ -458,8 +458,7 @@ export function Supercharts({ initialCoin = "BTC" }: { initialCoin?: string }) {
         )}
       </div>
       <p className="px-1 text-[11px] text-fg-faint">
-        Candle: Binance Futures (cadangan OKX). CVD & delta: volume taker beli − jual dari Binance dan OKX. Open interest gabungan Binance, OKX, Bybit. Funding
-        ditimbang dengan OI. Bursa yang tidak terjangkau dilewati, sumber aktif tertulis di judul tiap pane. Gambar tersimpan per koin di browser ini.
+        Candle, CVD & delta (volume taker beli − jual), open interest, dan funding digabung dari beberapa bursa besar. Gambar tersimpan per koin di browser ini.
       </p>
     </div>
   );

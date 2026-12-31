@@ -19,7 +19,7 @@ export function useIdx() {
 export function SourceBar({ data, error }: { data: { at: number; stale: boolean } | null; error: string | null }) {
   return (
     <p className="px-1 text-[12px] text-fg-faint">
-      Sumber: screener publik TradingView (tidak resmi). Harga tertunda ±10 menit, bukan real-time. Pembaruan: {freshness(data, error)}.
+      Sumber: data pasar publik (tidak resmi). Harga tertunda ±10 menit, bukan real-time. Pembaruan: {freshness(data, error)}.
     </p>
   );
 }

@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { Notice, Panel, freshness, useApi } from "@/components/ui";
 import { price } from "@/lib/format";
-import type { Dir, Status } from "@/lib/consensus";
+import { plainMeaning, type Dir, type Status } from "@/lib/consensus";
 import type { ConsensusPayload } from "@/server/consensus";
 import { AiResult, useAi } from "@/components/stocks/AiResult";
 
@@ -47,19 +46,33 @@ export function ConsensusCard({ coin, here }: { coin: string; here: "analyst" | 
             {c.final === "WAIT" && c.lean !== "WAIT" && <div><p className="text-[11.5px] text-fg-dim">Condong (bukan rekomendasi)</p><Chip d={c.lean} /></div>}
           </div>
           <p className="rounded-2xl border border-line/40 bg-raised/50 px-3 py-2.5 text-[13px] leading-relaxed">{c.headline}</p>
+          <p className="text-[13px] leading-relaxed"><b>Artinya bagi Anda.</b> <span className="text-fg-dim">{plainMeaning(c)}</span></p>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {([["Teknikal", "timing 15m–1d", c.engines.tech, here === "analyst" ? null : "/analyst"], ["Quant", `edge ${data.quant?.horizonDays ?? 5} hari`, c.engines.quant, here === "quant" ? null : "/quant?tab=decision"]] as const).map(([name, hz, e, href]) => (
+            {([["Teknikal", "timing 15m–1d", c.engines.tech], ["Quant", `edge ${data.quant?.horizonDays ?? 5} hari`, c.engines.quant]] as const).map(([name, hz, e]) => (
               <div key={name} className="rounded-2xl border border-line/40 bg-canvas/40 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[12.5px] font-semibold">{name} <span className="font-normal text-fg-faint">· {hz}</span></p>
                   {e ? <Chip d={e.decision} /> : <span className="text-[12px] text-fg-faint">tidak tersedia</span>}
                 </div>
                 <p className="mt-1.5 text-[12px] text-fg-dim">{e?.note ?? (name === "Teknikal" ? data.errors.tech : data.errors.quant) ?? "–"}</p>
-                {href && <Link href={`${href}${href.includes("?") ? "&" : "?"}coin=${data.coin}`} className="mt-1.5 inline-block text-[12px] text-tick hover:underline">Buka {name.toLowerCase()} →</Link>}
               </div>
             ))}
           </div>
+
+          {c.context && c.context.stance !== "data kurang" && (
+            <div className="rounded-xl border border-line/40 bg-canvas/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12.5px] font-semibold">Keadaan sekitar <span className="font-normal text-fg-faint">· faktor di luar grafik harga</span></p>
+                <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${c.context.stance === "mendukung" ? "border-up/40 bg-up/10 text-up" : c.context.stance === "menentang" ? "border-down/40 bg-down/10 text-down" : "border-line-strong bg-raised text-fg-dim"}`}>{c.context.stance === "mendukung" ? "Mendukung" : c.context.stance === "menentang" ? "Menentang" : "Seimbang"} {c.context.dir}</span>
+              </div>
+              <p className="mt-1 text-[12.5px] text-fg-dim">{c.context.note}</p>
+              <ul className="mt-2 space-y-1 text-[12.5px]">
+                {c.context.factors.map((f) => <li key={f.name} className="text-fg-dim"><span className={f.stance === "mendukung" ? "text-up" : f.stance === "menentang" ? "text-down" : "text-fg-faint"}>{f.stance === "mendukung" ? "▲" : f.stance === "menentang" ? "▼" : "●"}</span> <b className="font-medium text-fg">{f.name}:</b> {f.text} <span className="text-fg-faint">({f.source})</span></li>)}
+              </ul>
+              {c.context.alternative && <p className="mt-2 text-[12px] text-fg-dim"><b className="text-fg">Skenario alternatif:</b> {c.context.alternative} <b className="text-fg">Batal bila:</b> {c.context.invalidation.join("; ")}.</p>}
+            </div>
+          )}
 
           {c.conflict && (
             <div className={`rounded-xl border p-3 text-[12.5px] leading-relaxed ${c.status === "bertentangan" ? "border-down/40 bg-down/5" : "border-warn/40 bg-warn/5"}`}>

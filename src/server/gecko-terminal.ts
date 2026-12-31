@@ -146,7 +146,7 @@ async function slot() {
       return;
     }
     const wait = 60_000 - (now - calls[0]) + 50;
-    if (wait > 8_000) throw new Error("Batas gratis GeckoTerminal tercapai, coba lagi sebentar");
+    if (wait > 8_000) throw new Error("Daftar pool sedang padat, coba lagi sebentar lagi");
     await sleep(wait);
   }
 }

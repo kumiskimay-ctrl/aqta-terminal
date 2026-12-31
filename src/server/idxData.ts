@@ -1,4 +1,5 @@
 import { cached } from "./cache";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import type { IdxRow } from "@/app/api/idx/route";
 
 const COLUMNS = [
@@ -24,9 +25,9 @@ const COLUMNS = [
   "logoid",
 ] as const;
 
-/** Muat seluruh saham IDX dari screener (cache 2 menit). Alamat dapat diganti lewat IDX_SCAN_URL untuk pengujian. */
-export async function loadIdx() {
-return cached("idx", 120_000, async () => {
+/** Muat seluruh saham IDX dari screener (cache sampai penutupan berikutnya; o.fresh memaksa muat ulang). Alamat dapat diganti lewat IDX_SCAN_URL untuk pengujian. */
+export async function loadIdx(o: { fresh?: boolean } = {}) {
+return cached("idx", o.fresh ? 0 : sinceClose(), async () => {
     const res = await fetch(process.env.IDX_SCAN_URL || "https://scanner.tradingview.com/indonesia/scan", {
       method: "POST",
       headers: { "content-type": "application/json" },

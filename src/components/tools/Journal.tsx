@@ -1,5 +1,6 @@
 "use client";
 
+import { sampleSub } from "@/lib/btSample";
 import { useMemo, useState } from "react";
 import { DataTable, Kpi, MiniSpark, Panel, type Column } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
@@ -72,7 +73,7 @@ export function Journal() {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Jumlah trade" value={rows.length} />
-        <Kpi label="Win rate" value={rows.length ? `${fmt(stats.winRate, 1)}%` : "–"} />
+        <Kpi label="Win rate" value={rows.length ? `${fmt(stats.winRate, 1)}%` : "–"} sub={sampleSub(rows.length)} />
         <Kpi label="Total PnL" value={money(stats.total)} accent={toneOf(stats.total)} sub={stats.pf != null ? `Profit factor ${fmt(stats.pf)}` : undefined} />
         <Kpi label="Kurva ekuitas" value={<MiniSpark values={stats.curve} width={140} height={34} />} />
       </div>

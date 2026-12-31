@@ -26,7 +26,7 @@ function useNews() {
   const waiting = (data?.aiStatus?.pending ?? 0) > 0 && !data?.aiStatus?.error;
   useEffect(() => {
     void load();
-    const id = setInterval(load, waiting ? 20_000 : 5 * 60_000);
+    const id = setInterval(() => { if (!document.hidden) void load(); }, waiting ? 20_000 : 5 * 60_000);
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); };
@@ -96,7 +96,7 @@ export function NewsView() {
           )}
           {data && (
             <p className="border-t border-line/70 px-4 py-3 text-[12px] text-fg-faint">
-              {data.sources.map((s) => `${s.name}: ${s.ok ? `${s.count} item` : "tidak tersedia sementara"}`).join(" · ")}. Keterbukaan informasi resmi lengkap ada di idx.co.id.
+              {data.sources.some((s) => !s.ok) ? "Sebagian sumber berita sedang tidak tersedia. " : ""}Keterbukaan informasi resmi lengkap ada di situs resmi bursa.
             </p>
           )}
         </Panel>

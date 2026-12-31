@@ -48,13 +48,12 @@ export function PushPanel() {
         <BellRing className="size-5 text-tick" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold">Notifikasi latar belakang {on && <span className="ml-1 rounded-md bg-up/15 px-1.5 py-0.5 text-[11px] font-medium text-up">aktif di perangkat ini</span>}</p>
-          <p className="text-[12.5px] text-fg-dim">Tetap masuk walau terminal ditutup. Berupa ringkasan santai, paling cepat satu per kategori tiap 15 menit; alert harga dikirim segera.</p>
+          <p className="text-[12.5px] text-fg-dim">Tetap masuk walau terminal ditutup.</p>
         </div>
         {on && <button type="button" className="btn" disabled={busy} onClick={runTest}>Kirim notifikasi uji</button>}
         <button type="button" className={`btn ${on ? "" : "btn-primary"}`} disabled={busy || !ok} onClick={toggle}>{on ? "Matikan" : "Aktifkan"}</button>
       </div>
       {!ok && <p className="mt-2 text-[12.5px] text-warn">Browser ini belum mendukung. Di iPhone, buka terminal di Safari, pilih Bagikan, lalu Tambahkan ke Layar Utama, dan aktifkan dari aplikasi itu.</p>}
-      {on && <p className="mt-2 text-[11.5px] text-fg-faint">Jika notifikasi tidak muncul sebagai popup: matikan Do Not Disturb / Focus Assist di Windows (Fokus di macOS) dan pastikan notifikasi browser diizinkan. Notifikasi yang tertahan tetap ada di Notification Center.</p>}
       {test && <p className={`mt-2 text-[12.5px] ${test.ok ? "text-up" : "text-warn"}`}>{test.msg}</p>}
       {msg && <p className="mt-2 text-[12.5px] text-warn">{msg}</p>}
       {on && (
@@ -69,8 +68,6 @@ export function PushPanel() {
           </label>
         </div>
       )}
-      <p className="mt-2 text-[11.5px] text-fg-faint">Anti-spam: whale dan posisi hanya dikirim bila nilainya minimal $10 juta dan termasuk 5% terbesar belakangan ini (janggal). Paling banyak 1 notifikasi per jam dan 5 per hari; bila ada beberapa kejadian besar, yang dikirim adalah yang terbesar. Berita: paling banyak 1 per jam dan 5 per hari, hanya yang penting (peretasan, listing, atau dibahas banyak tokoh). Hari dihitung menurut WIB.</p>
-      <p className="mt-2 text-[11.5px] text-fg-faint">Alert harga dari menu Tools ikut terkirim otomatis begitu notifikasi ini aktif.</p>
     </div>
   );
 }

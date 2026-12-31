@@ -2,7 +2,7 @@ import { labelOf } from "@/lib/labels";
 import { classify, computePnl, walletVerdict, type Classified, type Leg, type TxLegs } from "@/lib/walletPnl";
 import { SCOUTS, scout, tagsOf, units, type ScoutAddress, type ScoutToken, type ScoutTx } from "./blockscout";
 import { cached, getJson } from "./cache";
-import { ensureWhaleWatcher, whaleSnapshot, type WhaleEvent, type WhalePosition } from "./whales";
+import { ensureWhaleWatcher, whaleSnapshot, type WhalePosition } from "./whales";
 
 const DAY = 86400_000;
 const CEX_RE = /binance|coinbase|kraken|okx|okex|bybit|kucoin|bitfinex|huobi|htx|gate\.io|bitget|mexc|crypto\.com|gemini|bitstamp|upbit|bithumb|exchange/i;
@@ -314,7 +314,7 @@ export function exchangeFlows() {
   return {
     assets: [...assets.values()], venues: [...venues.values()].sort((a, b) => b.inUsd + b.outUsd - (a.inUsd + a.outUsd)), internalUsd: internal,
     coverage: { sinceMs: coverageMs, ticks: snap.ticks, warming: snap.warming, events: snap.events.length },
-    note: "Hanya transfer ≥ $2 juta ke/dari alamat bursa yang berlabel di basis label AQUANT LABS (sebagian kecil dari semua dompet bursa). Transfer antar-alamat bursa dikeluarkan dari arus. Window hanya mencakup waktu sejak watcher berjalan di server ini.",
+    note: "Hanya transfer ≥ $2 juta ke/dari alamat bursa yang berlabel di basis label AQUANT CORE (sebagian kecil dari semua dompet bursa). Transfer antar-alamat bursa dikeluarkan dari arus. Window hanya mencakup waktu sejak watcher berjalan di server ini.",
   };
 }
 
@@ -348,7 +348,7 @@ export async function topMovements(limit = 25) {
         return d >= 90 ? `Dormant ${Math.round(d)} hari, aktif kembali` : null;
       }).then((v) => v.value).catch(() => null);
     }
-    return { ...e, fromLabel, toLabel, labelSource: lookup ? "basis label AQUANT LABS + tag Blockscout" : "basis label AQUANT LABS", toCex, fromCex, dormant };
+    return { ...e, fromLabel, toLabel, labelSource: lookup ? "basis label AQUANT CORE + tag Blockscout" : "basis label AQUANT CORE", toCex, fromCex, dormant };
   }));
   return out;
 }

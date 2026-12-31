@@ -86,7 +86,7 @@ export function StockChart({ code, title }: { code: string; title?: string }) {
   const chip = (active: boolean) => `chip cursor-pointer ${active ? "!border-tick !text-tick" : ""}`;
 
   return (
-    <Panel title={title ?? `Grafik ${code}`} meta={at ? `Yahoo Finance (tidak resmi) · ${tf === "1D" || tf === "1W" ? "harian/mingguan" : "intraday tertunda"} · ${new Date(at).toLocaleTimeString("id-ID")}` : "memuat"}>
+    <Panel title={title ?? `Grafik ${code}`} meta={at ? `Sumber publik (tidak resmi) · ${tf === "1D" || tf === "1W" ? "harian/mingguan" : "intraday tertunda"} · ${new Date(at).toLocaleTimeString("id-ID")}` : "memuat"}>
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line/60 px-4 py-2">
         {TFS.map(([id, label]) => <button key={id} onClick={() => setTf(id)} className={chip(tf === id)}>{label}</button>)}
         <span className="mx-1 h-4 w-px bg-line" />

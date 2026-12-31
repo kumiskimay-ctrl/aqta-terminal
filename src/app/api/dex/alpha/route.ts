@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
         paths.map((x) => gt<{ data: GtPool[]; included?: GtIncluded[] }>(`/networks/${net}/${x}&include=base_token,quote_token,dex`)),
       );
       const ok = res.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-      if (!ok.length) throw new Error("GeckoTerminal tidak terjangkau");
+      if (!ok.length) throw new Error("Data DEX belum bisa dimuat. Coba lagi sebentar lagi");
       const best = new Map<string, PoolRow>();
       for (const p of ok.flatMap((r) => toPoolRows(r.data, r.included))) {
         const cur = best.get(p.base.address);

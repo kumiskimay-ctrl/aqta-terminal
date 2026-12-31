@@ -1,0 +1,57 @@
+{
+  "dibuat": "2026-12-24T06:20:54.665Z",
+  "saham": 67,
+  "percobaan": 10000,
+  "cukupTransaksi": 2373,
+  "periode": {
+    "pencarian": [
+      "2015-02-17",
+      "2020-06-01"
+    ],
+    "simpanan": [
+      "2020-06-11",
+      "2023-12-11"
+    ]
+  },
+  "biayaBolakBalik": 0.005,
+  "lolosFDRPencarian": 0,
+  "diujiDiSimpanan": 0,
+  "ambangSimpanan": 0.05,
+  "pemenang": 0,
+  "kesimpulan": "TIDAK ADA strategi yang bertahan di data simpanan. Tidak ada edge yang terbukti dari pencarian ini.",
+  "pemenangDetail": [],
+  "semuaKandidat": [],
+  "terbaikDiPencarianTanpaKoreksi": [
+    {
+      "label": "mom126d>10% RSI<40 >SMA200 | tahan 20h stop 10%",
+      "n": 976,
+      "excessPct": 1.245,
+      "t": 4.05
+    },
+    {
+      "label": "mom126d>10% RSI<40 | tahan 20h stop 7.000000000000001%",
+      "n": 1033,
+      "excessPct": 1.173,
+      "t": 3.99
+    },
+    {
+      "label": "mom126d>10% RSI<40 | tahan 10h stop 10%",
+      "n": 1033,
+      "excessPct": 0.586,
+      "t": 3.16
+    },
+    {
+      "label": "mom126d>10% RSI<40 >SMA100 | tahan 20h stop 10%",
+      "n": 375,
+      "excessPct": 1.083,
+      "t": 2.81
+    },
+    {
+      "label": "mom126d>20% RSI<40 | tahan 20h stop 7.000000000000001%",
+      "n": 171,
+      "excessPct": 1.552,
+      "t": 2.73
+    }
+  ],
+  "catatan": "Excess = rata-rata return bersih per transaksi dikurangi rata-rata semua hari yang sama (pembanding). Universe 70 saham besar saat ini: bias penyintas. Eksekusi di penutupan hari berikutnya."
+}

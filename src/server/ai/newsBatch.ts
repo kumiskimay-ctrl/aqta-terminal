@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { IDX_STOCKS } from "@/data/idx";
-import { batchPrompt, isRoutine, NEWS_AI_SYSTEM, parseBatch, routineAnalysis } from "@/lib/stocks/newsAi";
+import { batchPrompt, isRoutine, needsAi, NEWS_AI_SYSTEM, parseBatch, routineAnalysis } from "@/lib/stocks/newsAi";
 import type { NewsAi, NewsItem } from "@/lib/stocks/newsParse";
 import { rGet, rIncrBy, rIncrWindow, rMget, rSet, rSetEx } from "../redis";
 import { aiConfig, aiEnabled, wibDate } from "./config";
@@ -26,6 +26,7 @@ export async function getAnalyses(items: NewsItem[]) {
     if (v) {
       try { ai[i.link] = JSON.parse(v) as NewsAi; return; } catch {}
     }
+    if (!needsAi(i)) return;
     if (Number(fails[k] ?? 0) >= MAX_FAILS) failed++;
     else pending++;
   });
@@ -48,7 +49,7 @@ export async function ensureAnalyses(items: NewsItem[], o: { maxBatches?: number
     const c = aiConfig();
     const per = o.perBatch ?? Number(process.env.NEWS_AI_BATCH || 6);
     const [vals, fails] = await Promise.all([rMget(items.map((i) => aiKey(i.link))), rMget(items.map((i) => failKey(i.link)))]);
-    const pending = items.filter((i, k) => !isRoutine(i) && !vals[k] && Number(fails[k] ?? 0) < MAX_FAILS);
+    const pending = items.filter((i, k) => needsAi(i) && !vals[k] && Number(fails[k] ?? 0) < MAX_FAILS);
     for (let b = 0; b < (o.maxBatches ?? 2) && pending.length; b++) {
       const day = wibDate();
       if (Number((await rGet(`aqta:ai:cost:${day}`)) ?? 0) / 1e6 >= c.dailyBudgetUsd) return { ...res, skipped: "anggaran harian habis" };

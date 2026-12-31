@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
-import { Calculator, Flame, Microscope, Newspaper, ScanSearch, Sparkles, type LucideIcon } from "lucide-react";
+import { Calculator, Flame, Microscope, Newspaper, ScanSearch, Telescope, type LucideIcon } from "lucide-react";
 import { Panel, useApi } from "@/components/ui";
 import { sectorStats, volumeSignals, type SectorStat } from "@/lib/stocks/market";
 import type { NewsData } from "@/lib/stocks/newsApi";
@@ -65,7 +65,7 @@ function StockList({ rows, metric }: { rows: { code: string; name?: string; pric
 const SHORTCUTS: { label: string; desc: string; href: string; icon: LucideIcon }[] = [
   { label: "Screener IDX", desc: "Semua saham BEI", href: go("screener"), icon: ScanSearch },
   { label: "Detail saham", desc: "Quant, valuasi, forensik", href: go("detail"), icon: Microscope },
-  { label: "Opportunity", desc: "Kandidat berskor", href: go("peluang"), icon: Sparkles },
+  { label: "Opportunity", desc: "Kandidat berskor", href: go("peluang"), icon: Telescope },
   { label: "Top Movers", desc: "Gainer, loser, scanner", href: go("movers"), icon: Flame },
   { label: "Berita + AI", desc: "IDX dan media", href: go("berita"), icon: Newspaper },
   { label: "Kalkulator", desc: "Average, rights, dividen", href: go("kalkulator"), icon: Calculator },

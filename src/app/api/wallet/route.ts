@@ -1,5 +1,6 @@
 import type { WalletChain, WalletData, WalletToken, WalletTx } from "@/lib/types";
 import { cached, failure, getJson } from "@/server/cache";
+import { GECKO, geckoHeaders } from "@/server/sources";
 
 /**
  * Saldo wallet EVM lewat RPC publik (tanpa kunci): koin native dan token utama di tiap chain.
@@ -69,7 +70,8 @@ async function prices(): Promise<Map<string, number>> {
   const ids = Array.from(new Set(CHAINS.flatMap((c) => [c.gecko, ...c.tokens.flatMap((t) => (t.gecko ? [t.gecko] : []))])));
   const { value } = await cached("wallet:prices", 120_000, () =>
     getJson<Record<string, { usd: number }>>(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${ids.join(",")}&vs_currencies=usd`,
+      `${GECKO}/simple/price?ids=${ids.join(",")}&vs_currencies=usd`,
+      { headers: geckoHeaders() },
     ),
   );
   return new Map(Object.entries(value).map(([id, v]) => [id, v.usd]));

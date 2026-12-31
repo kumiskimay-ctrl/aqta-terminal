@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { loadPrediction } from "@/server/prediction";
 
 export const dynamic = "force-dynamic";
@@ -10,5 +11,5 @@ export async function GET(req: NextRequest) {
   try {
     const r = await loadPrediction(code);
     return r.value ? NextResponse.json({ ...r.value, stale: r.stale }) : NextResponse.json({ error: "Data saham belum tersedia." }, { status: 404 });
-  } catch (e) { return NextResponse.json({ error: `Prediksi belum bisa dihitung: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 }); }
+  } catch (e) { return NextResponse.json({ error: logAndSanitize("stocks-prediksi", e, "Prediksi belum bisa dihitung. Coba lagi sebentar lagi.") }, { status: 502 }); }
 }

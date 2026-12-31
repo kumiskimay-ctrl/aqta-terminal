@@ -14,7 +14,7 @@ async function yahooQuarterly(code: string): Promise<Q> {
   if (hit) { try { return JSON.parse(hit); } catch { /* ambil ulang */ } }
   const now = Math.floor(Date.now() / 1000);
   const url = template().replace(/\{sym\}/g, encodeURIComponent(`${code}.JK`)).replace("{types}", LINES.map((l) => l[2]).join(",")).replace("{p1}", String(now - 4 * 365 * 86400)).replace("{p2}", String(now + 86400));
-  const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-LABS/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; AQUANT-CORE/1.0)", accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`sumber laporan menjawab ${res.status}`);
   const rows = parseTimeseries(await res.json()).slice(0, 12);
   const out = { rows, at: Date.now(), source: "Yahoo Finance fundamentals (tidak resmi)" };

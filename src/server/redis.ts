@@ -10,7 +10,7 @@ const memTtl = new Map<string, number>();
 
 export const redisKind = (): "upstash" | "memory" => (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN ? "upstash" : "memory");
 
-async function remote<T>(command: Cmd): Promise<T> {
+async function post<T>(command: Cmd): Promise<T> {
   const res = await fetch(process.env.UPSTASH_REDIS_REST_URL!, {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.UPSTASH_REDIS_REST_TOKEN}`, "content-type": "application/json" },
@@ -22,6 +22,31 @@ async function remote<T>(command: Cmd): Promise<T> {
   const body = (await res.json()) as { result?: T; error?: string };
   if (body.error) throw new Error(body.error);
   return body.result as T;
+}
+
+/**
+ * Pencacah perintah Upstash per hari, supaya batas skala nyata terukur (paket gratis dibatasi jumlah perintah).
+ * Dihitung di memori dan dikirim ke Redis sekali per menit per instance (satu perintah tambahan), bukan per perintah.
+ */
+let pending = 0;
+let lastFlush = Date.now();
+const dayKey = () => `aqta:cmds:${new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)}`;
+async function remote<T>(command: Cmd): Promise<T> {
+  pending++;
+  if (Date.now() - lastFlush > 60_000) {
+    const n = pending + 1; // termasuk perintah penyetor ini
+    pending = 0;
+    lastFlush = Date.now();
+    void post(["INCRBY", dayKey(), n]).then(() => post(["EXPIRE", dayKey(), 40 * 86_400])).catch(() => { pending += n; });
+  }
+  return post<T>(command);
+}
+
+/** Jumlah perintah hari ini (WIB) dari semua instance, termasuk yang belum disetor instance ini. */
+export async function redisCommandsToday(): Promise<number | null> {
+  if (redisKind() !== "upstash") return null;
+  const v = await post<string | null>(["GET", dayKey()]);
+  return Number(v ?? 0) + pending;
 }
 
 function alive(key: string): boolean {

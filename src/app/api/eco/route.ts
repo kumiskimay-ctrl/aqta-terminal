@@ -1,3 +1,4 @@
+import { sessionUser } from "@/server/auth";
 import { NextResponse } from "next/server";
 import { ECO_COOKIE, ECO_MAX_AGE, ECO_META, isEcosystem } from "@/lib/ecosystem";
 import { appUrl, isSecure } from "@/server/auth";
@@ -9,8 +10,8 @@ export async function POST(req: Request) {
   const to = form?.get("to");
   if (!isEcosystem(to)) return NextResponse.redirect(`${appUrl(req)}/ecosystem`, 303);
 
-  const raw = req.headers.get("x-aqta-user");
-  if (raw) await setPrefs(decodeURIComponent(raw), { lastEco: to }).catch(() => undefined);
+  const who = await sessionUser(req);
+  if (who) await setPrefs(who, { lastEco: to }).catch(() => undefined);
 
   const res = NextResponse.redirect(`${appUrl(req)}${ECO_META[to].home}`, 303);
   res.cookies.set(ECO_COOKIE, to, { httpOnly: true, secure: isSecure(req), sameSite: "lax", path: "/", maxAge: ECO_MAX_AGE });

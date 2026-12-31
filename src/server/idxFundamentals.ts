@@ -1,4 +1,5 @@
 import { cached } from "./cache";
+import { sinceClose } from "@/lib/stocks/sessionTtl";
 import { CURRENCY_COLUMN, FUND_CANDIDATES, pickFundamentals, type FundResult } from "@/lib/stocks/fundamentals";
 
 const URL_ = () => process.env.IDX_SCAN_URL || "https://scanner.tradingview.com/indonesia/scan";
@@ -35,7 +36,7 @@ async function scan(code: string, cols: string[]): Promise<{ ok: true; row: (str
  * (maks 40 kali), sehingga nama kolom yang salah tidak menjatuhkan seluruh fitur dan tercatat di diagnosa.
  */
 export async function loadFundamentals(code: string) {
-  return cached(`fund:${code}`, 6 * 3600_000, async (): Promise<{ result: FundResult; requested: string[]; rejected: string[] }> => {
+  return cached(`fund:${code}`, sinceClose(), async (): Promise<{ result: FundResult; requested: string[]; rejected: string[] }> => {
     if (Date.now() - rejectedAt > 24 * 3600_000) { rejected = new Set(); rejectedAt = Date.now(); }
     let cols = ALL.filter((c) => !rejected.has(c));
     for (let attempt = 0; attempt < 40; attempt++) {

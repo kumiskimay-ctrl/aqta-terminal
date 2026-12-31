@@ -6,7 +6,7 @@ import { loadVerdict } from "@/server/verdictData";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const TAB: Record<string, string> = { val: "valuasi", flow: "bflow", own: "pemilik", trend: "grafik", stat: "quant", risk: "nilai", qual: "forensik", growth: "nilai" };
+const TAB: Record<string, string> = { val: "valuasi", flow: "arus", own: "pemilik", trend: "grafik", stat: "quant", risk: "nilai", qual: "forensik", growth: "nilai" };
 
 /** Laporan keuangan terstruktur + sambungan titik ke alat lain (valuasi, arus, kepemilikan, tren, Quant). */
 export async function GET(req: NextRequest) {

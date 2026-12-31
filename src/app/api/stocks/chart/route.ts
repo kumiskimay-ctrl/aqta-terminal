@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { loadOhlc, TFS, type Tf } from "@/server/stockOhlc";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,6 @@ export async function GET(req: NextRequest) {
     const r = await loadOhlc(code, tf);
     return NextResponse.json({ code, tf, at: r.at, stale: r.stale, bars: r.value });
   } catch (e) {
-    return NextResponse.json({ error: `Grafik ${code} belum bisa dimuat: ${e instanceof Error ? e.message : "gagal"}.` }, { status: 502 });
+    return NextResponse.json({ error: logAndSanitize("stocks-chart", e, `Grafik ${code} belum bisa dimuat. Coba lagi sebentar lagi.`) }, { status: 502 });
   }
 }

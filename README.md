@@ -1,4 +1,4 @@
-# AQUANT LABS
+# AQUANT CORE
 
 Terminal riset pribadi untuk kripto, saham IDX, dan makro. Semua data dari API publik **gratis**. Hanya bisa dibuka dengan **login Google** dan hanya untuk email yang Anda izinkan. Bisa dipakai di laptop, tablet, dan HP.
 
@@ -33,10 +33,10 @@ Bukan saran investasi. Memecoin dan pool baru sangat berisiko.
 
 ## Langkah 1: Buat login Google (sekali saja, ±10 menit)
 
-1. Buka <https://console.cloud.google.com/>, login, lalu buat project baru (mis. "AQUANT LABS").
+1. Buka <https://console.cloud.google.com/>, login, lalu buat project baru (mis. "AQUANT CORE").
 2. Menu **APIs & Services → OAuth consent screen** (di tampilan baru: **Google Auth Platform → Branding**):
    - User type: **External**.
-   - Isi nama aplikasi "AQUANT LABS" dan email Anda.
+   - Isi nama aplikasi "AQUANT CORE" dan email Anda.
    - Di **Audience / Test users**, tambahkan semua email yang boleh login. Selama status "Testing", hanya email ini yang bisa masuk (maks. 100), dan itu sudah cukup untuk pemakaian pribadi.
 3. Menu **Credentials → Create credentials → OAuth client ID** (atau **Clients → Create client**):
    - Application type: **Web application**.

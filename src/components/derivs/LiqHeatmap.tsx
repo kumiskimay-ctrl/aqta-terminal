@@ -3,7 +3,6 @@
 import { Camera, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { HeatmapData } from "@/app/api/derivs/heatmap/route";
-import { Icon } from "@/components/icons";
 import { Notice, useApi } from "@/components/ui";
 import { price as fmtPrice, usd } from "@/lib/format";
 
@@ -659,7 +658,7 @@ export function LiqHeatmap({ initialCoin = "BTC" }: { initialCoin?: string }) {
           <button type="button" aria-pressed={mode === "pair"} onClick={() => setMode("pair")} className={seg}>
             Pair
           </button>
-          <button type="button" aria-pressed={mode === "coin"} onClick={() => setMode("coin")} className={seg} title="Gabungan OKX + Binance + Bybit">
+          <button type="button" aria-pressed={mode === "coin"} onClick={() => setMode("coin")} className={seg} title="Gabungan beberapa bursa">
             Coin
           </button>
         </div>

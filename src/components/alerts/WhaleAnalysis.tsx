@@ -95,7 +95,7 @@ export function WhaleAnalysisPanel({ a, activeCoin, onPickCoin }: { a: WhaleAnal
       )}
 
       {a.skew.length > 0 && (
-        <Card title="Posisi terbuka whale Hyperliquid">
+        <Card title="Posisi terbuka whale">
           <ul className="space-y-2">
             {a.skew.map((s) => {
               const t = s.long + s.short || 1;
@@ -121,7 +121,7 @@ export function WhaleAnalysisPanel({ a, activeCoin, onPickCoin }: { a: WhaleAnal
         <ul className="mt-2 list-disc space-y-1.5 pl-4 marker:text-fg-faint">
           <li>Hanya event dengan arah jelas yang dihitung: posisi long/short, trade beli/jual, dan arus bursa on-chain. Transfer biasa tanpa label bursa tidak punya arah, jadi dipisahkan sebagai noise.</li>
           <li>Pasangan transfer bernilai sama dengan alamat tertukar dalam 15 menit dianggap bolak-balik antar-dompet dan dibuang.</li>
-          <li>Bobot sinyal: posisi dibuka atau ditambah dan trade market order 1,0; posisi ditutup 0,7; dikurangi 0,5; koin keluar atau masuk bursa 0,7 (tidak langsung berarti beli atau jual); mint atau burn stablecoin 0,5. Condong beli atau jual bila selisih terbobot lebih dari 25% (30% per koin).</li>
+          <li>Tiap jenis aktivitas diberi bobot berbeda: membuka posisi dihitung lebih kuat daripada menutup atau mengurangi, dan perpindahan koin dari atau ke bursa tidak langsung dianggap beli atau jual. Kesimpulan condong beli atau jual baru muncul bila selisihnya cukup jelas.</li>
           <li>Stablecoin dianalisis terpisah sebagai arah likuiditas dan tidak ikut menentukan bias harga.</li>
           <li>Keyakinan dihitung dari jumlah event searah, banyaknya dompet yang terlibat, dan dominasi satu dompet. Satu pelaku besar menurunkan keyakinan.</li>
           <li>Batasan: data berasal dari sumber publik gratis dan tidak mencakup semua dompet atau bursa. Alamat tanpa label tidak bisa dipastikan siapa pemiliknya. Gunakan sebagai petunjuk awal, bukan saran investasi.</li>

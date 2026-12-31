@@ -1,6 +1,8 @@
 "use client";
 
 import { Notice, Panel, DataTable, Delta, freshness, useApi, type Column } from "@/components/ui";
+import { UnifiedChip, useUnifiedSignals } from "@/components/signal/Unified";
+import { unifiedRank } from "@/lib/signal";
 import { price, usd } from "@/lib/format";
 import type { Opportunity, ScanData, ScanRow } from "@/server/scanner";
 
@@ -79,6 +81,7 @@ function SignalChip({ text }: { text: string }) {
 export function ScannerTab({ onPick }: { onPick: (coin: string) => void }) {
   const { data, error, loading } = useApi<ScanData>("/api/analyst/scan", 60_000);
 
+  const uni = useUnifiedSignals((data?.opportunities ?? []).map((r) => r.coin));
   const oppCols: Column<Opportunity>[] = [
     { key: "coin", label: "Koin", value: (r) => r.coin, render: (r) => (
       <span className="flex items-center gap-2">
@@ -86,6 +89,7 @@ export function ScannerTab({ onPick }: { onPick: (coin: string) => void }) {
         <BiasBadge bias={r.bias} />
       </span>
     ), sticky: true },
+    { key: "uni", label: "Verdict terpadu", value: (r) => unifiedRank(uni.map[r.coin]), render: (r) => <UnifiedChip row={uni.map[r.coin]} loading={uni.loading} failed={uni.failed.has(r.coin)} /> },
     { key: "score", label: "Skor", value: (r) => r.score, render: (r) => <ScoreMeter score={r.score} bias={r.bias} /> },
     { key: "price", label: "Harga", align: "right", value: (r) => r.price, render: (r) => <span className="font-mono tabular-nums">{price(r.price)}</span> },
     { key: "ch", label: "24j", align: "right", value: (r) => r.ch24h, render: (r) => <ChangePill value={r.ch24h} /> },
@@ -113,15 +117,12 @@ export function ScannerTab({ onPick }: { onPick: (coin: string) => void }) {
         title="Peluang terbaik (real-time)"
         meta={
           <span>
-            {data && Object.entries(data.status).map(([k, v]) => (
-              <span key={k} className="mr-2" title={v.err}><span className={v.ok ? "text-up" : "text-down"}>●</span> {k}</span>
-            ))}
             {freshness(data, error)}{loading ? " · memuat" : ""}
           </span>
         }
       >
         {error && <Notice error>{error}</Notice>}
-        {!data && !error && <Notice>Memindai semua pair di Binance, Bybit, OKX, dan Hyperliquid…</Notice>}
+        {!data && !error && <Notice>Memindai semua pair di bursa besar…</Notice>}
         {data && (
           <DataTable
             rows={data.opportunities}

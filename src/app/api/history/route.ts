@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const days = req.nextUrl.searchParams.get("days") ?? "30";
   if (!id || !DAYS.has(days)) return Response.json({ error: "Parameter tidak sah" }, { status: 400 });
   try {
-    const { value, at, stale } = await cached(`hist:${id}:${days}`, 300_000, async () => {
+    const { value, at, stale } = await cached(`hist:${id}:${days}`, Number(days) >= 90 ? 900_000 : 300_000, async () => {
       const d = await getJson<{ prices: [number, number][]; market_caps: [number, number][]; total_volumes: [number, number][] }>(
         `${GECKO}/coins/${id}/market_chart?vs_currency=usd&days=${days}`,
         { headers: geckoHeaders() },

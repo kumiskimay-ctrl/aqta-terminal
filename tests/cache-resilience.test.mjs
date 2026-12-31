@@ -2,14 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { cached, getJson } from "../src/server/cache.ts";
 import { rSetEx } from "../src/server/redis.ts";
+import { resetBreakers } from "../src/server/breaker.ts";
 
-test("getJson mencoba ulang saat 429 lalu berhasil", async () => {
+test("getJson mencoba ulang saat 5xx lalu berhasil", async () => {
+  resetBreakers();
   const real = globalThis.fetch; let n = 0;
-  globalThis.fetch = async () => (++n < 3 ? new Response("x", { status: 429, headers: { "retry-after": "0" } }) : Response.json({ ok: 1 }));
+  globalThis.fetch = async () => (++n < 3 ? new Response("x", { status: 503, headers: { "retry-after": "0" } }) : Response.json({ ok: 1 }));
   try { assert.deepEqual(await getJson("https://api.example.com/a"), { ok: 1 }); assert.equal(n, 3); } finally { globalThis.fetch = real; }
 });
 
 test("getJson tidak mengulang galat 404", async () => {
+  resetBreakers();
   const real = globalThis.fetch; let n = 0;
   globalThis.fetch = async () => { n++; return new Response("x", { status: 404 }); };
   try { await assert.rejects(getJson("https://api.example.com/b"), /404/); assert.equal(n, 1); } finally { globalThis.fetch = real; }

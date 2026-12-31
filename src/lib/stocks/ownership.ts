@@ -261,3 +261,15 @@ export function changes(prev: Snapshot, cur: Snapshot): Change[] {
   for (const o of p.values()) out.push({ code: o.c, inv: o.inv, type: o.type, lf: o.lf, kind: "KELUAR", dTot: -o.tot, dPct: -o.pct, prevPct: o.pct, curPct: null });
   return out.sort((a, b) => Math.abs(b.dPct) - Math.abs(a.dPct));
 }
+
+
+/**
+ * Laporan ≥5% (daftar lama) sering tertukar dengan laporan ≥1%. Bila hampir semua baris ≥5% dan tak ada pemegang di bawah ~4,9%,
+ * berkas hampir pasti laporan ≥5%: struktur pemilik, treasuri, dan warkat dari berkas itu akan salah dibaca sebagai data ≥1%.
+ */
+export function looksLikeFivePercent(s: { rows: { pct: number }[] }, fileName = ""): { yes: boolean; min: number } {
+  const ps = s.rows.map((r) => r.pct).filter((x) => Number.isFinite(x) && x > 0);
+  const min = ps.length ? Math.min(...ps) : 0;
+  const byName = /(?:di\s*atas|>|≥)\s*5\s*%|\b5\s*(?:persen|%)/i.test(fileName) && !/1\s*%/.test(fileName);
+  return { yes: ps.length >= 30 && (min >= 4.9 || byName && min >= 3), min };
+}

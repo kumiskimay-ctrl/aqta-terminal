@@ -1,0 +1,30 @@
+name: strategy-search
+
+# Pencarian 10.000 percobaan strategi saham IDX, dijalankan manual.
+# Data dibagi: pencarian 60% | jeda | simpanan 40% (disentuh satu kali). Hasil jujur, termasuk bila nihil.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Jalankan pencarian
+        run: node scripts/strategy-search.mjs | tee search.log
+      - name: Ringkasan
+        run: |
+          { echo '## Hasil pencarian 10.000 percobaan'; echo '```json'; cat strategy-search-result.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-search-result
+          path: |
+            strategy-search-result.json
+            search.log

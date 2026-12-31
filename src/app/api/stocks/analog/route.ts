@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAndSanitize } from "@/lib/apiError";
 import { buildPanel } from "@/lib/stocks/factorLab";
 import { findAnalogs } from "@/lib/stocks/eventStudy";
 import { fetchPx, readyPanel } from "@/server/factorData";
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
   const P = buildPanel(r.px);
   let target = r.px.find((p) => p.code === code);
   if (!target) {
-    try { target = await fetchPx(code, null); } catch (e) { return NextResponse.json({ status: "error", error: `Riwayat ${code} gagal diambil: ${e instanceof Error ? e.message : "gagal"}.` }); }
+    try { target = await fetchPx(code, null); } catch (e) { return NextResponse.json({ status: "error", error: logAndSanitize("stocks-analog", e, `Riwayat ${code} belum bisa diambil. Coba lagi sebentar lagi.`) }); }
   }
   const res = findAnalogs(P, { code, adj: target.adj, vol: target.vol, dates: target.t });
   if (!res) return NextResponse.json({ status: "error", error: `Riwayat ${code} kurang dari 1 tahun, analog belum bisa dicari.` });

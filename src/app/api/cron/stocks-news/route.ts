@@ -4,6 +4,7 @@ import { cronAuthorized } from "@/server/cronAuth";
 import { KNOWN } from "@/server/ai/packets";
 import { ensureAnalyses, getAnalyses } from "@/server/ai/newsBatch";
 import { rGet, rSet } from "@/server/redis";
+import { IMPORTANT_TOPICS } from "@/lib/stocks/newsAi";
 import { stockNews } from "@/server/stockNews";
 
 /**
@@ -13,7 +14,7 @@ import { stockNews } from "@/server/stockNews";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const MATERIAL = new Set(["Aksi korporasi", "Dividen", "Laporan keuangan", "Regulasi"]);
+const MATERIAL = new Set(IMPORTANT_TOPICS);
 const id = (l: string) => createHash("sha256").update(l).digest("hex").slice(0, 12);
 
 export async function GET(req: NextRequest) {

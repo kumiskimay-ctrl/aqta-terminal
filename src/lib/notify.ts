@@ -19,7 +19,7 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
 
 export async function showNote(title: string, body: string, tag: string, url = "/"): Promise<boolean> {
   if (notifyState() !== "granted") return false;
-  const opts: NotificationOptions = { body, tag, silent: true, icon: "/logo-mark.png", badge: "/logo-mark.png", data: { url } };
+  const opts: NotificationOptions = { body, tag, silent: true, icon: "/notif-icon.png", badge: "/notif-badge.png", data: { url } };
   try {
     const reg = await registration();
     if (reg) { await navigator.serviceWorker.ready; await reg.showNotification(title, opts); return true; }

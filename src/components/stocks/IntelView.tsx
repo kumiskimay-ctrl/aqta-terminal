@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Kpi, Notice, Panel, Pills, useApi } from "@/components/ui";
 import { useLocal } from "@/lib/useLocal";
 import { detectAnomalies } from "@/lib/stocks/anomaly";
-import { propagate, sharedOwners, type Kind, type Rel } from "@/lib/stocks/linkage";
+import { sharedOwners } from "@/lib/stocks/linkage";
 import type { Snapshot } from "@/lib/stocks/ownership";
 import { qLabel, type QRow } from "@/lib/stocks/quarterly";
 import { baseFromRows, DEFAULT_ASSUME, NO_SHOCK, PRESETS, simulate, tornado, ZERO_EXPOSURE, type Exposure, type Shock } from "@/lib/stocks/scenario";
@@ -102,52 +102,20 @@ function Scenario({ code, setCode }: { code: string; setCode: (c: string) => voi
 }
 
 function Linkage({ code, setCode }: { code: string; setCode: (c: string) => void }) {
-  const [rels, setRels] = useLocal<Rel[]>("aqta.intel.rels", []);
-  const [draft, setDraft] = useState<{ from: string; to: string; kind: Kind; w: number }>({ from: "", to: "", kind: "pelanggan", w: 20 });
-  const [shock, setShock] = useState(-20);
   const [snaps, setSnaps] = useState<Snapshot[]>([]);
   useEffect(() => { fetch("/api/stocks/ownership", { cache: "no-store" }).then((r) => r.json()).then((j: { snaps?: Snapshot[] }) => setSnaps(j.snaps ?? [])).catch(() => {}); }, []);
-  const impacts = useMemo(() => (code.length === 4 ? propagate(rels, code, shock) : []), [rels, code, shock]);
   const shared = useMemo(() => (snaps.length && code.length === 4 ? sharedOwners(snaps[snaps.length - 1], code) : []), [snaps, code]);
-  const ok = /^[A-Z]{4}$/.test(draft.from) && /^[A-Z]{4}$/.test(draft.to) && draft.from !== draft.to && draft.w > 0 && draft.w <= 100;
   return (
-    <div className="space-y-3">
-      <Panel title="Lintas emiten: pelanggan dan pemasok" meta={`${rels.length} hubungan`}>
-        <div className="space-y-3 p-4">
-          <p className="text-[12.5px] text-fg-dim">Tidak ada sumber terstruktur gratis untuk rantai pasok, jadi hubungan ini Anda isi dari laporan tahunan (bagian pelanggan utama dan pemasok utama). Disimpan di browser ini. Setelah ada hubungan, guncangan satu emiten dirambatkan ke yang terkait.</p>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <label className="block"><span className="mb-1 block text-[11.5px] text-fg-dim">Dari (kode)</span><input aria-label="Dari kode" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) })} className={`${NUM_INPUT} uppercase`} /></label>
-            <label className="block"><span className="mb-1 block text-[11.5px] text-fg-dim">Ke (kode)</span><input aria-label="Ke kode" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) })} className={`${NUM_INPUT} uppercase`} /></label>
-            <label className="block"><span className="mb-1 block text-[11.5px] text-fg-dim">Jenis</span><select aria-label="Jenis hubungan" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as Kind })} className={NUM_INPUT}><option value="pelanggan">Dari = pelanggan Ke</option><option value="pemasok">Dari = pemasok Ke</option></select></label>
-            <Num label="Bobot (%)" value={draft.w} step={5} onChange={(n) => setDraft({ ...draft, w: n })} hint={draft.kind === "pelanggan" ? "% pendapatan Ke dari Dari" : "% biaya Ke dari Dari"} />
-            <div className="flex items-end"><button type="button" disabled={!ok} onClick={() => { setRels([...rels.filter((r) => !(r.from === draft.from && r.to === draft.to && r.kind === draft.kind)), { from: draft.from, to: draft.to, kind: draft.kind, w: draft.w / 100 }]); setDraft({ ...draft, from: "", to: "" }); }} className="h-9 rounded-lg bg-tick px-3 text-[12.5px] font-semibold text-canvas disabled:opacity-40">Tambah</button></div>
-          </div>
-          {rels.length > 0 && (
-            <ul className="flex flex-wrap gap-2 text-[12px]">
-              {rels.map((r, i) => <li key={i} className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1"><span className="font-mono">{r.from}</span><span className="text-fg-faint">{r.kind === "pelanggan" ? "pelanggan dari" : "pemasok bagi"}</span><span className="font-mono">{r.to}</span><span className="text-fg-faint">{Math.round(r.w * 100)}%</span><button type="button" aria-label={`Hapus ${r.from} ${r.to}`} onClick={() => setRels(rels.filter((_, j) => j !== i))} className="text-fg-faint hover:text-down">×</button></li>)}
-            </ul>
-          )}
-        </div>
-      </Panel>
-      <Panel title="Perambatan guncangan" meta="sampai 3 lompatan">
-        <div className="space-y-3 p-4">
-          <div className="flex flex-wrap items-end gap-3"><CodePicker value={code} onChange={setCode} label="Emiten yang terkena guncangan" /><div className="w-40"><Num label="Perubahan pendapatan (%)" value={shock} step={5} onChange={setShock} /></div></div>
-          {code.length !== 4 ? <Notice>Pilih kode emiten.</Notice> : rels.length === 0 ? <Notice>Tambah minimal satu hubungan di atas.</Notice> : impacts.length === 0 ? <Notice>{code} belum punya hubungan keluar. Tambahkan dengan {code} di kolom “Dari”.</Notice> : (
-            <table className="w-full text-[12.5px]"><thead className="text-left text-fg-faint"><tr><th className="py-1 font-normal">Emiten</th><th className="font-normal">Lompatan</th><th className="font-normal">Jalur</th><th className="text-right font-normal">Perkiraan efek</th></tr></thead>
-              <tbody>{impacts.map((i) => <tr key={i.code} className="border-t border-line"><td className="py-1 font-semibold">{i.code}</td><td>{i.hops}</td><td className="font-mono text-[11.5px] text-fg-dim">{i.via}</td><td className={`text-right font-mono ${toneCls(i.pct)}`}>{i.pct >= 0 ? "+" : ""}{i.pct.toFixed(1)}%</td></tr>)}</tbody></table>
-          )}
-          <p className="text-[11.5px] text-fg-faint">Efek = guncangan × bobot di tiap hubungan; hubungan pemasok membalik arah. Pada jalur ganda diambil yang terbesar. Ini hitungan pertama kasar, bukan ramalan laba.</p>
-        </div>
-      </Panel>
-      <Panel title="Kandidat afiliasi dari kepemilikan (KSEI ≥1%)" meta={snaps.length ? `per ${snaps[snaps.length - 1].date}` : "belum ada laporan"}>
-        <div className="p-4 text-[12.5px]">
-          {!snaps.length ? <Notice>Belum ada laporan kepemilikan di server. Unggah di tab Struktur pemilik.</Notice> : code.length !== 4 ? <Notice>Pilih kode emiten di atas.</Notice> : shared.length === 0 ? <p className="text-fg-dim">Tidak ada emiten lain dengan pemilik korporasi atau perorangan yang sama (≥10%).</p> : (
-            <ul className="space-y-1">{shared.map((s) => <li key={`${s.code}${s.owner}`} className="flex flex-wrap items-center gap-2"><b>{s.code}</b><span className="text-fg-dim">{s.owner}: {s.pctA.toFixed(1)}% di {code}, {s.pctB.toFixed(1)}% di {s.code}</span><button type="button" onClick={() => setDraft({ from: code, to: s.code, kind: "pelanggan", w: 20 })} className="text-tick hover:underline">pakai sebagai hubungan</button></li>)}</ul>
-          )}
-          <p className="mt-2 text-[11.5px] text-fg-faint">Pemilik sama belum tentu berarti transaksi antar perusahaan. Periksa laporan tahunan sebelum memakainya sebagai hubungan.</p>
-        </div>
-      </Panel>
-    </div>
+    <Panel title="Lintas emiten: pemilik yang sama" meta={snaps.length ? `per ${snaps[snaps.length - 1].date}` : "belum ada laporan"}>
+      <div className="space-y-3 p-4 text-[12.5px]">
+        <p className="text-fg-dim">Menampilkan emiten lain yang punya pemegang saham besar yang sama (laporan kepemilikan resmi, ≥1%). Ini hitungan dari data kepemilikan, bukan data rantai pasok.</p>
+        <CodePicker value={code} onChange={setCode} label="Emiten" />
+        {!snaps.length ? <Notice>Laporan kepemilikan belum tersedia saat ini.</Notice> : code.length !== 4 ? <Notice>Pilih kode emiten.</Notice> : shared.length === 0 ? <p className="text-fg-dim">Tidak ada emiten lain dengan pemilik korporasi atau perorangan yang sama (≥10%).</p> : (
+          <ul className="space-y-1">{shared.map((s) => <li key={`${s.code}${s.owner}`} className="flex flex-wrap items-center gap-2"><b>{s.code}</b><span className="text-fg-dim">{s.owner}: {s.pctA.toFixed(1)}% di {code}, {s.pctB.toFixed(1)}% di {s.code}</span></li>)}</ul>
+        )}
+        <p className="text-[11.5px] text-fg-faint">Pemilik sama belum tentu berarti transaksi antar perusahaan. Periksa laporan tahunan sebelum menyimpulkan keterkaitan bisnis.</p>
+      </div>
+    </Panel>
   );
 }
 

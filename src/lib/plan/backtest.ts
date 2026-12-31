@@ -8,7 +8,7 @@
 import { buildPlan, type Bar, type Rounder } from "./engine";
 
 export interface Trade { entryT: number; exitT: number; retPct: number; exit: "stop" | "target" | "waktu"; riskPct: number }
-export interface SetStats { n: number; hitPct: number | null; avgPct: number | null; profitFactor: number | null; baselinePct: number | null; edgePct: number | null; /** galat baku rata-rata hasil (poin %) */ sePct: number | null }
+export interface SetStats { n: number; hitPct: number | null; avgPct: number | null; profitFactor: number | null; baselinePct: number | null; edgePct: number | null; /** galat baku rata-rata hasil (poin %), dikelompokkan per pekan masuk karena transaksi lintas saham pada pekan yang sama berkorelasi */ sePct: number | null; /** jumlah pekan masuk berbeda */ weeks: number }
 export interface BacktestOpts { round?: Rounder; fee?: number; maxHold?: number; step?: number; warmup?: number }
 
 /** Simulasi satu aset. Mengembalikan transaksi dan rata-rata hasil 'masuk acak' tiap hari (pembanding) untuk periode yang sama. */
@@ -46,14 +46,24 @@ export function walkForward(bars: Bar[], o: BacktestOpts = {}): { trades: Trade[
 export function statsOf(trades: Trade[], baseline: { t: number; ret: number }[]): SetStats {
   const n = trades.length;
   const bl = baseline.length ? (baseline.reduce((s, x) => s + x.ret, 0) / baseline.length) * 100 : null;
-  if (!n) return { n: 0, hitPct: null, avgPct: null, profitFactor: null, baselinePct: bl, edgePct: null, sePct: null };
+  if (!n) return { n: 0, hitPct: null, avgPct: null, profitFactor: null, baselinePct: bl, edgePct: null, sePct: null, weeks: 0 };
   const avg = trades.reduce((s, x) => s + x.retPct, 0) / n;
-  const sd = n > 1 ? Math.sqrt(trades.reduce((s, x) => s + (x.retPct - avg) ** 2, 0) / (n - 1)) : null;
+  // Galat baku berkelompok (cluster-robust): jumlah selisih terhadap rata-rata dijumlahkan per pekan masuk, lalu dikuadratkan.
+  // Transaksi di pekan yang sama (banyak saham sekaligus) bergerak bersama, jadi bukan pengamatan bebas.
+  const wk = new Map<number, number>();
+  for (const x of trades) { const g = Math.floor(x.entryT / (7 * 86400)); wk.set(g, (wk.get(g) ?? 0) + (x.retPct - avg)); }
+  const G = wk.size;
+  const naive = n > 1 ? Math.sqrt(trades.reduce((s, x) => s + (x.retPct - avg) ** 2, 0) / (n - 1)) / Math.sqrt(n) : null;
+  // Dengan kurang dari 2 pekan, galat berkelompok tidak terdefinisi: pakai galat biasa (vonis tetap ditahan oleh syarat minimal pekan).
+  const se = G > 1 ? (Math.sqrt([...wk.values()].reduce((s, v) => s + v * v, 0)) / n) * Math.sqrt(G / (G - 1)) : naive;
   const gain = trades.filter((x) => x.retPct > 0).reduce((s, x) => s + x.retPct, 0);
   const loss = -trades.filter((x) => x.retPct < 0).reduce((s, x) => s + x.retPct, 0);
-  return { n, hitPct: (trades.filter((x) => x.retPct > 0).length / n) * 100, avgPct: avg, profitFactor: loss > 0 ? gain / loss : null, baselinePct: bl, edgePct: bl == null ? null : avg - bl, sePct: sd == null ? null : sd / Math.sqrt(n) };
+  return { n, hitPct: (trades.filter((x) => x.retPct > 0).length / n) * 100, avgPct: avg, profitFactor: loss > 0 ? gain / loss : null, baselinePct: bl, edgePct: bl == null ? null : avg - bl, sePct: se, weeks: G };
 }
 
+/** Ambang bukti: selisih harus lebih dari 1,96 galat baku (sekitar 95% dua arah), dan transaksi harus tersebar di cukup pekan. */
+export const Z_PROOF = 1.96;
+export const MIN_WEEKS = 8;
 export type Verdict = "terbukti" | "belum-terbukti" | "data-kurang";
 export interface BacktestSummary {
   assets: number; split: number; train: SetStats; test: SetStats; verdict: Verdict; headline: string;
@@ -68,8 +78,9 @@ export function summarize(runs: { trades: Trade[]; baseline: { t: number; ret: n
   const test = statsOf(tr.filter((t) => t.entryT >= split), bl.filter((b) => b.t >= split));
   let verdict: Verdict, headline: string;
   if (test.n < 30) { verdict = "data-kurang"; headline = `Baru ${test.n} transaksi pada data uji terpisah, belum cukup untuk menyimpulkan (minimal 30).`; }
-  else if ((test.edgePct ?? -1) > (test.sePct ?? Infinity) && (test.avgPct ?? -1) > 0 && (test.profitFactor ?? 0) >= 1.2 && (train.edgePct ?? -1) > 0) {
-    verdict = "terbukti"; headline = "Pada data uji terpisah, sinyal beli dari grafik menghasilkan rata-rata lebih baik daripada masuk tanpa sinyal, setelah biaya, dengan selisih lebih besar dari ketidakpastian statistiknya.";
+  else if (test.weeks < MIN_WEEKS) { verdict = "data-kurang"; headline = `Transaksi pada data uji hanya tersebar di ${test.weeks} pekan (minimal ${MIN_WEEKS}); transaksi di pekan yang sama bergerak bersama sehingga belum cukup untuk menyimpulkan.`; }
+  else if ((test.edgePct ?? -1) > Z_PROOF * (test.sePct ?? Infinity) && (test.avgPct ?? -1) > 0 && (test.profitFactor ?? 0) >= 1.2 && (train.edgePct ?? -1) > 0) {
+    verdict = "terbukti"; headline = "Pada data uji terpisah, sinyal beli dari grafik menghasilkan rata-rata lebih baik daripada masuk tanpa sinyal, setelah biaya, dengan selisih melebihi 1,96 kali ketidakpastian statistiknya.";
   } else { verdict = "belum-terbukti"; headline = "Pada data uji terpisah, sinyal beli dari grafik belum terbukti mengalahkan masuk tanpa sinyal setelah biaya. Gunakan sebagai bahan pertimbangan, bukan alasan tunggal."; }
   return { assets: runs.length, split, train, test, verdict, headline };
 }

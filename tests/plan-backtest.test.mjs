@@ -35,3 +35,30 @@ test("summarize: data kurang bila transaksi sedikit", () => {
   assert.ok(["data-kurang", "belum-terbukti", "terbukti"].includes(s.verdict));
   if (s.test.n < 30) assert.equal(s.verdict, "data-kurang");
 });
+
+const DAY = 86400;
+function runsWith(mu, s, weeksApart = 7, nTr = 100) {
+  // 100 transaksi, satu per pekan, hasil bergantian mu±s; pembanding 0% tiap hari
+  const trades = Array.from({ length: nTr }, (_, j) => ({ entryT: j * weeksApart * DAY, exitT: j * weeksApart * DAY + DAY, retPct: mu + (j % 2 ? s : -s), exit: "waktu", riskPct: 3 }));
+  const baseline = Array.from({ length: nTr * weeksApart }, (_, d) => ({ t: d * DAY, ret: 0 }));
+  return [{ trades, baseline }];
+}
+test("vonis 'terbukti' butuh selisih > 1,96 galat baku (z=1,6 tidak cukup, z=2,4 cukup)", () => {
+  const lo = summarize(runsWith(1.0, 4)); // z sekitar 1,6 pada n uji = 40
+  const hi = summarize(runsWith(1.5, 4)); // z sekitar 2,4
+  assert.equal(lo.verdict, "belum-terbukti", `z=${lo.test.edgePct / lo.test.sePct}`);
+  assert.equal(hi.verdict, "terbukti", `z=${hi.test.edgePct / hi.test.sePct}`);
+});
+test("galat baku berkelompok: 40 transaksi di satu pekan lebih tidak pasti daripada 40 transaksi di 40 pekan", () => {
+  const mk = (sameWeek) => Array.from({ length: 40 }, (_, j) => ({ entryT: (sameWeek ? Math.floor(j / 10) : j) * 7 * DAY, exitT: 1, retPct: 1 + ((sameWeek ? Math.floor(j / 10) : j) % 2 ? 3 : -3), exit: "waktu", riskPct: 3 }));
+  const spread = statsOf(mk(false), []), packed = statsOf(mk(true), []);
+  assert.ok(packed.weeks === 4 && spread.weeks === 40);
+  assert.ok(packed.sePct > spread.sePct, `packed=${packed.sePct} spread=${spread.sePct}`);
+});
+test("vonis data-kurang bila transaksi uji hanya tersebar di kurang dari 8 pekan", () => {
+  const trades = Array.from({ length: 60 }, (_, j) => ({ entryT: (400 + (j % 4)) * DAY, exitT: 1, retPct: 5, exit: "waktu", riskPct: 3 }));
+  const early = Array.from({ length: 30 }, (_, j) => ({ entryT: j * 7 * DAY, exitT: 1, retPct: 5, exit: "waktu", riskPct: 3 }));
+  const baseline = Array.from({ length: 700 }, (_, d) => ({ t: d * DAY, ret: 0 }));
+  const r = summarize([{ trades: [...early, ...trades], baseline }]);
+  assert.equal(r.verdict, "data-kurang");
+});

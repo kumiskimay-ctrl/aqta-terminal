@@ -51,6 +51,7 @@ export function PlanBacktest({ market }: { market: "stock" | "crypto" }) {
             <p className="text-[11.5px] leading-relaxed text-fg-faint">
               Diuji pada {data.universe.length} {market === "crypto" ? "koin" : "saham"} besar ({data.universe.join(", ")}), sekitar {data.bars} hari tiap aset. Hanya komponen grafik yang diuji, karena fundamental, arus dana, dan derivatif tidak punya riwayat harian. Setiap rencana dihitung hanya dari data sampai hari itu, masuk di harga buka hari berikutnya, stop dianggap kena lebih dulu bila bersamaan dengan target, ditahan maksimal 20 hari, dan biaya 0,5% per transaksi sudah dikurangkan. "Tanpa sinyal" adalah rata-rata masuk di hari mana pun dengan aturan keluar waktu yang sama.
             </p>
+            <p className="text-[11.5px] leading-relaxed text-fg-faint">Kolom ± adalah ketidakpastian hasil rata-rata. Transaksi di pekan yang sama dihitung sebagai satu kelompok karena saham sering bergerak bersamaan. Label "terbukti" butuh selisih lebih dari 1,96 kali ketidakpastian itu.</p>
           </>
         )}
       </div>

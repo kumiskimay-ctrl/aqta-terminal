@@ -9,7 +9,7 @@ const usd = (n: number | null) => (n == null ? "-" : n >= 1 ? `$${n.toLocaleStri
 export async function MarketPreview() {
   const m = await peek<MarketRow[]>(MARKETS_KEY).catch(() => null);
   if (!m || Date.now() - m.at > 60 * 60_000) return null; // data lebih dari satu jam tidak ditampilkan
-  const rows = m.value.filter((r) => r.rank != null).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)).slice(0, 8);
+  const rows = m.value.filter((r) => r.rank != null && !/^(USDT|USDC|DAI|USDE|FDUSD|TUSD|USDS|PYUSD)$/i.test(r.symbol) && /^[A-Za-z0-9]{2,8}$/.test(r.symbol)).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)).slice(0, 8);
   if (rows.length < 4) return null;
   const mins = Math.max(1, Math.round((Date.now() - m.at) / 60_000));
   return (

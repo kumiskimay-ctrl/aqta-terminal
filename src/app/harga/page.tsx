@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Bitcoin, Check, Globe, Landmark } from "lucide-react";
+import { Bitcoin, Check, Globe, Landmark, ShieldCheck, BadgeCheck, CalendarOff, Quote } from "lucide-react";
 import { Contact } from "@/components/legal/Contact";
 import { LogoFull } from "@/components/Logo";
 import { MarketPreview } from "@/components/MarketPreview";
 import { REFUND_POLICY } from "@/lib/contact";
+import { TOOLS_TOTAL } from "@/lib/loginCatalog";
+import { FOUNDER, TESTIMONIALS } from "@/lib/testimonials";
 import { PLANS } from "@/server/billing";
 
 export const dynamic = "force-dynamic";
@@ -69,9 +71,38 @@ export default function HargaPage() {
         <a href="#paket" className="relative mt-6 inline-block rounded-full bg-tick px-7 py-3 text-[15px] font-bold text-canvas shadow-[0_10px_40px_rgba(0,230,138,0.35)] transition hover:-translate-y-0.5">
           Mulai dari {rp(MONTHLY)}
         </a>
+        <dl className="relative mx-auto mt-10 grid max-w-2xl grid-cols-3 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-panel/60 backdrop-blur">
+          {[[`${TOOLS_TOTAL}`, "alat riset"], ["2", "pasar: crypto dan saham IDX"], ["0", "tagihan otomatis"]].map(([v, l]) => (
+            <div key={l} className="px-3 py-4">
+              <dt className="text-3xl font-extrabold tabular-nums tracking-tight text-fg sm:text-4xl">{v}</dt>
+              <dd className="mt-1 text-[12px] leading-snug">{l}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <MarketPreview />
+
+      <section aria-label="Prinsip AQUANT CORE">
+        <h2 className="text-center text-2xl font-bold text-fg">Dibuat supaya kamu tidak ditipu angka</h2>
+        <p className="mt-1 text-center">Tiga janji yang kami pegang di setiap halaman.</p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {[
+            [ShieldCheck, "Data pasar nyata", "Tidak ada data karangan atau angka tebakan yang disajikan seolah-olah fakta. Bila data belum tersedia, kami bilang belum tersedia."],
+            [BadgeCheck, "Jujur soal bukti", "Sinyal yang belum terbukti diberi label belum terbukti, lengkap dengan batas dan ukuran sampelnya. Tidak ada janji untung."],
+            [CalendarOff, "Bayar sekali per paket", "Tidak ada tagihan otomatis. Paket habis, akses berhenti, dan kamu yang memutuskan perpanjang atau tidak."],
+          ].map(([Icon, title, text]) => {
+            const I = Icon as typeof ShieldCheck;
+            return (
+              <div key={title as string} className="rounded-3xl border border-line bg-panel/70 p-6">
+                <span className="grid size-11 place-items-center rounded-2xl bg-tick/10 text-tick"><I size={22} aria-hidden /></span>
+                <h3 className="mt-4 text-[16px] font-bold text-fg">{title as string}</h3>
+                <p className="mt-1.5 leading-relaxed">{text as string}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <section id="fitur">
         <h2 className="text-center text-2xl font-bold text-fg">Dua pasar, dipisah rapi</h2>
@@ -112,6 +143,28 @@ export default function HargaPage() {
         </p>
       </section>
 
+
+      <section aria-label="Cerita pembuat dan testimoni" className="flex flex-col gap-5">
+        <figure className="relative overflow-hidden rounded-3xl border border-tick/30 bg-gradient-to-br from-tick/10 via-panel to-panel p-7 sm:p-10">
+          <Quote aria-hidden size={56} className="absolute right-6 top-6 text-tick/15" />
+          <blockquote className="relative max-w-3xl text-xl font-semibold leading-snug text-fg sm:text-2xl">{FOUNDER.quote}</blockquote>
+          <figcaption className="relative mt-5 flex items-center gap-3">
+            <span aria-hidden className="grid size-11 place-items-center rounded-full bg-tick text-[15px] font-extrabold text-canvas">{FOUNDER.name.split(" ").slice(0, 1).map((w) => w[0]).join("")}{FOUNDER.name.split(" ").slice(-1)[0][0]}</span>
+            <span><b className="block text-fg">{FOUNDER.name}</b><span className="text-[12.5px]">{FOUNDER.role}</span></span>
+          </figcaption>
+        </figure>
+        {TESTIMONIALS.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-3">
+            {TESTIMONIALS.map((t) => (
+              <figure key={t.name + t.quote} className="flex flex-col rounded-3xl border border-line bg-panel/70 p-6">
+                <blockquote className="text-[15px] leading-relaxed text-fg">“{t.quote}”</blockquote>
+                <figcaption className="mt-auto pt-4"><b className="block text-fg">{t.name}</b><span className="text-[12.5px]">{t.role}</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section id="paket" className="scroll-mt-6">
         <h2 className="text-center text-2xl font-bold text-fg">Pilih paketmu</h2>
         <p className="mt-1 text-center">Satu langganan sudah termasuk Crypto dan Saham. Makin lama, makin murah.</p>
@@ -141,6 +194,24 @@ export default function HargaPage() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+
+      <section aria-label="Pertanyaan umum">
+        <h2 className="text-center text-2xl font-bold text-fg">Pertanyaan yang sering muncul</h2>
+        <div className="mx-auto mt-5 flex max-w-3xl flex-col gap-2">
+          {[
+            ["Apakah ini saran investasi?", "Bukan. AQUANT CORE adalah alat riset: data, chart, dan analisis untuk membantu kamu membaca pasar. Keputusan dan risikonya tetap di tanganmu."],
+            ["Apakah saya perlu menghubungkan akun bursa?", "Tidak. Tidak ada API key dan tidak ada order sungguhan. Paper trading memakai saldo virtual."],
+            ["Apakah akan ditagih otomatis tiap bulan?", "Tidak. Kamu membayar per paket 1, 3, atau 6 bulan. Setelah habis, tidak ada tagihan lanjutan."],
+            ["Bagaimana kalau saya tidak cocok?", "Lihat kebijakan pengembalian dana di bawah, atau hubungi kontak yang tertera."],
+          ].map(([q, a]) => (
+            <details key={q} className="group rounded-2xl border border-line bg-panel/70 px-5 py-4 open:border-tick/40">
+              <summary className="cursor-pointer list-none font-semibold text-fg marker:hidden [&::-webkit-details-marker]:hidden"><span className="flex items-center justify-between gap-3">{q}<span aria-hidden className="text-tick transition group-open:rotate-45">+</span></span></summary>
+              <p className="mt-2 leading-relaxed">{a}</p>
+            </details>
+          ))}
         </div>
       </section>
 

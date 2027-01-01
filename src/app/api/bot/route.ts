@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { sessionUser } from "@/server/auth";
+import { isAdmin } from "@/server/users";
 import type { Summary } from "@/server/bot/report";
+import type { LabRow } from "@/server/bot/lab";
 
 /** Halaman simulasi bot latihan untuk pengguna yang login (langganan dijaga proxy). Hanya baca. */
 export const dynamic = "force-dynamic";
@@ -37,9 +39,21 @@ ${row("Bot dengan rem", b.ret, b.maxDd, b.trades)}${row("Bot tanpa rem", free.re
 <p class="muted">${n(b.days)} hari data lama, biaya sudah dihitung. "Bot tanpa rem" hanya pembanding, tidak dijalankan.</p>`;
 }
 
+/** Rincian strategi hanya untuk admin; pengguna lain hanya melihat jumlah yang lulus. */
+function laboratory(raw: string | null, admin: boolean) {
+  if (!raw) return `<p class="muted">Pengujian strategi belum dijalankan.</p>`;
+  const j = JSON.parse(raw) as { at: number; done: boolean; total: number; rows: LabRow[] };
+  const tested = j.rows.filter((r) => !r.error).length, passed = j.rows.filter((r) => r.passed).length;
+  const head = `<p class="note">${j.done ? "" : "Sedang berjalan. "}<b>${passed} dari ${tested}</b> strategi yang teruji lulus syarat ketat (${day(j.at)}).${passed ? "" : " Belum ada yang layak dipakai uang asli."}</p>`;
+  if (!admin) return head;
+  const num = (v: number | undefined) => (v === undefined ? "-" : n(v));
+  return `${head}<div class="scroll"><table><tr><th>Strategi</th><th>Aset</th><th>Vonis</th><th>Sharpe</th><th>Per tahun</th><th>Turun</th><th>Catatan</th></tr>${j.rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.coin)}</td><td class="${r.passed ? "up" : "down"}">${r.error ? "gagal diuji" : r.passed ? "LULUS" : "gugur"}</td><td>${num(r.sharpe)}</td><td>${r.cagr === undefined ? "-" : pct(r.cagr)}</td><td>${r.mdd === undefined ? "-" : pct(-Math.abs(r.mdd))}</td><td>${esc(r.error ?? [...r.failed, r.note].filter(Boolean).join(", "))}</td></tr>`).join("")}</table></div>`;
+}
+
 export async function GET(req: Request) {
-  if (!(await sessionUser(req))) return new Response("Silakan login.", { status: 401 });
-  const [stateRaw, ledgerRaw, test] = await Promise.all([read("state.json"), read("ledger.jsonl"), read("backtest.json")]);
+  const user = await sessionUser(req);
+  if (!user) return new Response("Silakan login.", { status: 401 });
+  const [stateRaw, ledgerRaw, test, labRaw] = await Promise.all([read("state.json"), read("ledger.jsonl"), read("backtest.json"), read("lab.json")]);
   const s = stateRaw ? JSON.parse(stateRaw) : null;
   const fills = (ledgerRaw ?? "").trim().split("\n").filter(Boolean).slice(-30).reverse().map((l) => JSON.parse(l));
   const positions = Object.entries((s?.positions ?? {}) as Record<string, { qty: number; entry: number; stop: number }>);
@@ -59,7 +73,7 @@ svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);
 .brake{stroke:var(--up);background:var(--up)}.free{stroke:var(--warn);background:var(--warn)}.hold{stroke:#6aa8ff;background:#6aa8ff}
 .axis{display:flex;justify-content:space-between;font-size:12px}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 14px;font-size:13px}i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}`;
   return new Response(
-    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bot latihan</title><style>${css}</style><main><a href="/">&larr; Kembali</a><h1>Bot latihan</h1><p class="note"><b>Simulasi dengan uang bohongan, bukan saran beli atau jual.</b> Aturannya masih diuji dan belum terbukti menguntungkan. Hasil masa lalu tidak menjamin hasil nanti.</p>${now}<h2>Uji data lama</h2>${history(test)}</main></html>`,
+    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bot latihan</title><style>${css}</style><main><a href="/">&larr; Kembali</a><h1>Bot latihan</h1><p class="note"><b>Simulasi dengan uang bohongan, bukan saran beli atau jual.</b> Aturannya masih diuji dan belum terbukti menguntungkan. Hasil masa lalu tidak menjamin hasil nanti.</p>${now}<h2>Laboratorium strategi</h2>${laboratory(labRaw, isAdmin(user))}<h2>Uji data lama</h2>${history(test)}</main></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
   );
 }

@@ -3,6 +3,7 @@
 //   ... bot/worker.mjs backtest | status | reset
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { DEFAULT_CONFIG as C, closeAll, initialState, step, warmup } from "@/server/bot/engine";
 import { replay } from "@/server/bot/report";
 import { spotHistory } from "@/server/quant/data";
@@ -72,6 +73,22 @@ async function backtestText() {
   return `Koin ${COINS.join(", ")} | ${r.days} hari | ${r.trades} transaksi tertutup\nBot             : hasil ${pct(r.ret)}, turun terdalam ${pct(r.maxDd)}, menang ${pct(r.winRate)}${r.killed ? `, BERHENTI (${r.killed})` : ""}\nBeli lalu diam  : hasil ${pct(r.buyHold)}, turun terdalam ${pct(r.buyHoldDd)}`;
 }
 
+// laboratorium diulang tiap 7 hari (besoknya bila belum tuntas), di proses terpisah agar bot tidak tertahan
+let labRunning = false;
+function lab() {
+  if (labRunning) return;
+  const file = path.join(DIR, "lab.json");
+  if (existsSync(file)) {
+    const j = JSON.parse(readFileSync(file, "utf8"));
+    const complete = j.done && j.rows.some((r) => !r.error);
+    if (Date.now() - j.at < (complete ? 7 : 1) * DAY) return;
+  }
+  labRunning = true;
+  spawn(process.execPath, ["--import", "./tests/_register.mjs", "bot/lab.mjs"], { stdio: "inherit" })
+    .on("error", (e) => console.log("Laboratorium gagal:", e.message))
+    .on("close", () => { labRunning = false; });
+}
+
 const cmd = process.argv[2];
 const pct = (v) => (v === null ? "-" : `${(v * 100).toFixed(1)}%`);
 if (cmd === "status") console.log(JSON.stringify(load(), null, 2));
@@ -88,6 +105,7 @@ else {
     try {
       await emergency();
       if (minute % 15 === 0) await tick();
+      if (minute % 60 === 0) lab();
     } catch (e) { console.log("Gagal:", e.message); }
     await new Promise((r) => setTimeout(r, 60_000));
   }

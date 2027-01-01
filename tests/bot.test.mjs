@@ -79,3 +79,12 @@ test("closeAll: menutup posisi tanpa menunggu bar baru", async () => {
   assert.equal(Object.keys(r.state.positions).length, 0);
   assert.equal(r.state.lastT, a.state.lastT);
 });
+
+test("laboratorium: lulus hanya bila semua syarat terpenuhi", async () => {
+  const { judge, recentSharpe } = await import("@/server/bot/lab");
+  const good = { spec: { name: "x" }, verdict: { level: "bukti-kuat" }, dsr: { dsr: 0.99 }, pbo: { pbo: 0.2 }, ablation: [{ name: "Biaya ×2", sharpe: 0.4 }], oosSeries: { r: Array.from({ length: 800 }, (_, i) => (i % 2 ? 0.01 : -0.005)) }, oos: {}, buyHold: {} };
+  assert.equal(judge(good, "BTC").passed, true);
+  for (const bad of [{ verdict: { level: "bukti-lemah" } }, { dsr: { dsr: null } }, { pbo: null }, { ablation: [] }, { oosSeries: { r: good.oosSeries.r.map((v) => -v) } }])
+    assert.equal(judge({ ...good, ...bad }, "BTC").passed, false);
+  assert.equal(recentSharpe([0.1, 0.2]), 0);
+});

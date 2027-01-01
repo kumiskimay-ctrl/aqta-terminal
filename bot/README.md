@@ -7,5 +7,7 @@ Uang bohongan. Tidak ada API key, tidak bisa mengirim order sungguhan.
     docker compose exec bot touch /data/STOP     # tombol darurat
     docker compose exec bot rm /data/STOP        # lanjut lagi
 
+Pantau (khusus admin): https://aquantcore.com/api/admin/bot
+
 Keterbatasan: harga spot dipakai sebagai acuan futures; biaya menahan posisi adalah asumsi 0,03% per hari;
 keputusan sekali sehari; stop diperiksa per bar harian; tidak ada order book atau pengisian sebagian.

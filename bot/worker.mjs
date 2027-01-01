@@ -64,15 +64,23 @@ async function tick() {
   }
 }
 
+async function backtestText() {
+  const r = replay(await history(), C);
+  return `Koin ${COINS.join(", ")} | ${r.days} hari | ${r.trades} transaksi tertutup\nBot             : hasil ${pct(r.ret)}, turun terdalam ${pct(r.maxDd)}, menang ${pct(r.winRate)}${r.killed ? `, BERHENTI (${r.killed})` : ""}\nBeli lalu diam  : hasil ${pct(r.buyHold)}, turun terdalam ${pct(r.buyHoldDd)}`;
+}
+
 const cmd = process.argv[2];
 const pct = (v) => (v === null ? "-" : `${(v * 100).toFixed(1)}%`);
 if (cmd === "status") console.log(JSON.stringify(load(), null, 2));
 else if (cmd === "reset") { for (const f of [STATE, LEDGER]) if (existsSync(f)) renameSync(f, `${f}.${Date.now()}.bak`); rmSync(STOP, { force: true }); console.log("Modal latihan diulang dari awal."); }
-else if (cmd === "backtest") {
-  const r = replay(await history(), C);
-  console.log(`Koin ${COINS.join(", ")} | ${r.days} hari | ${r.trades} transaksi tertutup\nBot             : hasil ${pct(r.ret)}, turun terdalam ${pct(r.maxDd)}, menang ${pct(r.winRate)}${r.killed ? `, BERHENTI (${r.killed})` : ""}\nBeli lalu diam  : hasil ${pct(r.buyHold)}, turun terdalam ${pct(r.buyHoldDd)}`);
-} else {
+else if (cmd === "backtest") console.log(await backtestText());
+else {
   await notify(`[PAPER] bot latihan menyala: ${COINS.join(", ")}`);
+  try {
+    const text = await backtestText();
+    writeFileSync(path.join(DIR, "backtest.txt"), text);
+    await notify(`Uji data lama\n${text}`);
+  } catch (e) { console.log("Uji data lama gagal:", e.message); }
   for (let minute = 0; ; minute++) {
     try {
       await emergency();

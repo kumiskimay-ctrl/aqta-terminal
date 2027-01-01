@@ -7,6 +7,14 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000" # hanya lokal; publik lewat Caddy
+    volumes:
+      # hanya baca, untuk halaman /api/admin/bot
+      - type: volume
+        source: bot_data
+        target: /botdata
+        read_only: true
+        volume:
+          nocopy: true
   # Bot latihan (uang bohongan). Hanya jalan bila diminta: docker compose --profile bot up -d --build bot
   bot:
     profiles: ["bot"]

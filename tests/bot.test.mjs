@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { DEFAULT_CONFIG as C, sanitizeControl } from "@/server/bot/config";
 import { decide } from "@/server/bot/strategy";
-import { applyFill, initialState, recordEquity, trail, trigger, useTimeframe } from "@/server/bot/portfolio";
+import { applyFill, initialState, markAll, recordEquity, sizeOrder, track, trail, trigger, useTimeframe } from "@/server/bot/portfolio";
 import { renderPage } from "@/server/bot/view";
-import { closeAll, closePosition, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
+import { closeAll, closePosition, decideCycle, guard, PaperBroker, rebalance } from "@/server/bot/engine";
+import { align, benchmarks, FAMILIES, judgeRow, testFamily, testRotation } from "@/server/bot/research";
 import { replay } from "@/server/bot/report";
 import { CONFIRM, liveGate } from "@/server/bot/gate";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
@@ -87,15 +88,16 @@ test("uji data lama: jalan dan tidak mengintip masa depan", async () => {
 });
 
 test("kunci uang asli: tertutup bila satu syarat saja gagal", () => {
-  const ok = { mode: "live", confirm: CONFIRM, hasKeys: true, keyNoWithdraw: "1", canTrade: true, paperDays: 100, paperTrades: 40, paperReturn: 0.05, paperKilled: false, backtestRecent: 0.1 };
+  const research = { mean: 0.0005, sd: 0.01, checks: [{ id: "cost2x", label: "uji", ok: true }] };
+  const ok = { mode: "live", confirm: CONFIRM, hasKeys: true, keyNoWithdraw: "1", opsTested: "1", canTrade: true, universe: "majors", paperDays: 100, paperTrades: 40, paperReturn: 0.05, paperKilled: false, paperMaxDd: 0.08, maxDrawdown: 0.15, paperDowntime: 0.01, research };
   assert.equal(liveGate(ok).open, true);
-  for (const bad of [{ mode: "paper" }, { confirm: "" }, { hasKeys: false }, { keyNoWithdraw: "" }, { canTrade: false }, { paperDays: 10 }, { paperTrades: 3 }, { paperReturn: -0.01 }, { paperKilled: true }, { backtestRecent: null }])
+  for (const bad of [{ mode: "paper" }, { confirm: "" }, { hasKeys: false }, { keyNoWithdraw: "" }, { canTrade: false }, { paperDays: 10 }, { paperTrades: 3 }, { paperReturn: -0.01 }, { paperKilled: true }, { research: null }, { research: { ...research, checks: [{ id: "x", label: "x", ok: false }] } }, { opsTested: "" }, { universe: "all" }, { paperMaxDd: 0.2 }, { paperDowntime: 0.2 }, { research: { ...research, mean: 0.01, sd: 0.001 } }])
     assert.equal(liveGate({ ...ok, ...bad }).open, false);
 });
 
 test("pengaturan dari halaman dibatasi", () => {
   const c = sanitizeControl({ capital: 1e12, riskPerTrade: 0.9, maxDrawdown: "abc", dailyLossLimit: -1 });
-  assert.equal(c.riskPerTrade, 0.02);
+  assert.equal(c.riskPerTrade, 0.01);
   assert.equal(c.capital, 1_000_000);
   assert.equal(c.maxDrawdown, 0.15);
   assert.equal(c.dailyLossLimit, 0.03);
@@ -258,4 +260,64 @@ test("lilin 1 jam: tiap lilin diputuskan, tanpa batas jumlah transaksi; tidak me
   assert.equal(a.days, 20);
   // titik terakhir `a` di tengah hari, jadi dibandingkan sampai hari penuh sebelumnya
   assert.deepEqual(b.equity.slice(0, a.equity.length - 1), a.equity.slice(0, -1));
+});
+
+test("uji data lama: order diisi pada harga buka lilin berikutnya; biaya dobel dan terlambat tidak lebih murah", async () => {
+  const data = series((i) => 100 * 1.004 ** i, 320);
+  const base = await replay({ BTC: data }), dear = await replay({ BTC: data }, undefined, { stress: 2 }), late = await replay({ BTC: data }, undefined, { delay: 1 });
+  assert.ok(base.trades > 0 && dear.fees > base.fees);
+  assert.equal(late.daily.length, base.daily.length);
+});
+
+test("risiko: porsi membengkak dirapikan; likuiditas membatasi ukuran; transaksi dihitung sekali per posisi", async () => {
+  const { s, fills, ctx } = paper();
+  s.positions.BTC = { qty: 2, entry: 100, stop: 1, target: 0, high: 100, mark: 100, partial: true, openedAt: 0 };
+  s.cash = 800;
+  await rebalance(s, ctx, 1);
+  assert.equal(fills.length, 0);
+  s.positions.BTC.mark = 250; markAll(s);
+  await rebalance(s, ctx, 2);
+  assert.equal(fills.at(-1).reason, "rapikan porsi");
+  assert.ok(s.positions.BTC.qty * 250 <= s.equity * C.maxPosition * 1.01);
+  assert.equal(s.closed, 0);
+  await closeAll(s, ctx, 3, "x");
+  assert.equal(s.closed, 1);
+  const d = { coin: "ETH", action: "LONG", why: "uji", rank: 0, atr: 4, price: 100, liq: 2000 };
+  const o = sizeOrder(initialState(1000, 0), C, d, { regime: "naik", pStress: 0, scale: 1 });
+  assert.ok(o.qty * o.price <= 20 + 1e-9);
+});
+
+test("latihan: waktu mati dan penurunan tercatat; ganti daftar koin mengulang hitungan", () => {
+  const s = initialState(1000, 0);
+  useTimeframe(s, "1h", 1000, "majors");
+  track(s, 61_000); track(s, 3_661_000);
+  assert.equal(s.down, 3_600_000);
+  s.equity = 900; track(s, 3_662_000);
+  assert.ok(Math.abs(s.maxDd - 0.1) < 1e-9);
+  useTimeframe(s, "1h", 4_000_000, "all");
+  assert.deepEqual([s.down, s.maxDd, s.tfSince], [0, 0, 4_000_000]);
+});
+
+test("riset: sinyal tidak mengintip; semua keluarga jalan; strategi acak tidak diloloskan", () => {
+  const g = rng(21).gauss;
+  const walk = (seed) => { let px = 100 + seed; return Array.from({ length: 900 }, (_, i) => { const o = px; px *= Math.exp(0.03 * g()); return { t: (i + 1) * 86_400_000, o, h: Math.max(o, px) * 1.01, l: Math.min(o, px) * 0.99, c: px, v: 1e6, tb: 1e6 * (0.47 + 0.06 * Math.abs(Math.sin(i))) }; }); };
+  const pair = align(walk(1), walk(2));
+  const cut = { t: pair.t.slice(0, 700), btc: pair.btc.slice(0, 700), eth: pair.eth.slice(0, 700) };
+  for (const f of FAMILIES) for (const v of f.variants) {
+    const full = v.targets(pair, 1), part = v.targets(cut, 1);
+    part.forEach((tg, k) => tg && assert.deepEqual(full[k].slice(0, 700), tg, `${f.name} ${v.id}`));
+  }
+  const trials = [], pending = FAMILIES.map((f) => testFamily(f, "1d", pair, 1, () => {}, trials)).filter(Boolean);
+  assert.equal(pending.length, FAMILIES.length);
+  assert.ok(pending.every((p) => !judgeRow(p, trials).passed));
+  assert.ok(benchmarks("1d", pair, pending).cash.ret === 0);
+});
+
+test("riset: rotasi memakai koin yang kemudian dihapus bursa, dan menandai bila riwayatnya tidak ada", () => {
+  const g = rng(31).gauss;
+  const walk = (n) => { let px = 50; return Array.from({ length: n }, (_, i) => { const o = px; px *= Math.exp(0.002 + 0.04 * g()); return { t: (i + 1) * 86_400_000, o, h: Math.max(o, px), l: Math.min(o, px), c: px, v: 1e6, tb: 5e5 }; }); };
+  const alive = Object.fromEntries(["BTC", "AA", "BB", "CC", "DD", "EE"].map((k) => [k, walk(700)]));
+  assert.ok(testRotation(alive, () => {}, []).note.startsWith("BIAS"));
+  const withDead = { ...alive, ...Object.fromEntries(["F1", "F2", "F3", "F4", "F5"].map((k) => [k, walk(450)])) };
+  assert.ok(testRotation(withDead, () => {}, []).note.includes("5 di antaranya"));
 });

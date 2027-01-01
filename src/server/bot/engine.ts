@@ -13,11 +13,12 @@ export interface Broker {
 }
 
 export class PaperBroker implements Broker {
-  cfg: Config;
-  constructor(cfg: Config) { this.cfg = cfg; }
+  cfg: Config; stress: number;
+  constructor(cfg: Config, stress = 1) { this.cfg = cfg; this.stress = stress; } // stress 2 = biaya dobel, keputusan tetap sama
   async execute(_s: State, o: Order, t: number): Promise<Fill> {
-    const price = o.price * (o.side === "buy" ? 1 + this.cfg.slippage : 1 - this.cfg.slippage);
-    return { t, coin: o.coin, side: o.side, qty: o.qty, price, fee: o.qty * price * this.cfg.feeRate, reason: o.reason };
+    const slip = this.cfg.slippage * this.stress;
+    const price = o.price * (o.side === "buy" ? 1 + slip : 1 - slip);
+    return { t, coin: o.coin, side: o.side, qty: o.qty, price, fee: o.qty * price * this.cfg.feeRate * this.stress, reason: o.reason };
   }
   async protect() {}
 }
@@ -33,8 +34,8 @@ async function send(s: State, ctx: Ctx, order: Order, t: number): Promise<Fill |
   if (!raw) return null;
   const fill = applyFill(s, raw);
   s.pending = null;
+  ctx.save(); // saldo disimpan dulu: bila proses mati di sini, transaksinya tidak diulang
   ctx.log(fill);
-  ctx.save();
   return fill;
 }
 
@@ -75,7 +76,18 @@ export async function guard(s: State, ctx: Ctx, prices: Record<string, { o: numb
   }
   markAll(s);
   if (checkBrakes(s, ctx.cfg, day)) await closeAll(s, ctx, t, s.killed!);
+  else await rebalance(s, ctx, t);
   ctx.save();
+}
+
+/** Porsi satu koin yang membengkak karena harganya naik dikembalikan ke batas. */
+export async function rebalance(s: State, ctx: Ctx, t: number) {
+  for (const [coin, p] of Object.entries(s.positions)) {
+    const value = Math.abs(p.qty) * p.mark, limit = s.equity * ctx.cfg.maxPosition;
+    if (value <= limit * 1.2 || value - limit < ctx.cfg.minNotional) continue;
+    await closePosition(s, ctx, coin, p.mark, t, "rapikan porsi", (value - limit) / value);
+    if (s.positions[coin] && !s.pending) await ctx.broker.protect(s, coin, ctx.save);
+  }
 }
 
 /** Keputusan sekali sehari sesudah bar tutup. `open` = boleh membuka posisi baru. */

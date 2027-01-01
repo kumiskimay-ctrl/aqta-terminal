@@ -12,7 +12,7 @@ import type { Config } from "./config";
 export interface Bar { t: number; o: number; h: number; l: number; c: number; v: number; tb: number }
 export type Regime = "naik" | "datar" | "turun";
 export type Action = "LONG" | "SHORT" | "HOLD" | "WAIT" | "EXIT";
-export interface Decision { coin: string; action: Action; why: string; rank: number; atr: number; price: number }
+export interface Decision { coin: string; action: Action; why: string; rank: number; atr: number; price: number; liq?: number }
 export interface Market { regime: Regime; pStress: number; scale: number }
 
 export const MIN_BARS = 130;
@@ -41,7 +41,7 @@ export function readMarket(btc: Bar[]): Market {
   if (pStress === undefined) {
     const fit = fitHmm2(logReturns(c.slice(Math.max(0, end - 501), end)).filter((v) => Number.isFinite(v)));
     pStress = fit?.supported ? fit.pStressNow : 0;
-    if (hmmCache.size > 50) hmmCache.clear();
+    if (hmmCache.size > 20_000) hmmCache.clear(); // uji ulang varian memakai hasil yang sama
     hmmCache.set(key, pStress);
   }
   return { regime, pStress, scale: stressScale(pStress) };
@@ -89,11 +89,13 @@ export function decide(data: Record<string, Bar[]>, t: number, cfg: Config, held
     const pos = order.indexOf(x.coin);
     const strength = order.length < 3 ? 0 : pos < third ? 1 : pos >= order.length - third ? -1 : 0;
     const bars = data[x.coin];
-    const base = { coin: x.coin, atr: atr(bars, cfg.atrWindow), price: bars[bars.length - 1].c, rank: x.ret28 };
+    const base = { coin: x.coin, atr: atr(bars, cfg.atrWindow), price: bars[bars.length - 1].c, rank: x.ret28, liq: mean(bars.slice(-30).map((b) => b.v)) };
     const h = held[x.coin] ?? 0;
     if (h > 0) return x.trend < 0 || market.regime === "turun" ? { ...base, action: "EXIT", why: x.trend < 0 ? "tren berbalik" : "pasar turun" } : { ...base, action: "HOLD", why: "tren masih utuh" };
     if (h < 0) return x.trend > 0 || market.regime === "naik" ? { ...base, action: "EXIT", why: "tren berbalik" } : { ...base, action: "HOLD", why: "tren masih utuh" };
-    if (market.regime !== "turun" && x.trend > 0 && (strength > 0 || x.flow > 0) && strength >= 0 && x.flow >= 0) return { ...base, action: "LONG", why: "tren naik terkonfirmasi" };
+    // kurang dari 3 koin: peringkat kekuatan tidak ada artinya, jadi tidak disyaratkan
+    const confirmed = order.length < 3 ? x.flow >= 0 : (strength > 0 || x.flow > 0) && strength >= 0 && x.flow >= 0;
+    if (market.regime !== "turun" && x.trend > 0 && confirmed) return { ...base, action: "LONG", why: "tren naik terkonfirmasi" };
     if (market.regime === "datar" && x.aboveSma && x.dip < -2 && x.trend >= 0) return { ...base, action: "LONG", why: "turun sesaat di tren naik" };
     if (cfg.allowShort && market.regime === "turun" && x.trend < 0 && (strength < 0 || x.flow < 0) && strength <= 0 && x.flow <= 0) return { ...base, action: "SHORT", why: "tren turun terkonfirmasi", rank: -x.ret28 };
     return { ...base, action: "WAIT", why: market.regime === "turun" ? "pasar turun, simpan uang" : "belum ada peluang jelas" };

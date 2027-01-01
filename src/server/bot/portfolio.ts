@@ -19,7 +19,9 @@ export interface State {
   /** riwayat saldo [waktu, nilai], satu titik per jam, untuk grafik */
   curve?: [number, number][];
   /** kecepatan yang sedang dipakai, dan titik awal penilaiannya (syarat uang asli dihitung dari sini) */
-  tf?: string; tfSince?: number; closedBase?: number; equityBase?: number;
+  tf?: string; tfSince?: number; closedBase?: number; equityBase?: number; universe?: string;
+  /** terakhir bot memeriksa akun, total waktu mati, puncak dan penurunan terdalam sejak penilaian dimulai */
+  seen?: number; down?: number; high?: number; maxDd?: number;
 }
 
 export const initialState = (capital: number, now: number): State => ({
@@ -39,9 +41,18 @@ export function recordEquity(s: State, t: number) {
 }
 
 /** Ganti kecepatan: hitungan latihan untuk syarat uang asli mulai lagi dari nol. */
-export function useTimeframe(s: State, tf: string, now: number) {
-  if (s.tf === tf) return;
+export function useTimeframe(s: State, tf: string, now: number, universe = "majors") {
+  if (s.tf === tf && (s.universe ?? "") === universe) return;
+  s.universe = universe; s.seen = now; s.down = 0; s.high = s.equity; s.maxDd = 0;
   s.tf = tf; s.tfSince = now; s.closedBase = s.closed; s.equityBase = s.equity; s.lastT = 0;
+}
+
+/** Catat waktu mati (lebih dari 5 menit tidak memeriksa) dan penurunan terdalam. */
+export function track(s: State, now: number) {
+  if (s.seen && now - s.seen > 5 * 60_000) s.down = (s.down ?? 0) + now - s.seen;
+  s.seen = now;
+  s.high = Math.max(s.high ?? s.equity, s.equity);
+  s.maxDd = Math.max(s.maxDd ?? 0, s.high > 0 ? 1 - s.equity / s.high : 0);
 }
 
 /** Catat hasil order. qty pada fill selalu positif; posisi long qty > 0, short qty < 0. */
@@ -56,8 +67,7 @@ export function applyFill(s: State, fill: Fill): Fill {
     const closedQty = Math.min(Math.abs(p.qty), fill.qty);
     out = { ...fill, pnl: Math.sign(p.qty) * closedQty * (fill.price - p.entry) - fill.fee };
     p.qty += signed;
-    s.closed += 1;
-    if (Math.abs(p.qty) * fill.price < 1e-6) delete s.positions[fill.coin];
+    if (Math.abs(p.qty) * fill.price < 1e-6) { delete s.positions[fill.coin]; s.closed += 1; } // dihitung satu kali per posisi selesai
     else p.mark = fill.price;
   } else {
     p.entry = (p.entry * Math.abs(p.qty) + fill.price * fill.qty) / (Math.abs(p.qty) + fill.qty);
@@ -114,7 +124,8 @@ export function sizeOrder(s: State, cfg: Config, d: Decision, market: Market): O
   const risk = base * cfg.riskPerTrade * drawdownScale(drawdown) * market.scale;
   const room = s.equity * (1 - cfg.cashReserve) - gross(s);
   const cashRoom = dir > 0 ? s.cash / (1 + cfg.feeRate + cfg.slippage) - s.equity * cfg.cashReserve : Infinity;
-  const value = Math.min((risk * d.price) / dist, base * cfg.maxPosition, room, cashRoom);
+  const liquid = d.liq === undefined ? Infinity : d.liq * cfg.maxParticipation;
+  const value = Math.min((risk * d.price) / dist, base * cfg.maxPosition, room, cashRoom, liquid);
   if (!(value >= cfg.minNotional)) return null;
   return { coin: d.coin, side: dir > 0 ? "buy" : "sell", qty: value / d.price, price: d.price, reason: d.why, opens: true, atr: d.atr };
 }

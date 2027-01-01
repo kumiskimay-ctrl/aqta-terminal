@@ -21,10 +21,12 @@ export async function syncLive(s: State, broker: TokoBroker, save: () => void, l
       return;
     }
   }
+  const filling = new Set<string>(); // stop yang sedang terisi sebagian: saldonya memang sedang berubah
   for (const [coin, p] of Object.entries(s.positions)) {
     if (!p.stopOrder) continue;
     // bursa menjawab "tidak ada": catatan stop dibuang, dipasang ulang di bawah
     const o = await broker.client.order(p.stopOrder.clientId).catch((e) => (e instanceof Rejected && e.status === 200 ? { status: 3, qty: 0, quote: 0 } : null));
+    if (o && o.status === 1) filling.add(coin);
     if (!o || ![2, 3, 5, 6].includes(o.status)) continue;
     delete p.stopOrder;
     if (o.qty > 0) add(coin, "sell", o.qty, o.quote, "stop di bursa");
@@ -33,7 +35,7 @@ export async function syncLive(s: State, broker: TokoBroker, save: () => void, l
   const { bal } = await broker.client.account();
   for (const [coin, p] of Object.entries(s.positions)) {
     const have = bal[coin]?.total ?? 0, r = broker.rules[coin];
-    if (have >= p.qty) continue;
+    if (have >= p.qty || filling.has(coin)) continue;
     // selisih kecil = potongan biaya dalam bentuk koin; selisih besar = ada yang di luar kendali bot
     if (have >= p.qty * 0.99) p.qty = floorStep(have, r?.stepSize ?? 0) || have;
     else s.killed = `saldo ${coin} tidak cocok dengan catatan, periksa bursa`;

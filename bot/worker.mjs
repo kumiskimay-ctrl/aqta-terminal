@@ -1,13 +1,13 @@
 // Pekerja bot 24/7. PAPER selalu jalan; uang asli hanya bila semua syarat di src/server/bot/gate.ts terpenuhi.
 //   node --import ./tests/_register.mjs bot/worker.mjs            jalan terus
-//   ... bot/worker.mjs backtest | status | reset | reset-live
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+//   ... bot/worker.mjs backtest | research | status | reset | reset-live
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { DEFAULT_CONTROL, sanitizeControl, TIMEFRAMES, toConfig } from "@/server/bot/config";
+import { DEFAULT_CONTROL, MAJORS, sanitizeControl, TIMEFRAMES, toConfig } from "@/server/bot/config";
 import { closeAll, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { liveGate } from "@/server/bot/gate";
-import { initialState, markAll, recordEquity, useTimeframe } from "@/server/bot/portfolio";
+import { initialState, markAll, recordEquity, track, useTimeframe } from "@/server/bot/portfolio";
 import { decide, MIN_BARS } from "@/server/bot/strategy";
 import { syncLive } from "@/server/bot/sync";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
@@ -40,19 +40,20 @@ async function notify(text) {
 const client = process.env.TOKO_API_KEY && process.env.TOKO_API_SECRET ? new TokoClient(process.env.TOKO_API_KEY, process.env.TOKO_API_SECRET) : null;
 let market = null; // { data, t, at, tf }
 let info = { market: null, decisions: [] };
-let gate = null, liveNote = "", lastScan = Date.now(), lastTf = "";
+let gate = null, liveNote = "", lastScan = Date.now(), lastKey = "", reportDay = null;
+const JOURNAL = file("decisions.jsonl");
 
-async function refreshMarket(tf, force) {
+async function refreshMarket(tf, universe, force) {
   const iv = TIMEFRAMES[tf].ms;
   // ambil ulang begitu lilin berikutnya seharusnya sudah tutup
-  if (!force && market?.tf === tf && Date.now() - market.at < 14 * 60_000 && Date.now() < market.t + 2 * iv + 5_000) return;
+  if (!force && market?.tf === tf && market.universe === universe && Date.now() - market.at < 14 * 60_000 && Date.now() < market.t + 2 * iv + 5_000) return;
   const held = ["state-paper.json", "state-live.json"].flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
-  const coins = [...new Set(["BTC", ...held, ...(await topCoins(30))])];
+  const coins = [...new Set([...MAJORS, ...held, ...(universe === "all" ? await topCoins(30) : [])])];
   const data = await fetchBars(coins, tf);
   if (!data.BTC || data.BTC.length < MIN_BARS) throw new Error("data BTC tidak tersedia");
   const t = data.BTC.at(-1).t;
   if (Date.now() - (t + iv) > Math.max(2 * iv, 30 * 60_000)) throw new Error("data harga basi, tidak mengambil keputusan");
-  market = { data, t, at: Date.now(), tf };
+  market = { data, t, at: Date.now(), tf, universe };
 }
 
 function makeCtx(name, cfg, broker, s) {
@@ -67,19 +68,29 @@ function makeCtx(name, cfg, broker, s) {
 }
 const bars = (prices) => Object.fromEntries(Object.entries(prices).map(([k, c]) => [k, { o: c, h: c, l: c, c }]));
 
+/** Catatan setiap keputusan (satu baris per lilin per akun). Berkas lama disimpan sekali. */
+function journal(mode, t, res, held) {
+  if (existsSync(JOURNAL) && statSync(JOURNAL).size > 5_000_000) renameSync(JOURNAL, `${JOURNAL}.1`);
+  appendFileSync(JOURNAL, JSON.stringify({ at: Date.now(), t, mode, ...res.market, decisions: res.decisions.map((d) => ({ coin: d.coin, action: d.action, why: d.why, price: d.price, held: held.includes(d.coin) })) }) + "\n");
+}
+
 /** Satu putaran untuk satu akun: jaga posisi, lalu keputusan harian. */
 async function run(name, s, ctx, prices, c, open, mkt) {
   const killedBefore = s.killed, now = Date.now();
   ctx.quote = prices;
-  useTimeframe(s, c.tf, now);
+  useTimeframe(s, c.tf, now, c.universe);
   if (mkt?.tf !== c.tf) mkt = null; // data kecepatan lama tidak dipakai memutuskan
   // buku atau saldo tidak bisa dipercaya: jangan menjual apa pun secara otomatis
   if (s.killed?.includes("periksa bursa") && !c.emergency) return ctx.save();
   if (c.emergency) for (const [k, p] of Object.entries(s.positions)) p.mark = prices[k] ?? p.mark;
   if (c.emergency) await closeAll(s, ctx, now, "tombol darurat");
   else await guard(s, ctx, bars(prices), now);
-  if (mkt && !c.emergency && !s.pending) await decideCycle(s, ctx, mkt.data, mkt.t, open && c.running);
+  if (mkt && !c.emergency && !s.pending) {
+    const res = await decideCycle(s, ctx, mkt.data, mkt.t, open && c.running);
+    if (res) journal(name, mkt.t, res, Object.keys(s.positions));
+  }
   recordEquity(s, now);
+  track(s, now);
   ctx.save();
   if (s.killed && !killedBefore) await notify(`[${name.toUpperCase()}] BOT BERHENTI: ${s.killed}`);
 }
@@ -107,13 +118,15 @@ async function live(prices, c) {
       if (!s && wanted && (account.bal.USDT?.free ?? 0) < c.capital) liveNote = "Saldo USDT di bursa kurang dari modal yang ditetapkan";
     } catch (e) { liveNote = `Bursa tidak bisa dihubungi: ${e.message}`; }
   }
-  const p = readJson(file("state-paper.json")), test = readJson(file("backtest.json"));
+  const p = readJson(file("state-paper.json")), research = readJson(file("research.json"));
+  const same = p?.tf === c.tf && p?.universe === c.universe, age = same ? Date.now() - p.tfSince : 0;
   gate = liveGate({
     mode: process.env.BOT_MODE, confirm: process.env.BOT_LIVE_CONFIRM, hasKeys: !!client, keyNoWithdraw: process.env.BOT_KEY_NO_WITHDRAW, canTrade,
-    // syarat dihitung hanya untuk kecepatan yang sedang dipakai
-    paperDays: p?.tf === c.tf ? (Date.now() - p.tfSince) / DAY : 0, paperTrades: p?.tf === c.tf ? p.closed - p.closedBase : 0,
-    paperReturn: p?.tf === c.tf ? p.equity / p.equityBase - 1 : 0, paperKilled: !!p?.killed,
-    backtestRecent: test?.tf === c.tf && test.brake?.days >= 365 ? test.brake.recent : null,
+    opsTested: process.env.BOT_OPS_TESTED, universe: c.universe, maxDrawdown: c.maxDrawdown,
+    // syarat dihitung hanya untuk kecepatan dan daftar koin yang sedang dipakai
+    paperDays: age / DAY, paperTrades: same ? p.closed - p.closedBase : 0, paperReturn: same ? p.equity / p.equityBase - 1 : 0,
+    paperKilled: !!p?.killed, paperMaxDd: same ? p.maxDd ?? 0 : 0, paperDowntime: age ? (p.down ?? 0) / age : 1,
+    research: research && Date.now() - research.at < 45 * DAY ? research.engine?.[c.tf] ?? null : null,
   });
   if (!broker || (!s && (!gate.open || liveNote))) return;
   if (!s) s = initialState(c.capital, Date.now());
@@ -136,8 +149,8 @@ async function tick(minute) {
   const c = control();
   const scan = c.scanAt > lastScan;
   if (scan) lastScan = c.scanAt;
-  try { await refreshMarket(c.tf, scan); } catch (e) { error = e.message; }
-  if (lastTf !== c.tf) { lastTf = c.tf; if (minute) backtest(c.tf); }
+  try { await refreshMarket(c.tf, c.universe, scan); } catch (e) { error = e.message; }
+  if (lastKey !== `${c.tf}:${c.universe}`) { lastKey = `${c.tf}:${c.universe}`; if (minute) jobs_(c); }
   const coins = new Set(["BTC"]);
   for (const f of ["state-paper.json", "state-live.json"]) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
   if (market?.tf === c.tf) for (const d of info.decisions) if (d.action === "LONG" || d.action === "SHORT") coins.add(d.coin);
@@ -158,23 +171,42 @@ async function tick(minute) {
     try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
   }
   if (error) console.log("Gagal:", error);
-  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error });
+  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error, reportDay });
+  await dailyReport();
 }
 
-// pekerjaan berat di proses terpisah agar penjagaan posisi tidak tertahan
-const jobs = new Set();
-function job(script, output, fresh, env = {}) {
-  if (jobs.has(script)) return;
+/** Ringkasan harian ke Telegram (bila diatur). */
+async function dailyReport() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (reportDay === today) return;
+  const s = readJson(file("state-paper.json"));
+  if (!s) return;
+  if (reportDay !== null) {
+    await notify(`[BOT] Ringkasan ${today}\nSaldo latihan: ${s.equity.toFixed(2)} USDT (${((s.equity / s.capital - 1) * 100).toFixed(2)}% sejak mulai)\nPosisi: ${Object.keys(s.positions).join(", ") || "tidak ada"}\nTransaksi selesai: ${s.closed}\nUang asli: ${gate?.open ? "terbuka" : "terkunci"}${s.killed ? `\nBERHENTI: ${s.killed}` : ""}`);
+  }
+  reportDay = today;
+}
+
+// pekerjaan berat di proses terpisah agar penjagaan posisi tidak tertahan; satu per satu agar memori cukup
+let busy = false;
+const due = (output, fresh) => {
   let j = null;
   try { j = readJson(file(output)); } catch { /* hitung ulang */ }
-  if (j && fresh(j, (Date.now() - j.at) / DAY)) return;
-  jobs.add(script);
-  spawn(process.execPath, ["--max-old-space-size=700", "--import", "./tests/_register.mjs", script], { stdio: "inherit", env: { ...process.env, ...env } })
-    .on("error", (e) => console.log(`${script} gagal:`, e.message))
-    .on("close", () => jobs.delete(script));
+  return !j || !fresh(j, (Date.now() - j.at) / DAY);
+};
+function jobs_(c) {
+  if (busy) return;
+  const next = [
+    ["bot/backtest.mjs", "backtest.json", (j, age) => j.version === 4 && j.tf === c.tf && j.universe === c.universe && age < 7],
+    ["bot/lab.mjs", "lab.json", (j, age) => age < (j.done && j.rows.some((r) => !r.error) ? 7 : 1)],
+    ["bot/research.mjs", "research.json", (j, age) => age < (j.done && Object.keys(j.engine).length === 4 ? 30 : 1)],
+  ].find(([, output, fresh]) => due(output, fresh));
+  if (!next) return;
+  busy = true;
+  spawn(process.execPath, ["--max-old-space-size=700", "--import", "./tests/_register.mjs", next[0]], { stdio: "inherit", env: { ...process.env, BOT_TF: c.tf, BOT_UNIVERSE: c.universe } })
+    .on("error", (e) => { busy = false; console.log(`${next[0]} gagal:`, e.message); })
+    .on("close", () => { busy = false; });
 }
-const backtest = (tf) => job("bot/backtest.mjs", "backtest.json", (j, age) => j.version === 3 && j.tf === tf && age < 7, { BOT_TF: tf });
-const lab = () => job("bot/lab.mjs", "lab.json", (j, age) => age < (j.done && j.rows.some((r) => !r.error) ? 7 : 1));
 
 const cmd = process.argv[2];
 if (cmd === "status") console.log(JSON.stringify({ paper: readJson(file("state-paper.json")), live: readJson(file("state-live.json")) }, null, 2));
@@ -183,18 +215,20 @@ else if (cmd === "reset" || cmd === "reset-live") {
   const s = readJson(file(`state-${name}.json`));
   if (name === "live" && s && (Object.keys(s.positions).length || s.pending)) console.log("Masih ada posisi atau order uang asli. Tutup dulu (tombol darurat).");
   else { for (const f of [`state-${name}.json`, `ledger-${name}.jsonl`]) if (existsSync(file(f))) renameSync(file(f), file(`${f}.${Date.now()}.bak`)); console.log(`Catatan ${name} diulang.`); }
-} else if (cmd === "backtest") { process.env.BOT_TF ||= control().tf; await import("./backtest.mjs"); }
+} else if (cmd === "backtest") { process.env.BOT_TF ||= control().tf; process.env.BOT_UNIVERSE ||= control().universe; await import("./backtest.mjs"); }
+else if (cmd === "research") await import("./research.mjs");
 else {
   await notify(`[BOT] menyala. Mode diminta: ${process.env.BOT_MODE === "live" ? "LIVE (terkunci sampai semua syarat lulus)" : "PAPER"}`);
+  try { reportDay = readJson(file("status.json"))?.reportDay ?? null; } catch { /* mulai baru */ }
   for (let minute = 0; ; minute++) {
     const start = Date.now();
+    // bila satu putaran macet, keluar agar Docker menyalakan ulang
+    const watchdog = setTimeout(() => { console.log("Bot macet lebih dari 10 menit, menyalakan ulang"); process.exit(1); }, 10 * 60_000);
     try {
       await tick(minute);
-      if (minute % 60 === 0) {
-        backtest(control().tf);
-        lab();
-      }
+      if (minute % 10 === 0) jobs_(control());
     } catch (e) { console.log("Gagal:", e.message); }
+    clearTimeout(watchdog);
     await new Promise((r) => setTimeout(r, Math.max(5_000, 60_000 - (Date.now() - start))));
   }
 }

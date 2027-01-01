@@ -3,10 +3,11 @@ import { DEFAULT_CONFIG, LIMITS, TIMEFRAMES, type Control, type Tf } from "./con
 import type { Position, State } from "./portfolio";
 import type { Summary } from "./report";
 import type { LabRow } from "./lab";
+import type { Bench, EngineVerdict, Row } from "./research";
 
 const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const n = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 2 });
-const pct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
+const pct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100 + 0).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 const day = (t: number) => new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const tone = (v: number) => (v > 0 ? "up" : v < 0 ? "down" : "");
 const card = (label: string, value: string, cls = "", note = "") => `<div class="card"><span>${label}</span><b class="${cls}">${value}</b>${note ? `<small>${note}</small>` : ""}</div>`;
@@ -29,7 +30,7 @@ function chart(b: Summary, free: Summary) {
 interface Compare { tf: string; days: number; ret: number; maxDd: number; trades: number; fees: number; killed: boolean }
 function history(raw: string | null, tf: string) {
   if (!raw) return `<p class="muted">Hasil uji belum tersedia.</p>`;
-  const j = JSON.parse(raw) as { tf: string; brake: Summary; free: Summary; compare: Compare[] };
+  const j = JSON.parse(raw) as { tf: string; universe: string; brake: Summary; free: Summary; compare: Compare[] };
   const { brake: b, free } = j;
   const row = (name: string, ret: number, dd: number, trades: number | string) => `<tr><td>${name}</td><td class="${tone(ret)}">${pct(ret)}</td><td>${pct(-dd)}</td><td>${trades}</td></tr>`;
   return `${j.tf === tf ? "" : `<p class="warn">Ini hasil untuk kecepatan ${speed(j.tf)}. Uji untuk ${speed(tf)} sedang disiapkan.</p>`}
@@ -40,7 +41,7 @@ ${b.killedAt ? `<p class="warn">Dalam uji ini, rem pengaman menghentikan bot pad
 ${chart(b, free)}
 <div class="scroll"><table><tr><th>Cara</th><th>Hasil</th><th>Turun terdalam</th><th>Transaksi</th></tr>
 ${row("Bot dengan rem", b.ret, b.maxDd, b.trades)}${row("Bot tanpa rem", free.ret, free.maxDd, free.trades)}${row("Beli BTC lalu diam", b.buyHold, b.buyHoldDd, "-")}</table></div>
-<p class="muted">${n(b.days)} hari data lama, biaya sudah dihitung. "Bot tanpa rem" hanya pembanding. Koin yang diuji adalah yang ramai saat ini, jadi hasilnya bisa terlalu bagus.</p>`;
+<p class="muted">${n(b.days)} hari data lama, biaya sudah dihitung. "Bot tanpa rem" hanya pembanding. ${j.universe === "all" ? "Koin yang diuji adalah yang ramai saat ini, jadi hasilnya bisa terlalu bagus." : "Koin yang diuji: BTC dan ETH."}</p>`;
 }
 
 /** Rincian strategi hanya untuk admin; pengguna lain hanya melihat jumlah yang lulus. */
@@ -54,6 +55,23 @@ function laboratory(raw: string | null, admin: boolean) {
   return `${head}<div class="scroll"><table><tr><th>Strategi</th><th>Aset</th><th>Vonis</th><th>Sharpe</th><th>Per tahun</th><th>Turun</th><th>Catatan</th></tr>${j.rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.coin)}</td><td class="${r.passed ? "up" : "down"}">${r.error ? "gagal diuji" : r.passed ? "LULUS" : "gugur"}</td><td>${num(r.sharpe)}</td><td>${r.cagr === undefined ? "-" : pct(r.cagr)}</td><td>${r.mdd === undefined ? "-" : pct(-Math.abs(r.mdd))}</td><td>${esc(r.error ?? [...r.failed, r.note].filter(Boolean).join(", "))}</td></tr>`).join("")}</table></div>`;
 }
 
+/** Riset keunggulan pada data asli, khusus admin. */
+function researchView(raw: string | null) {
+  if (!raw) return `<h2>Riset keunggulan</h2><p class="muted">Riset belum selesai dijalankan di server.</p>`;
+  const j = JSON.parse(raw) as { at: number; done: boolean; trials: number; engine: Record<string, EngineVerdict>; rows: Row[]; bench: Bench[]; notTested: string[][]; errors: string[] };
+  const order = (a: string, b: string) => TIMEFRAMES[a as Tf].ms - TIMEFRAMES[b as Tf].ms;
+  const passed = j.rows.filter((r) => r.passed).length;
+  const engine = Object.values(j.engine).sort((a, b) => order(a.tf, b.tf)).map((e) => `<tr><td>${speed(e.tf)}</td><td class="${e.passed ? "up" : "down"}">${e.passed ? "LULUS" : `gugur ${e.checks.filter((c) => !c.ok).length}/${e.checks.length}`}</td><td class="${tone(e.base.ret)}">${pct(e.base.ret)}</td><td>${pct(-e.base.maxDd)}</td><td>${n(e.roundTrips)}</td><td>${esc(e.checks.filter((c) => !c.ok).map((c) => c.label.replace("Uji: ", "")).join(", "))}</td></tr>`).join("");
+  const rows = [...j.rows].sort((a, b) => order(a.tf, b.tf)).map((r) => `<tr><td>${esc(r.family)}</td><td>${speed(r.tf)}</td><td class="${r.passed ? "up" : "down"}">${r.passed ? "LULUS" : "gugur"}</td><td class="${tone(r.oos.ret)}">${pct(r.oos.ret)}</td><td>${n(r.oos.sharpe)}</td><td>${pct(-r.oos.maxDd)}</td><td>${n(r.trades)}</td><td>${r.dsr === null ? "-" : n(r.dsr)}</td><td>${r.pbo === null ? "-" : n(r.pbo)}</td><td>${esc([...r.checks.filter((c) => !c.ok).map((c) => c.label), r.note].filter(Boolean).join(", "))}</td></tr>`).join("");
+  const bench = [...j.bench].sort((a, b) => order(a.tf, b.tf)).map((b) => `<tr><td>${speed(b.tf)}</td><td>${day(b.from)} – ${day(b.to)}</td>${[b.btc, b.eth, b.half, b.cash, b.combined].map((s) => `<td class="${tone(s?.ret ?? 0)}">${s ? pct(s.ret) : "-"}</td>`).join("")}</tr>`).join("");
+  const hypo = [...new Map(j.rows.map((r) => [r.family, r])).values()].map((r) => `<li><b>${esc(r.family)}</b>: ${esc(r.hypothesis)} Gagal bila: ${esc(r.fails)}</li>`).join("");
+  return `<h2>Riset keunggulan</h2><p class="note">${j.done ? "" : "Sedang berjalan. "}${n(j.trials)} percobaan dicatat, <b>${passed} dari ${j.rows.length}</b> strategi lulus (${day(j.at)}). Angka sudah memakai biaya dobel. Tidak ada strategi yang dipakai otomatis.</p>
+<h2>Mesin yang dipakai bot</h2><div class="scroll"><table><tr><th>Tiap</th><th>Vonis</th><th>Hasil</th><th>Turun</th><th>Transaksi</th><th>Yang gagal</th></tr>${engine}</table></div>
+<h2>Kandidat strategi</h2><div class="scroll"><table><tr><th>Strategi</th><th>Tiap</th><th>Vonis</th><th>Hasil</th><th>Sharpe</th><th>Turun</th><th>Transaksi</th><th>DSR</th><th>PBO</th><th>Alasan</th></tr>${rows}</table></div>
+<h2>Pembanding</h2><div class="scroll"><table><tr><th>Tiap</th><th>Rentang</th><th>Beli BTC</th><th>Beli ETH</th><th>Separuh-separuh</th><th>Diam (uang tunai)</th><th>Gabungan strategi</th></tr>${bench}</table></div>
+<ul class="muted small">${hypo}${j.notTested.map(([a, b]) => `<li><b>${esc(a)}</b>: tidak diuji, ${esc(b)}.</li>`).join("")}</ul>${j.errors.length ? `<p class="warn">${esc(j.errors.join("; "))}</p>` : ""}`;
+}
+
 /** Tombol dan pengaturan, khusus admin. Uang asli TIDAK bisa dinyalakan dari sini (hanya dari server). */
 export function panel(c: Control) {
   const field = (name: keyof typeof LIMITS, label: string, value: number, factor: number, step: string) =>
@@ -61,7 +79,8 @@ export function panel(c: Control) {
   return `<h2>Pengaturan</h2><form method="post" action="/api/bot"><input type="hidden" name="tab" value="atur">
 <div class="cards">${field("capital", "Modal (USDT)", c.capital, 1, "1")}${field("riskPerTrade", "Rugi maks per transaksi (%)", c.riskPerTrade, 100, "0.1")}${field("dailyLossLimit", "Batas rugi harian (%)", c.dailyLossLimit, 100, "0.5")}${field("maxDrawdown", "Berhenti bila turun (%)", c.maxDrawdown, 100, "1")}</div>
 <label style="margin-top:12px">Kecepatan keputusan (jumlah transaksi tidak dibatasi)<select name="tf">${Object.entries(TIMEFRAMES).map(([k, v]) => `<option value="${k}"${k === c.tf ? " selected" : ""}>Tiap ${v.label}</option>`).join("")}</select></label>
-<p class="muted small">Makin sering berarti makin banyak biaya. Mengganti kecepatan mengulang hitungan 90 hari latihan.</p>
+<label style="margin-top:12px">Koin yang ditradingkan<select name="universe"><option value="majors"${c.universe === "majors" ? " selected" : ""}>BTC dan ETH</option><option value="all"${c.universe === "all" ? " selected" : ""}>Koin teramai (hanya latihan, belum teruji)</option></select></label>
+<p class="muted small">Makin sering berarti makin banyak biaya. Mengganti kecepatan atau daftar koin mengulang hitungan 90 hari latihan.</p>
 <label class="check"><input type="checkbox" name="compounding" ${c.compounding ? "checked" : ""}> Keuntungan ikut diputar</label>
 <div class="actions"><button name="action" value="save">Simpan pengaturan</button></div>
 <p class="muted">Perubahan berlaku dalam sekitar 1 menit. Modal latihan baru berlaku setelah diulang.</p></form>
@@ -86,7 +105,7 @@ export interface Fill { t: number; coin: string; side: string; price: number; fe
 export interface Status { at: number; scannedAt?: number; scanned?: number; market: { regime: string; pStress: number } | null; decisions: { coin: string; action: string; why: string }[] }
 export interface PageData {
   admin: boolean; tab: Tab; control: Control; state: State | null; live: State | null; fills: Fill[];
-  status: string | null; test: string | null; lab: string | null; liveRaw: string | null; now: number;
+  status: string | null; test: string | null; lab: string | null; liveRaw: string | null; now: number; research?: string | null;
 }
 
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${n(Math.abs(v))}`;
@@ -134,7 +153,7 @@ ${spark(s.curve ?? [])}
 <div class="gauge" style="--v:${gauge}"><div><b>${pct(loss).replace("+", "")}</b><small>dari ${pct(limit).replace("+", "")}</small></div></div>
 <p class="muted small">${st ? `${st.scanned ?? 0} koin dipindai pukul ${clock(st.scannedAt ?? st.at)}. Keputusan baru tiap lilin ${speed(d.control.tf)} tutup, posisi dijaga tiap menit. Jumlah transaksi tidak dibatasi.` : "Belum ada pemindaian."}</p>
 ${d.admin ? `<div class="actions">${d.control.running ? button("pause", "Jeda") : button("resume", "Aktifkan", "primary")}${button("scan", "Pindai sekarang", "primary")}</div>` : ""}</section></div>
-<h2>Posisi aktif <span class="count">${positions.length} / ${DEFAULT_CONFIG.maxPositions}</span></h2>
+<h2>Posisi aktif <span class="count">${positions.length} / ${d.control.universe === "majors" ? 2 : DEFAULT_CONFIG.maxPositions}</span></h2>
 <div class="panel">${positions.length ? positions.map(([k, p]) => position(k, p)).join("") : `<div class="empty">Tidak ada posisi. Bot menunggu arah yang jelas.</div>`}</div>
 ${d.admin && picks.length ? `<h2>Sinyal teratas <span class="count">khusus admin</span></h2><div class="panel">${picks.map((p) => `<div class="row line"><b>${esc(p.coin)}</b><em class="tag ${p.action === "LONG" ? "up" : p.action === "EXIT" || p.action === "SHORT" ? "down" : ""}">${esc(p.action)}</em><span class="muted small">${esc(p.why)}</span></div>`).join("")}</div>` : ""}`;
 }
@@ -176,7 +195,7 @@ export function renderPage(d: PageData) {
   const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
   const tab = tabs.some(([k]) => k === d.tab) ? d.tab : "ringkasan";
   const body = tab === "riwayat" ? records(d)
-    : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test, d.control.tf)}`
+    : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) + researchView(d.research ?? null) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test, d.control.tf)}`
     : tab === "atur" ? panel(d.control)
     : summary(d);
   // hanya ringkasan yang menyegarkan diri, agar isian pengaturan tidak hilang

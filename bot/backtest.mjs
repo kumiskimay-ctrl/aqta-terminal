@@ -1,17 +1,18 @@
 // Uji data lama untuk mesin yang sama dengan bot: kecepatan yang dipakai, lalu perbandingan dengan kecepatan lain.
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DEFAULT_CONFIG as C, isTf, TIMEFRAMES } from "@/server/bot/config";
+import { DEFAULT_CONFIG as C, isTf, MAJORS, TIMEFRAMES } from "@/server/bot/config";
 import { replay } from "@/server/bot/report";
 import { fetchBars, topCoins } from "./market.mjs";
 
 const DIR = process.env.BOT_DATA || "bot-data";
 mkdirSync(DIR, { recursive: true });
 const tf = isTf(process.env.BOT_TF) ? process.env.BOT_TF : "1h";
-const coins = [...new Set(["BTC", ...(await topCoins(30))])];
+const universe = process.env.BOT_UNIVERSE === "all" ? "all" : "majors";
+const coins = universe === "all" ? [...new Set([...MAJORS, ...(await topCoins(30))])] : MAJORS;
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 const out = path.join(DIR, "backtest.json");
-const result = { version: 3, tf, at: Date.now(), coins: 0, brake: null, free: null, compare: [] };
+const result = { version: 4, universe, tf, at: Date.now(), coins: 0, brake: null, free: null, compare: [] };
 const save = () => { writeFileSync(out + ".tmp", JSON.stringify(result)); renameSync(out + ".tmp", out); };
 const report = (name, s) => {
   console.log(`[uji ${name}] ${s.days} hari, ${s.trades} transaksi. Bot ${pct(s.ret)} (turun ${pct(s.maxDd)}, biaya ${pct(s.fees)}). Beli BTC ${pct(s.buyHold)}.`);

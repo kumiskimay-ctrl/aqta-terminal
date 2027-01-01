@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const c: Control = await readControl();
   if (action === "save") {
     Object.assign(c, sanitizeControl({
-      ...c, capital: f.get("capital"), tf: f.get("tf"), compounding: f.get("compounding") !== null,
+      ...c, capital: f.get("capital"), tf: f.get("tf"), universe: f.get("universe"), compounding: f.get("compounding") !== null,
       riskPerTrade: Number(f.get("riskPerTrade")) / 100, dailyLossLimit: Number(f.get("dailyLossLimit")) / 100, maxDrawdown: Number(f.get("maxDrawdown")) / 100,
     }));
   } else if (action === "pause" || action === "resume") c.running = action === "resume";
@@ -47,14 +47,14 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const user = await sessionUser(req);
   if (!user) return new Response("Silakan login.", { status: 401 });
-  const [stateRaw, ledgerRaw, testRaw, lab, status, liveRaw, control] = await Promise.all([read("state-paper.json"), read("ledger-paper.jsonl"), read("backtest.json"), read("lab.json"), read("status.json"), read("state-live.json"), readControl()]);
+  const [stateRaw, ledgerRaw, testRaw, lab, status, liveRaw, control, research] = await Promise.all([read("state-paper.json"), read("ledger-paper.jsonl"), read("backtest.json"), read("lab.json"), read("status.json"), read("state-live.json"), readControl(), read("research.json")]);
   const admin = isAdmin(user);
   const html = renderPage({
     admin, control, tab: tabOf(new URL(req.url).searchParams.get("tab")), now: Date.now(),
     state: stateRaw ? JSON.parse(stateRaw) : null, live: liveRaw ? JSON.parse(liveRaw) : null,
     fills: (ledgerRaw ?? "").trim().split("\n").filter(Boolean).slice(-600).reverse().map((l) => JSON.parse(l)),
-    status, lab, liveRaw: admin ? liveRaw : null,
-    test: testRaw && (JSON.parse(testRaw) as { version?: number }).version === 3 ? testRaw : null,
+    status, lab, liveRaw: admin ? liveRaw : null, research: admin ? research : null,
+    test: testRaw && (JSON.parse(testRaw) as { version?: number }).version === 4 ? testRaw : null,
   });
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

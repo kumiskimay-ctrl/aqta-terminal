@@ -19,13 +19,14 @@ export interface Config {
   slippage: number;
   fundingPerDay: number;    // hanya posisi short
   minNotional: number;
+  maxParticipation: number; // nilai order maksimal sebagai porsi volume rata-rata satu lilin
 }
 export const DEFAULT_CONFIG: Config = {
   capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, allowShort: false,
   universe: 15, maxPositions: 5, maxPosition: 0.25, cashReserve: 0.1, lookbacks: [7, 21, 84], atrWindow: 14,
-  stopAtr: 2.5, takeProfitR: 2, trailAtr: 3, feeRate: 0.0025, slippage: 0.001, fundingPerDay: 0.0003, minNotional: 10,
+  stopAtr: 2.5, takeProfitR: 2, trailAtr: 3, feeRate: 0.0025, slippage: 0.001, fundingPerDay: 0.0003, minNotional: 10, maxParticipation: 0.01,
 };
-export const LIMITS = { capital: [50, 1_000_000], riskPerTrade: [0.001, 0.02], maxDrawdown: [0.05, 0.3], dailyLossLimit: [0.01, 0.1] } as const;
+export const LIMITS = { capital: [50, 1_000_000], riskPerTrade: [0.001, 0.01], maxDrawdown: [0.05, 0.15], dailyLossLimit: [0.01, 0.03] } as const;
 
 /** Kecepatan keputusan = panjang lilin. testDays 0 = seluruh riwayat. */
 export const TIMEFRAMES = {
@@ -36,6 +37,10 @@ export const TIMEFRAMES = {
 } as const;
 export type Tf = keyof typeof TIMEFRAMES;
 export const isTf = (v: unknown): v is Tf => typeof v === "string" && Object.hasOwn(TIMEFRAMES, v);
+
+/** Koin yang boleh ditradingkan. BTC+ETH = dasar yang bisa diuji tanpa bias penyintas. */
+export const MAJORS = ["BTC", "ETH"];
+export type Universe = "majors" | "all";
 
 /** Pengaturan yang boleh diubah pemilik dari halaman bot. */
 export interface Control {
@@ -49,8 +54,9 @@ export interface Control {
   resetAt: number;         // ulang modal latihan
   scanAt: number;          // minta pindai ulang pasar sekarang
   tf: Tf;                  // jumlah transaksi tidak dibatasi; ini seberapa sering diputuskan
+  universe: Universe;      // "all" hanya untuk latihan
 }
-export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h" };
+export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h", universe: "majors" };
 
 export function sanitizeControl(raw: unknown): Control {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -59,7 +65,7 @@ export function sanitizeControl(raw: unknown): Control {
     return Number.isFinite(v) && v > 0 ? Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)) : DEFAULT_CONTROL[k];
   };
   return {
-    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf,
+    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf, universe: r.universe === "all" ? "all" : "majors",
     capital: num("capital"), riskPerTrade: num("riskPerTrade"), maxDrawdown: num("maxDrawdown"), dailyLossLimit: num("dailyLossLimit"),
   };
 }

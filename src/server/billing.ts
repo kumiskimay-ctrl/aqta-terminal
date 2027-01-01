@@ -10,6 +10,9 @@ import { isAdmin } from "./users";
 const DAY = 86_400_000;
 
 export const paywallOn = () => process.env.PAYWALL === "1";
+/** Akun yang selalu boleh masuk tanpa membayar. Hanya email persis dari env FREE_EMAILS (koma), bukan dari data pengguna. */
+export const isFree = (email: string | null | undefined): boolean =>
+  !!email && (process.env.FREE_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
 /** Harga ditentukan server; klien hanya mengirim id paket. */
 export const PLANS = [
   { id: "1b", label: "1 bulan", days: 30, price: 50_000 },
@@ -47,7 +50,7 @@ const inflight = new Map<string, Promise<number>>();
 
 /** "unknown" = status bayar tidak bisa dipastikan (Redis gagal dan belum pernah dicek di instance ini). Jangan dianggap aktif. */
 export async function accessState(email: string): Promise<"yes" | "no" | "unknown"> {
-  if (isAdmin(email)) return "yes";
+  if (isAdmin(email) || isFree(email)) return "yes";
   const k = email.toLowerCase();
   const now = Date.now();
   const hit = cache.get(k);

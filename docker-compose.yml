@@ -20,8 +20,15 @@ services:
   # Bot latihan (uang bohongan). Hanya jalan bila diminta: docker compose --profile bot up -d --build bot
   bot:
     profiles: ["bot"]
+    image: aqta-bot:local
+    # init: sinyal berhenti diteruskan dan proses anak dibersihkan
+    init: true
+    stop_grace_period: 40s
     # bot tidak boleh menghabiskan memori website
     mem_limit: 1g
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     build:
       context: .
       dockerfile: bot/Dockerfile
@@ -47,6 +54,26 @@ services:
       - type: volume
         source: bot_control
         target: /botcontrol
+        read_only: true
+        volume:
+          nocopy: true
+    restart: unless-stopped
+  # Pemantau terpisah: mengabari lewat Telegram bila bot berhenti melapor
+  bot-monitor:
+    profiles: ["bot"]
+    image: aqta-bot:local
+    pull_policy: never
+    command: ["node", "--import", "./tests/_register.mjs", "bot/monitor.mjs"]
+    init: true
+    mem_limit: 128m
+    logging: *logs
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - type: volume
+        source: bot_data
+        target: /data
         read_only: true
         volume:
           nocopy: true

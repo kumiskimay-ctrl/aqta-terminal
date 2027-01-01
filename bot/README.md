@@ -1,13 +1,23 @@
 # Bot trading AQUANT
 Jalan 24/7 sebagai layanan terpisah. Default PAPER (uang bohongan). Uang asli terkunci sampai semua syarat di `src/server/bot/gate.ts` lulus.
 
-    docker compose --profile bot up -d --build aqta bot
-    docker compose logs -f bot
+    sudo git pull && sudo bash deploy/bot.sh     # pasang/perbarui, menunggu sampai sehat, menulis BOT-OK
+    sudo bash deploy/telegram.sh                 # isi token dan chat id (token tidak ditampilkan), lalu tes kirim
+    docker compose --profile bot logs -f bot bot-monitor
     docker compose ps bot                        # kolom status menunjukkan healthy/unhealthy
     docker compose exec bot touch /data/STOP     # tombol darurat dari server
     docker compose exec bot rm /data/STOP
 
 Halaman: https://aquantcore.com/api/bot (kendali, keputusan, riset, dan kunci hanya untuk admin).
+
+## Jalan 24/7
+- `restart: unless-stopped` + Docker menyala saat boot (`deploy/bot.sh` mengaktifkannya): pulih setelah crash dan reboot.
+- Watchdog: putaran macet 10 menit = keluar lalu dinyalakan ulang. Health check membaca detak `status.json`.
+- Hanya satu pekerja: berkas `worker.lock`; pekerja kedua menunggu.
+- Data di volume `bot_data` (saldo, posisi, riwayat, jurnal). Jangan jalankan `docker compose down -v`.
+- `bot-monitor` mengabari Telegram bila bot berhenti melapor. Bila seluruh VPS mati, workflow `health-check` di GitHub
+  memeriksa `/api/bot/health` tiap 20 menit dan GitHub mengirim email saat gagal.
+- Uji container (data buatan) jalan di GitHub Actions: `tests/docker/uji.sh`.
 
 ## Alur
 Lilin tertutup (BTC dan ETH) -> keadaan pasar (tren BTC + HMM) -> satu keputusan per koin -> ukuran posisi dan batas risiko

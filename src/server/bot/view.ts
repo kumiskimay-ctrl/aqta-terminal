@@ -102,10 +102,25 @@ function engineView(raw: string | null, liveRaw: string | null) {
 
 export type Tab = "ringkasan" | "riwayat" | "strategi" | "atur";
 export interface Fill { t: number; coin: string; side: string; price: number; fee: number; reason: string; pnl?: number }
-export interface Status { at: number; scannedAt?: number; scanned?: number; market: { regime: string; pStress: number } | null; decisions: { coin: string; action: string; why: string }[] }
+export interface Status { startedAt?: number; telegram?: boolean; at: number; scannedAt?: number; scanned?: number; market: { regime: string; pStress: number } | null; decisions: { coin: string; action: string; why: string }[] }
 export interface PageData {
   admin: boolean; tab: Tab; control: Control; state: State | null; live: State | null; fills: Fill[];
-  status: string | null; test: string | null; lab: string | null; liveRaw: string | null; now: number; research?: string | null;
+  status: string | null; test: string | null; lab: string | null; liveRaw: string | null; now: number; research?: string | null; journal?: string | null;
+}
+
+/** Detak pekerja: kapan terakhir melapor dan sejak kapan menyala. */
+function heartbeat(st: Status | null, now: number, online: boolean) {
+  if (!st) return `<p class="muted small">Pekerja belum pernah melapor.</p>`;
+  const age = Math.max(0, Math.round((now - st.at) / 1000));
+  return `<p class="muted small">Detak terakhir ${age < 120 ? `${age} detik` : `${n(Math.round(age / 60))} menit`} lalu${online && st.startedAt ? ` · menyala sejak ${when(st.startedAt)} WIB` : ""}${st.scannedAt ? ` · pindai terakhir ${when(st.scannedAt)} WIB` : ""} · Telegram ${st.telegram ? "tersambung" : "belum diatur"}</p>`;
+}
+
+/** Keputusan terakhir yang dicatat pekerja (khusus admin). */
+function journalView(raw: string | null | undefined) {
+  const rows = (raw ?? "").trim().split("\n").slice(-30).reverse().flatMap((line) => {
+    try { const j = JSON.parse(line) as { at: number; mode: string; decisions: { coin: string; action: string; why: string }[] }; return j.decisions.map((d) => `<tr><td>${when(j.at)}</td><td>${esc(j.mode)}</td><td>${esc(d.coin)}</td><td>${esc(d.action)}</td><td>${esc(d.why)}</td></tr>`); } catch { return []; }
+  }).slice(0, 60);
+  return `<h2>Log eksekusi</h2>${rows.length ? `<div class="scroll"><table><tr><th>Waktu</th><th>Akun</th><th>Koin</th><th>Keputusan</th><th>Alasan</th></tr>${rows.join("")}</table></div>` : `<div class="panel empty">Belum ada keputusan tercatat.</div>`}`;
 }
 
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${n(Math.abs(v))}`;
@@ -194,14 +209,15 @@ export function renderPage(d: PageData) {
   const ok = online && d.control.running && !d.control.emergency && !d.state?.killed;
   const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
   const tab = tabs.some(([k]) => k === d.tab) ? d.tab : "ringkasan";
-  const body = tab === "riwayat" ? records(d)
+  const body = tab === "riwayat" ? records(d) + (d.admin ? journalView(d.journal) : "")
     : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) + researchView(d.research ?? null) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test, d.control.tf)}`
     : tab === "atur" ? panel(d.control)
     : summary(d);
   // hanya ringkasan yang menyegarkan diri, agar isian pengaturan tidak hilang
   const refresh = tab === "ringkasan" ? `<meta http-equiv="refresh" content="60">` : "";
   return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh}<title>Bot otomatis</title><style>${CSS}</style><main><a href="/">&larr; Kembali</a>
-<header><h1>Bot Otomatis</h1><div class="chips"><span class="chip ${ok ? "on" : "off"}">${state}</span><span class="chip">Mode: <b>Latihan</b></span><span class="chip">Uang asli: ${d.live ? "ada" : "terkunci"}</span>${d.admin ? (d.control.emergency ? button("unstop", "Lepas darurat", "danger", tab) : button("stop", "Darurat: tutup semua", "danger", tab)) : ""}</div></header>
+<header><h1>Bot Otomatis</h1><div class="chips"><span class="chip ${online ? "on" : "off"}">${online ? "ONLINE" : "OFFLINE"}</span><span class="chip ${ok ? "on" : "off"}">${state}</span><span class="chip">Mode: <b>Latihan</b></span><span class="chip">Uang asli: ${d.live ? "ada" : "terkunci"}</span>${d.admin ? (d.control.emergency ? button("unstop", "Lepas darurat", "danger", tab) : button("stop", "Darurat: tutup semua", "danger", tab)) : ""}</div></header>
+${heartbeat(st, d.now, online)}
 ${d.state?.killed ? `<p class="warn">Bot berhenti: ${esc(d.state.killed)}</p>` : ""}
 <nav>${tabs.map(([k, label]) => `<a href="/api/bot?tab=${k}"${k === tab ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
 ${body}

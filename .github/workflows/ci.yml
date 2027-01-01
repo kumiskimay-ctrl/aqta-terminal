@@ -18,3 +18,16 @@ jobs:
         run: npm run typecheck
       - name: Regression tests
         run: npm test
+  docker-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image website dan bot
+        run: |
+          touch .env
+          docker compose --profile bot build aqta bot
+      - name: Uji crash, putus koneksi, pekerja ganda, restart Docker (data buatan)
+        run: bash tests/docker/uji.sh
+      - name: Syntax skrip pasang
+        run: bash -n deploy/bot.sh deploy/telegram.sh

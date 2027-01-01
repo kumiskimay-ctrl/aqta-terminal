@@ -21,3 +21,12 @@ jobs:
             "${APP_URL:-https://aquantcore.com}/api/cron/health") || code=000
           echo "HTTP ${code}: $(head -c 500 body.txt | tr '\n\r' '  ')"
           [ "$code" -eq 200 ]
+      # 503 = bot latihan pernah jalan tetapi berhenti melapor (termasuk bila seluruh VPS mati)
+      - name: Periksa detak bot
+        if: always()
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          code=$(curl -sS -o bot.txt -w "%{http_code}" --max-time 30 --retry 2 --retry-delay 5 "${APP_URL:-https://aquantcore.com}/api/bot/health") || code=000
+          echo "HTTP ${code}: $(head -c 300 bot.txt | tr '\n\r' '  ')"
+          [ "$code" != 503 ]

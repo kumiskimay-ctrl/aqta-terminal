@@ -1,0 +1,17 @@
+# Ditumpuk di atas docker-compose.yml hanya saat uji. Jangan dipakai di server.
+services:
+  bot:
+    environment: &env
+      NODE_OPTIONS: --import /fake/fake-market.mjs
+      BOT_TICK_SECONDS: "3"
+      BOT_JOBS: "0"
+      BOT_STALE_SECONDS: "25"
+      BOT_MONITOR_SECONDS: "3"
+      TELEGRAM_BOT_TOKEN: token-uji
+      TELEGRAM_CHAT_ID: "1"
+    volumes:
+      - ./tests/docker:/fake:ro
+  bot-monitor:
+    environment: *env
+    volumes:
+      - ./tests/docker:/fake:ro

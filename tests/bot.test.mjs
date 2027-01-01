@@ -12,6 +12,11 @@ import { CONFIRM, liveGate } from "@/server/bot/gate";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
 import { syncLive } from "@/server/bot/sync";
 import { rng } from "@/server/quant/math";
+import { alerts, watch } from "@/server/bot/ops";
+import { isPublic } from "@/lib/publicPaths";
+import { refresh, release, STALE, tryLock } from "../bot/lock.mjs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const DAY = 86_400_000;
 const series = (f, n = 200, tb = 0.53) => Array.from({ length: n }, (_, i) => { const c = f(i), o = i ? f(i - 1) : c; return { t: (i + 1) * DAY, o, h: Math.max(o, c) * 1.01, l: Math.min(o, c) * 0.99, c, v: 1e6, tb: 1e6 * tb }; });
@@ -320,4 +325,44 @@ test("riset: rotasi memakai koin yang kemudian dihapus bursa, dan menandai bila 
   assert.ok(testRotation(alive, () => {}, []).note.startsWith("BIAS"));
   const withDead = { ...alive, ...Object.fromEntries(["F1", "F2", "F3", "F4", "F5"].map((k) => [k, walk(450)])) };
   assert.ok(testRotation(withDead, () => {}, []).note.includes("5 di antaranya"));
+});
+
+test("kunci satu pekerja: yang kedua menunggu; kunci basi diambil alih; pemilik lama berhenti", () => {
+  const dir = mkdtempSync(`${tmpdir()}/lock-`), f = `${dir}/worker.lock`;
+  assert.equal(tryLock(f, "a", 1000), true);
+  assert.equal(tryLock(f, "b", 2000), false);
+  assert.equal(refresh(f, "a", 30_000), true);
+  assert.equal(tryLock(f, "b", 40_000), false);
+  assert.equal(tryLock(f, "b", 30_000 + STALE + 1), true);
+  assert.equal(refresh(f, "a"), false);
+  release(f, "a"); // bukan pemilik: tidak menghapus
+  assert.equal(tryLock(f, "c", 30_000 + STALE + 2), false);
+  release(f, "b");
+  assert.equal(tryLock(f, "c", 30_000 + STALE + 3), true);
+  rmSync(dir, { recursive: true });
+});
+
+test("peringatan: risiko dan galat sekali saja, lalu kabar pulih; offline dan online", () => {
+  const s = { ...initialState(1000, 0), equity: 960, dayStart: 1000, dayKey: "d1", maxDd: 0.11, tfSince: 5 };
+  const input = { state: s, cfg: C, emergency: false, error: "" };
+  const a = alerts({}, input);
+  assert.equal(a.messages.length, 2);
+  assert.equal(alerts(a.next, input).messages.length, 0);
+  let m = a.next, sent = [];
+  for (const error of ["x", "x", "x", "x", ""]) { const r = alerts(m, { ...input, error }); m = r.next; sent.push(...r.messages); }
+  assert.deepEqual(sent.map((t) => t.slice(0, 7)), ["[ERROR]", "[BOT] P"]);
+  let w = {}, out = [];
+  for (const [beat, now] of [[0, 60_000], [0, 400_000], [0, 460_000], [500_000, 520_000]]) { const r = watch(w, beat, now, 0); w = r.next; out.push(r.message?.slice(0, 8) ?? null); }
+  assert.deepEqual(out, [null, "[OFFLINE", null, "[ONLINE]"]);
+  assert.ok(isPublic("/api/bot/health") && !isPublic("/api/bot"));
+});
+
+test("dasbor: ONLINE/OFFLINE dari detak; log keputusan hanya admin", () => {
+  const status = JSON.stringify({ at: 1000, startedAt: 500, market: null, gate: [], note: "", error: "", decisions: [] });
+  const journal = JSON.stringify({ at: 1000, mode: "paper", decisions: [{ coin: "QQQ", action: "WAIT", why: "uji" }] });
+  const base = { tab: "riwayat", control: sanitizeControl({}), state: initialState(1000, 0), live: null, fills: [], status, test: null, lab: null, liveRaw: null, journal };
+  assert.ok(renderPage({ ...base, admin: true, now: 2000 }).includes(">ONLINE<"));
+  assert.ok(renderPage({ ...base, admin: true, now: 2000 }).includes("QQQ"));
+  assert.ok(!renderPage({ ...base, admin: false, now: 2000 }).includes("QQQ"));
+  assert.ok(renderPage({ ...base, admin: true, now: 900_000 }).includes(">OFFLINE<"));
 });

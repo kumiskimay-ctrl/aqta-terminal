@@ -47,13 +47,13 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const user = await sessionUser(req);
   if (!user) return new Response("Silakan login.", { status: 401 });
-  const [stateRaw, ledgerRaw, testRaw, lab, status, liveRaw, control, research] = await Promise.all([read("state-paper.json"), read("ledger-paper.jsonl"), read("backtest.json"), read("lab.json"), read("status.json"), read("state-live.json"), readControl(), read("research.json")]);
+  const [stateRaw, ledgerRaw, testRaw, lab, status, liveRaw, control, research, journal] = await Promise.all([read("state-paper.json"), read("ledger-paper.jsonl"), read("backtest.json"), read("lab.json"), read("status.json"), read("state-live.json"), readControl(), read("research.json"), read("decisions.jsonl")]);
   const admin = isAdmin(user);
   const html = renderPage({
     admin, control, tab: tabOf(new URL(req.url).searchParams.get("tab")), now: Date.now(),
     state: stateRaw ? JSON.parse(stateRaw) : null, live: liveRaw ? JSON.parse(liveRaw) : null,
     fills: (ledgerRaw ?? "").trim().split("\n").filter(Boolean).slice(-600).reverse().map((l) => JSON.parse(l)),
-    status, lab, liveRaw: admin ? liveRaw : null, research: admin ? research : null,
+    status, lab, liveRaw: admin ? liveRaw : null, research: admin ? research : null, journal: admin ? journal : null,
     test: testRaw && (JSON.parse(testRaw) as { version?: number }).version === 4 ? testRaw : null,
   });
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });

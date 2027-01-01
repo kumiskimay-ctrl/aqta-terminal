@@ -1,7 +1,7 @@
 // Pekerja bot 24/7. PAPER selalu jalan; uang asli hanya bila semua syarat di src/server/bot/gate.ts terpenuhi.
 //   node --import ./tests/_register.mjs bot/worker.mjs            jalan terus
-//   ... bot/worker.mjs backtest | research | status | reset | reset-live
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+//   ... bot/worker.mjs backtest | research | status | reset | reset-live | telegram-test | telegram-chat-id
+import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { DEFAULT_CONTROL, MAJORS, sanitizeControl, TIMEFRAMES, toConfig } from "@/server/bot/config";
@@ -11,7 +11,10 @@ import { initialState, markAll, recordEquity, track, useTimeframe } from "@/serv
 import { decide, MIN_BARS } from "@/server/bot/strategy";
 import { syncLive } from "@/server/bot/sync";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
+import { alerts } from "@/server/bot/ops";
 import { fetchBars, fetchPrices, topCoins } from "./market.mjs";
+import { owns, refresh, release, tryLock } from "./lock.mjs";
+import { chats, flush, send as notify, telegramOn } from "./telegram.mjs";
 
 const DIR = process.env.BOT_DATA || "bot-data";
 const CONTROL = path.join(process.env.BOT_CONTROL || DIR, "control.json");
@@ -21,21 +24,20 @@ mkdirSync(DIR, { recursive: true });
 
 const file = (name) => path.join(DIR, name);
 const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null); // berkas rusak = galat, jangan mulai ulang diam-diam
-const writeJson = (p, v) => { writeFileSync(p + ".tmp", JSON.stringify(v)); renameSync(p + ".tmp", p); };
+// fsync: saldo dan posisi tidak boleh hilang bila VPS mati mendadak
+const writeJson = (p, v) => {
+  const fd = openSync(p + ".tmp", "w");
+  try { writeFileSync(fd, JSON.stringify(v)); fsyncSync(fd); } finally { closeSync(fd); }
+  renameSync(p + ".tmp", p);
+};
+const LOCK = file("worker.lock"), ID = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+const TICK = Math.max(2, Number(process.env.BOT_TICK_SECONDS) || 60) * 1000;
+let startedAt = Date.now(), alertMemory = {};
 const control = () => {
   let c = DEFAULT_CONTROL;
   try { c = sanitizeControl(readJson(CONTROL) ?? {}); } catch { console.log("control.json rusak, posisi baru ditahan"); c = { ...DEFAULT_CONTROL, running: false }; }
   return existsSync(STOP) ? { ...c, emergency: true } : c;
 };
-
-async function notify(text) {
-  console.log(text);
-  const { TELEGRAM_BOT_TOKEN: tok, TELEGRAM_CHAT_ID: chat } = process.env;
-  if (!tok || !chat) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) });
-  } catch { console.log("Telegram gagal terkirim"); }
-}
 
 const client = process.env.TOKO_API_KEY && process.env.TOKO_API_SECRET ? new TokoClient(process.env.TOKO_API_KEY, process.env.TOKO_API_SECRET) : null;
 let market = null; // { data, t, at, tf }
@@ -62,7 +64,7 @@ function makeCtx(name, cfg, broker, s) {
     save: () => writeJson(file(`state-${name}.json`), s),
     log: (f) => {
       appendFileSync(file(`ledger-${name}.jsonl`), JSON.stringify({ mode: name.toUpperCase(), ...f }) + "\n");
-      void notify(`[${name.toUpperCase()}] ${f.reason}: ${f.side === "buy" ? "BELI" : "JUAL"} ${f.coin} @ ${f.price}${f.pnl === undefined ? "" : ` (hasil ${f.pnl.toFixed(2)} USDT)`}`);
+      void notify(`[${name.toUpperCase()}] ${f.reason}: ${f.side === "buy" ? "BELI" : "JUAL"} ${f.coin} @ ${f.price}${f.pnl === undefined ? "" : ` (hasil ${f.pnl.toFixed(2)} USDT)`} | saldo ${s.equity.toFixed(2)} USDT`);
     },
   };
 }
@@ -171,7 +173,11 @@ async function tick(minute) {
     try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
   }
   if (error) console.log("Gagal:", error);
-  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error, reportDay });
+  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error, reportDay, startedAt, telegram: telegramOn() });
+  const res = alerts(alertMemory, { state: readJson(file("state-paper.json")), cfg: toConfig(c), emergency: c.emergency, error });
+  alertMemory = res.next;
+  writeJson(file("alerts.json"), alertMemory);
+  for (const m of res.messages) await notify(m);
   await dailyReport();
 }
 
@@ -208,6 +214,7 @@ function jobs_(c) {
     .on("close", () => { busy = false; });
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cmd = process.argv[2];
 if (cmd === "status") console.log(JSON.stringify({ paper: readJson(file("state-paper.json")), live: readJson(file("state-live.json")) }, null, 2));
 else if (cmd === "reset" || cmd === "reset-live") {
@@ -217,18 +224,55 @@ else if (cmd === "reset" || cmd === "reset-live") {
   else { for (const f of [`state-${name}.json`, `ledger-${name}.jsonl`]) if (existsSync(file(f))) renameSync(file(f), file(`${f}.${Date.now()}.bak`)); console.log(`Catatan ${name} diulang.`); }
 } else if (cmd === "backtest") { process.env.BOT_TF ||= control().tf; process.env.BOT_UNIVERSE ||= control().universe; await import("./backtest.mjs"); }
 else if (cmd === "research") await import("./research.mjs");
+else if (cmd === "telegram-test") {
+  const ok = await notify("[BOT] Tes Telegram AQUANT: notifikasi tersambung");
+  console.log(ok ? "Terkirim" : "GAGAL terkirim");
+  process.exitCode = ok ? 0 : 1;
+} else if (cmd === "telegram-chat-id") {
+  const list = await chats();
+  console.log(list.length ? list.map(([id, name]) => `chat id ${id}  (${name})`).join("\n") : "Belum ada pesan masuk. Kirim pesan ke bot dulu.");
+}
 else {
-  await notify(`[BOT] menyala. Mode diminta: ${process.env.BOT_MODE === "live" ? "LIVE (terkunci sampai semua syarat lulus)" : "PAPER"}`);
-  try { reportDay = readJson(file("status.json"))?.reportDay ?? null; } catch { /* mulai baru */ }
-  for (let minute = 0; ; minute++) {
+  // hanya satu pekerja: tunggu sampai kunci bebas (setelah crash, kunci lama basi dalam 45 detik)
+  for (let told = false; ; ) {
+    if (tryLock(LOCK, ID)) {
+      await sleep(2000);
+      if (owns(LOCK, ID)) break;
+    }
+    if (!told) { console.log("Menunggu: pekerja lain memegang kunci"); told = true; }
+    await sleep(5000);
+  }
+  console.log("Pekerja aktif memegang kunci");
+  const keep = setInterval(() => { if (!refresh(LOCK, ID)) { console.log("Kunci diambil pekerja lain, berhenti"); process.exit(1); } }, 10_000);
+  let stopping = false, wake = null;
+  for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { stopping = true; wake?.(); }); // selesaikan putaran dulu
+  startedAt = Date.now();
+  let previous = null;
+  try { previous = readJson(file("status.json")); alertMemory = readJson(file("alerts.json")) ?? {}; } catch { /* mulai baru */ }
+  reportDay = previous?.reportDay ?? null;
+  const downtime = previous ? Math.round((startedAt - previous.at) / 60_000) : 0;
+  const hello = readJson(file("hello.json"));
+  // pemberitahuan menyala dibatasi agar restart beruntun tidak membanjiri chat
+  if (!hello || startedAt - hello.at > 5 * 60_000) {
+    writeJson(file("hello.json"), { at: startedAt });
+    await notify(`[BOT] ${previous ? `menyala kembali (terakhir melapor ${downtime} menit lalu), saldo dan posisi dipulihkan` : "menyala pertama kali"}. Mode diminta: ${process.env.BOT_MODE === "live" ? "LIVE (terkunci sampai semua syarat lulus)" : "PAPER"}`);
+  }
+  for (let minute = 0; !stopping; minute++) {
     const start = Date.now();
+    if (!owns(LOCK, ID)) break;
     // bila satu putaran macet, keluar agar Docker menyalakan ulang
     const watchdog = setTimeout(() => { console.log("Bot macet lebih dari 10 menit, menyalakan ulang"); process.exit(1); }, 10 * 60_000);
     try {
       await tick(minute);
-      if (minute % 10 === 0) jobs_(control());
+      await flush();
+      if (minute % 10 === 0 && process.env.BOT_JOBS !== "0") jobs_(control());
     } catch (e) { console.log("Gagal:", e.message); }
     clearTimeout(watchdog);
-    await new Promise((r) => setTimeout(r, Math.max(5_000, 60_000 - (Date.now() - start))));
+    if (stopping) break;
+    await new Promise((r) => { wake = r; setTimeout(r, Math.max(1000, TICK - (Date.now() - start))); });
   }
+  clearInterval(keep);
+  release(LOCK, ID);
+  console.log("[BOT] berhenti dengan rapi");
+  process.exit(0);
 }

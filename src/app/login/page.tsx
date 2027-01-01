@@ -13,7 +13,7 @@ import { ECO_COUNTS, TOOL_COUNT, ToolCatalog } from "@/components/login/ToolCata
 export const metadata: Metadata = {
   title: "AQUANT CORE: terminal riset kripto dan saham Indonesia",
   description: "Masuk ke AQUANT CORE: satu akun untuk riset kripto dan saham Indonesia, dengan keputusan yang disertai alasan, tingkat keyakinan, dan batas risiko.",
-  alternates: { canonical: "/login" },
+  alternates: { canonical: "/" },
   robots: { index: true, follow: true },
 };
 

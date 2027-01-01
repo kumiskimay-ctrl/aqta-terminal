@@ -70,6 +70,8 @@ export async function proxy(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sesi habis. Silakan login lagi." }, { status: 401 });
   }
+  // Beranda untuk pengunjung tanpa sesi: tampilkan isi halaman depan langsung di "/" (status 200), bukan pengalihan, agar mesin pencari mengindeks aquantcore.com itu sendiri.
+  if (pathname === "/" && req.method === "GET") return NextResponse.rewrite(new URL("/login", req.url));
   const res = NextResponse.redirect(new URL("/login", req.url));
   // Ingat bahwa pengunjung mau berlangganan, agar setelah login langsung ke sana.
   if (pathname === "/langganan") res.cookies.set("aqta_next", "langganan", { httpOnly: true, sameSite: "lax", path: "/api/auth", maxAge: 600 });

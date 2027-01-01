@@ -16,7 +16,7 @@ export function GET() {
     "- Data pasar bersifat nyata dan diberi label bila berupa perkiraan. Hasil uji strategi hanya dihitung dari data nyata dan kegagalannya ikut ditampilkan.",
     "",
     "## Halaman utama",
-    `- [Beranda dan penjelasan produk](${SITE}/login): apa itu AQUANT CORE, cara kerja, pertanyaan umum`,
+    `- [Beranda dan penjelasan produk](${SITE}/): apa itu AQUANT CORE, cara kerja, pertanyaan umum`,
     `- [Apa itu AQUANT CORE (Aquant Core, AquantCore)](${SITE}/tentang): penjelasan singkat dan nama resmi`,
     `- [Harga](${SITE}/harga): paket langganan dan kontak`,
     `- [Artikel](${SITE}/artikel): panduan edukasi membaca pasar`,

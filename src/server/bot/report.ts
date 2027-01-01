@@ -1,44 +1,49 @@
-import { DEFAULT_CONFIG, initialState, step, warmup, type Bar, type Config, type Fill } from "./engine";
+import { DEFAULT_CONFIG, type Config } from "./config";
+import { decideCycle, guard, PaperBroker, type Ctx } from "./engine";
+import { initialState, type Fill } from "./portfolio";
+import { MIN_BARS, type Bar } from "./strategy";
 
-export interface Summary { days: number; trades: number; ret: number; maxDd: number; winRate: number | null; buyHold: number; buyHoldDd: number; killed: string | null;
-  killedAt: number | null; t: number[]; equity: number[]; hold: number[] }
+export interface Summary {
+  days: number; trades: number; ret: number; maxDd: number; winRate: number | null; buyHold: number; buyHoldDd: number;
+  killed: string | null; killedAt: number | null; recent: number; t: number[]; equity: number[]; hold: number[];
+}
 
 const drawdown = (eq: number[]) => { let p = eq[0], d = 0; for (const v of eq) { p = Math.max(p, v); d = Math.max(d, 1 - v / p); } return d; };
 
-/** Putar ulang sejarah dengan mesin yang sama dengan mode PAPER, dibandingkan beli lalu diamkan. */
-export function replay(data: Record<string, Bar[]>, c: Config = DEFAULT_CONFIG): Summary {
-  const times = [...new Set(Object.values(data).flatMap((b) => b.map((x) => x.t)))].sort((a, b) => a - b).slice(warmup(c) - 1);
-  if (times.length < 2) throw new Error("Data terlalu pendek");
+/** Putar ulang sejarah dengan mesin yang sama dengan mode latihan. Pembanding: beli BTC lalu diamkan. */
+export async function replay(data: Record<string, Bar[]>, cfg: Config = DEFAULT_CONFIG): Promise<Summary> {
+  const btc = data.BTC;
+  if (!btc || btc.length < MIN_BARS + 2) throw new Error("Data terlalu pendek");
+  const times = btc.slice(MIN_BARS - 1).map((b) => b.t);
   const ptr: Record<string, number> = {};
-  let s = initialState(c);
-  const eq = [s.equity], fills: Fill[] = [], hold = [c.startEquity];
-  let prevPx: Record<string, number> = {};
+  const fills: Fill[] = [];
+  const s = initialState(cfg.capital, times[0]);
+  const ctx: Ctx = { cfg, broker: new PaperBroker(cfg), save: () => {}, log: (f) => fills.push(f) };
+  const eq = [s.equity], hold = [cfg.capital], at = [times[0]];
+  const start = btc[MIN_BARS - 1].c;
   let killedAt: number | null = null;
   for (const t of times) {
-    const hist: Record<string, Bar[]> = {};
-    const px: Record<string, number> = {};
+    const hist: Record<string, Bar[]> = {}, px: Record<string, Bar> = {};
     for (const [coin, bars] of Object.entries(data)) {
       let i = ptr[coin] ?? 0;
       while (i < bars.length && bars[i].t <= t) i++;
       ptr[coin] = i;
-      hist[coin] = bars.slice(Math.max(0, i - warmup(c) - 1), i);
-      if (i) px[coin] = bars[i - 1].c;
+      hist[coin] = bars.slice(Math.max(0, i - 501), i);
+      if (i && bars[i - 1].t === t) px[coin] = bars[i - 1];
     }
-    const r = step(s, hist, c, t);
-    s = r.state;
+    for (const p of Object.values(s.positions)) if (p.qty < 0) s.cash -= -p.qty * p.mark * cfg.fundingPerDay;
+    await guard(s, ctx, px, t);
+    await decideCycle(s, ctx, hist, t, true);
     if (s.killed && killedAt === null) killedAt = t;
-    fills.push(...r.fills);
-    eq.push(s.equity);
-    const ch = Object.keys(px).filter((k) => prevPx[k]).map((k) => px[k] / prevPx[k] - 1);
-    hold.push(hold[hold.length - 1] * (1 + (ch.length ? ch.reduce((a, b) => a + b, 0) / ch.length : 0)));
-    prevPx = px;
+    eq.push(s.equity); at.push(t);
+    hold.push((cfg.capital * px.BTC.c) / start);
   }
   const closed = fills.filter((f) => f.pnl !== undefined);
+  const back = Math.max(0, eq.length - 731);
   return {
-    days: times.length, trades: closed.length,
-    ret: s.equity / c.startEquity - 1, maxDd: drawdown(eq),
+    days: times.length, trades: closed.length, ret: s.equity / cfg.capital - 1, maxDd: drawdown(eq),
     winRate: closed.length ? closed.filter((f) => f.pnl! > 0).length / closed.length : null,
-    buyHold: hold[hold.length - 1] / c.startEquity - 1, buyHoldDd: drawdown(hold), killed: s.killed,
-    killedAt, t: [times[0], ...times], equity: eq, hold,
+    buyHold: hold[hold.length - 1] / cfg.capital - 1, buyHoldDd: drawdown(hold), killed: s.killed, killedAt,
+    recent: eq[eq.length - 1] / eq[back] - 1, t: at, equity: eq, hold,
   };
 }

@@ -1,18 +1,35 @@
-# Bot latihan (PAPER)
-Uang bohongan. Tidak ada API key, tidak bisa mengirim order sungguhan.
+# Bot trading AQUANT
+Jalan 24/7 sebagai layanan terpisah. Default PAPER (uang bohongan). Uang asli terkunci sampai semua syarat di `src/server/bot/gate.ts` lulus.
 
-    docker compose run --rm bot node --import ./tests/_register.mjs bot/worker.mjs backtest
-    docker compose --profile bot up -d --build bot
+    docker compose --profile bot up -d --build aqta bot
     docker compose logs -f bot
-    docker compose exec bot touch /data/STOP     # tombol darurat
-    docker compose exec bot rm /data/STOP        # lanjut lagi
+    docker compose exec bot touch /data/STOP     # tombol darurat dari server
+    docker compose exec bot rm /data/STOP
 
-Tampilan (semua pengguna login): https://aquantcore.com/api/bot
+Halaman: https://aquantcore.com/api/bot (kendali, keputusan, dan kunci hanya untuk admin).
 
-Keterbatasan: harga spot dipakai sebagai acuan futures; biaya menahan posisi adalah asumsi 0,03% per hari;
-keputusan sekali sehari; stop diperiksa per bar harian; tidak ada order book atau pengisian sebagian.
+## Alur
+Data harian (30 koin teramai) -> keadaan pasar (tren BTC + HMM) -> satu keputusan per koin (tren+Kalman, kekuatan relatif,
+aliran order) -> ukuran posisi dan batas risiko -> order -> jaga tiap 1 menit (stop, trailing, ambil separuh) -> catat.
+
+## Uang asli (Tokocrypto, spot USDT: beli dan jual saja, tanpa short/leverage)
+Isi di `/opt/aqta/.env` (jangan pernah dikirim lewat chat), lalu `docker compose --profile bot up -d bot`:
+
+    TOKO_API_KEY=...
+    TOKO_API_SECRET=...
+    BOT_KEY_NO_WITHDRAW=1          # Anda menyatakan kunci dibuat TANPA izin tarik; API tidak bisa memeriksanya
+    BOT_MODE=live
+    BOT_LIVE_CONFIRM=SAYA-MENGERTI-RISIKONYA
+
+Syarat tambahan: latihan >= 90 hari, >= 30 transaksi, untung, dan uji data lama positif 2 tahun terakhir.
+Bot hanya mengelola modal yang ditetapkan dan posisi yang dibukanya sendiri; aset lain di akun tidak disentuh.
+
+## Belum ada / keterbatasan
+- Adapter bursa baru diuji dengan bursa tiruan, belum dengan akun asli.
+- Harga dipantau tiap 1 menit (bukan WebSocket). Stop juga dipasang di bursa; ambil-untung dan trailing dijaga bot.
+- Rebalancing hanya lewat batas saat membuka posisi; posisi berjalan tidak ditimbang ulang.
+- Uji data lama memakai koin yang ramai saat ini (bias penyintas) dan stop dihitung per bar harian.
+- Short hanya di latihan (BOT_SHORT=1).
 
 ## Laboratorium
-`bot/lab.mjs` jalan otomatis tiap 7 hari: 9 peserta, biaya 0,25% + slippage 0,05% per sisi. Lulus hanya bila: vonis bukti kuat,
-Deflated Sharpe >= 0,95, PBO <= 50%, tetap untung saat biaya dobel, dan positif 2 tahun terakhir. Daftar syarat ada di
-`src/server/bot/lab.ts`; jangan dilonggarkan setelah melihat hasil. Strategi yang lulus BELUM otomatis dipakai bot latihan.
+`bot/lab.mjs` mingguan: strategi Quant Lab dengan syarat lulus di `src/server/bot/lab.ts`. Hasilnya informasi, belum dipakai mesin.

@@ -1,90 +1,217 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG as C, initialState, step, signal, warmup } from "@/server/bot/engine";
+import { createHmac } from "node:crypto";
+import { DEFAULT_CONFIG as C, sanitizeControl } from "@/server/bot/config";
+import { decide } from "@/server/bot/strategy";
+import { applyFill, initialState, trail, trigger } from "@/server/bot/portfolio";
+import { closeAll, closePosition, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { replay } from "@/server/bot/report";
+import { CONFIRM, liveGate } from "@/server/bot/gate";
+import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
+import { syncLive } from "@/server/bot/sync";
 import { rng } from "@/server/quant/math";
 
 const DAY = 86_400_000;
-const series = (f, n = 200) => Array.from({ length: n }, (_, i) => { const c = f(i), o = i ? f(i - 1) : c; return { t: (i + 1) * DAY, o, h: Math.max(o, c) * 1.01, l: Math.min(o, c) * 0.99, c }; });
-const up = series((i) => 100 * 1.005 ** i), down = series((i) => 100 * 0.995 ** i);
-const at = (bars) => ({ BTC: bars.slice(-warmup(C) - 1) });
+const series = (f, n = 200, tb = 0.53) => Array.from({ length: n }, (_, i) => { const c = f(i), o = i ? f(i - 1) : c; return { t: (i + 1) * DAY, o, h: Math.max(o, c) * 1.01, l: Math.min(o, c) * 0.99, c, v: 1e6, tb: 1e6 * tb }; });
+const up = series((i) => 100 * 1.004 ** i), down = series((i) => 100 * 0.996 ** i, 200, 0.47);
 const T = up.at(-1).t;
+const flat = (p) => ({ o: p, h: p, l: p, c: p });
+const paper = (cfg = C) => { const s = initialState(cfg.capital, 0), fills = []; return { s, fills, ctx: { cfg, broker: new PaperBroker(cfg), save() {}, log: (f) => fills.push(f) } }; };
 
-test("sinyal: long saat naik, short saat turun, diam bila tidak sepakat", () => {
-  assert.equal(signal(up.map((b) => b.c), C.lookbacks).dir, 1);
-  assert.equal(signal(down.map((b) => b.c), C.lookbacks).dir, -1);
-  const mix = up.map((b) => b.c); mix[mix.length - 1] = mix.at(-9) * 0.99;
-  assert.equal(signal(mix, C.lookbacks).dir, 0);
+test("keputusan: beli saat tren naik; saat turun menunggu; short hanya bila diizinkan", () => {
+  assert.equal(decide({ BTC: up }, T, C, {}).decisions[0].action, "LONG");
+  assert.equal(decide({ BTC: down }, T, C, {}).decisions[0].action, "WAIT");
+  assert.equal(decide({ BTC: down }, T, { ...C, allowShort: true }, {}).decisions[0].action, "SHORT");
+  assert.equal(decide({ BTC: down }, T, C, { BTC: 1 }).decisions[0].action, "EXIT");
+  assert.equal(decide({ BTC: up }, T, C, { BTC: 1 }).decisions[0].action, "HOLD");
 });
 
-test("ukuran: rugi di stop ≤ 1% modal, tanpa leverage", () => {
-  for (const bars of [up, down]) {
-    const { state, fills } = step(initialState(C), at(bars), C, T);
-    assert.equal(fills.length, 1);
-    const p = state.positions.BTC;
-    assert.ok(Math.abs(p.qty) * Math.abs(p.entry - p.stop) <= C.startEquity * C.riskPerTrade + 1e-6);
-    assert.ok(Math.abs(p.qty) * p.entry <= C.startEquity * C.maxPosition + 1e-6);
+test("ukuran: rugi di stop ≤ 1% modal, satu koin ≤ 25%, kas tidak minus; bar sama tidak diulang", async () => {
+  const { s, fills, ctx } = paper();
+  await decideCycle(s, ctx, { BTC: up, ETH: up, SOL: up }, T, true);
+  assert.equal(fills.length, 2); // yang terlemah di peringkat tidak dibeli
+  for (const p of Object.values(s.positions)) {
+    assert.ok(p.qty * (p.entry - p.stop) <= C.capital * C.riskPerTrade * 1.01);
+    assert.ok(p.qty * p.entry <= C.capital * C.maxPosition * 1.01);
+    assert.ok(p.stop < p.entry && p.target > p.entry);
   }
+  assert.ok(s.cash >= 0);
+  assert.equal(await decideCycle(s, ctx, { BTC: up }, T, true), null);
+  assert.equal(fills.length, 2);
 });
 
-test("bar yang sama tidak diproses dua kali", () => {
-  const a = step(initialState(C), at(up), C, T);
-  const b = step(a.state, at(up), C, T);
-  assert.equal(b.fills.length, 0);
-  assert.deepEqual(b.state, a.state);
+test("jaga posisi: ambil separuh, stop naik ke modal, lalu stop; lompatan harga diisi lebih buruk", async () => {
+  const { s, fills, ctx } = paper();
+  await decideCycle(s, ctx, { BTC: up }, T, true);
+  const p = s.positions.BTC, qty = p.qty;
+  await guard(s, ctx, { BTC: flat(p.target * 1.001) }, T + 1);
+  assert.equal(fills.at(-1).reason, "ambil untung separuh");
+  assert.ok(Math.abs(s.positions.BTC.qty - qty / 2) < 1e-9 && s.positions.BTC.stop >= s.positions.BTC.entry);
+  const gap = s.positions.BTC.stop * 0.9;
+  await guard(s, ctx, { BTC: flat(gap) }, T + 2);
+  assert.ok(fills.at(-1).price <= gap);
+  assert.deepEqual(s.positions, {});
 });
 
-test("stop kena saat harga melompat: diisi di harga buka yang lebih buruk", () => {
-  const a = step(initialState(C), at(up), C, T);
-  const o = a.state.positions.BTC.stop * 0.9;
-  const bars = [...up, { t: T + DAY, o, h: o, l: o * 0.99, c: o }];
-  const { fills, state } = step(a.state, at(bars), C, T + DAY);
-  assert.equal(fills[0].reason, "stop loss");
-  assert.ok(fills[0].price <= o);
-  assert.equal(Object.keys(state.positions).length, 0, "tidak masuk lagi di bar yang sama");
+test("trailing stop tidak pernah turun; stop didahulukan dari target", () => {
+  const p = { qty: 1, entry: 100, stop: 90, target: 120, high: 100, partial: false };
+  trail(p, 130, 4, C); const s1 = p.stop; trail(p, 110, 4, C);
+  assert.ok(s1 > 90 && p.stop === s1);
+  assert.equal(trigger({ ...p, stop: 95 }, 100, 125, 90).kind, "stop");
 });
 
-test("rem: drawdown mematikan bot dan tetap mati", () => {
-  const s = { ...initialState(C), cash: 8000, equity: 8000, peak: 10_000 };
-  const a = step(s, at(up), C, T);
-  assert.ok(a.state.killed);
+test("rem: rugi harian menahan posisi baru; drawdown menutup semua dan tetap mati", async () => {
+  const a = paper();
+  Object.assign(a.s, { cash: 960, equity: 960, dayStart: 1000, dayKey: "x" });
+  await decideCycle(a.s, a.ctx, { BTC: up }, T, true);
   assert.equal(a.fills.length, 0);
-  assert.equal(step(a.state, at([...up, { ...up.at(-1), t: T + DAY }]), C, T + DAY).fills.length, 0);
+  const b = paper();
+  await decideCycle(b.s, b.ctx, { BTC: up }, T, true);
+  b.s.peak = b.s.equity * 1.3;
+  await guard(b.s, b.ctx, { BTC: flat(up.at(-1).c) }, T + 1);
+  assert.ok(b.s.killed);
+  assert.deepEqual(b.s.positions, {});
+  await closeAll(b.s, b.ctx, T, "x");
 });
 
-test("tombol darurat menutup semua dan tidak membuka", () => {
-  const a = step(initialState(C), at(up), C, T);
-  const b = step(a.state, at([...up, { ...up.at(-1), t: T + DAY, o: up.at(-1).c }]), C, T + DAY, true);
-  assert.equal(Object.keys(b.state.positions).length, 0);
-  assert.equal(b.fills.length, 1);
-});
-
-test("replay: pembukuan konsisten dan tidak mengintip masa depan", () => {
+test("uji data lama: jalan dan tidak mengintip masa depan", async () => {
   const g = rng(5).gauss;
   let px = 100;
-  const walk = Array.from({ length: 600 }, () => (px *= Math.exp(0.03 * g())));
-  const data = series((i) => walk[i], 600);
-  const a = replay({ BTC: data });
-  assert.ok(a.trades > 0 && a.maxDd < 0.3 && Number.isFinite(a.ret));
-  const run = (bars, n) => { let s = initialState(C); for (let i = warmup(C); i <= n; i++) s = step(s, { BTC: bars.slice(i - warmup(C), i) }, C, bars[i - 1].t).state; return s; };
-  const changed = data.map((b, i) => (i < 400 ? b : { ...b, o: 1, h: 2, l: 0.5, c: 1 }));
-  assert.deepEqual(run(data, 400), run(changed, 400));
+  const walk = Array.from({ length: 420 }, () => (px *= Math.exp(0.002 + 0.03 * g())));
+  const data = series((i) => walk[i], 420);
+  const a = await replay({ BTC: data.slice(0, 300) });
+  const changed = data.map((b, i) => (i < 300 ? b : { ...b, o: 1, h: 2, l: 0.5, c: 1 }));
+  const b = await replay({ BTC: changed });
+  assert.deepEqual(b.equity.slice(0, a.equity.length), a.equity);
 });
 
-test("closeAll: menutup posisi tanpa menunggu bar baru", async () => {
-  const { closeAll } = await import("@/server/bot/engine");
-  const a = step(initialState(C), at(up), C, T);
-  const r = closeAll(a.state, C, T + 60_000, "tombol darurat");
-  assert.equal(r.fills.length, 1);
-  assert.equal(Object.keys(r.state.positions).length, 0);
-  assert.equal(r.state.lastT, a.state.lastT);
+test("kunci uang asli: tertutup bila satu syarat saja gagal", () => {
+  const ok = { mode: "live", confirm: CONFIRM, hasKeys: true, keyNoWithdraw: "1", canTrade: true, paperDays: 100, paperTrades: 40, paperReturn: 0.05, paperKilled: false, backtestRecent: 0.1 };
+  assert.equal(liveGate(ok).open, true);
+  for (const bad of [{ mode: "paper" }, { confirm: "" }, { hasKeys: false }, { keyNoWithdraw: "" }, { canTrade: false }, { paperDays: 10 }, { paperTrades: 3 }, { paperReturn: -0.01 }, { paperKilled: true }, { backtestRecent: null }])
+    assert.equal(liveGate({ ...ok, ...bad }).open, false);
 });
 
-test("laboratorium: lulus hanya bila semua syarat terpenuhi", async () => {
-  const { judge, recentSharpe } = await import("@/server/bot/lab");
-  const good = { spec: { name: "x" }, verdict: { level: "bukti-kuat" }, dsr: { dsr: 0.99 }, pbo: { pbo: 0.2 }, ablation: [{ name: "Biaya ×2", sharpe: 0.4 }], oosSeries: { r: Array.from({ length: 800 }, (_, i) => (i % 2 ? 0.01 : -0.005)) }, oos: {}, buyHold: {} };
-  assert.equal(judge(good, "BTC").passed, true);
-  for (const bad of [{ verdict: { level: "bukti-lemah" } }, { dsr: { dsr: null } }, { pbo: null }, { ablation: [] }, { oosSeries: { r: good.oosSeries.r.map((v) => -v) } }])
-    assert.equal(judge({ ...good, ...bad }, "BTC").passed, false);
-  assert.equal(recentSharpe([0.1, 0.2]), 0);
+test("pengaturan dari halaman dibatasi", () => {
+  const c = sanitizeControl({ capital: 1e12, riskPerTrade: 0.9, maxDrawdown: "abc", dailyLossLimit: -1 });
+  assert.equal(c.riskPerTrade, 0.02);
+  assert.equal(c.capital, 1_000_000);
+  assert.equal(c.maxDrawdown, 0.15);
+  assert.equal(c.dailyLossLimit, 0.03);
+});
+
+/* ---------- bursa tiruan ---------- */
+function exchange({ price = 100 } = {}) {
+  const x = { price, bal: { USDT: 1000, BTC: 0 }, orders: {}, calls: [], placed: 0, mode: "ok" };
+  x.http = async (url, init) => {
+    const u = new URL(url), q = new URLSearchParams(init.method === "GET" ? u.search : init.body);
+    x.calls.push(u.pathname);
+    const reply = (data, status = 200, code = 0) => ({ status, json: async () => ({ code, msg: "x", data }) });
+    const signed = q.get("signature");
+    if (signed) { const body = [...q].filter(([k]) => k !== "signature"); assert.equal(signed, createHmac("sha256", "rahasia").update(new URLSearchParams(body).toString()).digest("hex")); }
+    if (u.pathname.endsWith("account/spot")) return reply({ canTrade: 1, accountAssets: Object.entries(x.bal).map(([asset, v]) => ({ asset, free: String(v), locked: "0" })) });
+    if (u.pathname.endsWith("orders/detail")) {
+      const o = x.orders[q.get("clientId")];
+      return o && x.mode !== "gelap" ? reply(o) : reply(null, 200, 1);
+    }
+    if (u.pathname.endsWith("orders/cancel")) { const o = x.orders[q.get("clientId")]; if (o?.status === 0) o.status = 3; return reply({}); }
+    if (u.pathname.endsWith("/orders")) {
+      if (x.mode === "tolak") return reply(null, 200, 3210);
+      if (x.mode === "gelap") throw new Error("putus");
+      x.placed++;
+      const side = q.get("side"), type = q.get("type");
+      let o = { status: 0, executedQty: "0", executedQuoteQty: "0", orderId: x.placed };
+      if (type === "2") {
+        const qty = side === "0" ? Number(q.get("quoteOrderQty")) / x.price : Number(q.get("quantity"));
+        const sign = side === "0" ? 1 : -1;
+        x.bal.BTC += sign * qty; x.bal.USDT -= sign * qty * x.price;
+        o = { ...o, status: 2, executedQty: String(qty), executedQuoteQty: String(qty * x.price) };
+      } else o.stopQty = Number(q.get("quantity"));
+      x.orders[q.get("clientId")] = o;
+      if (x.mode === "putus-setelah-terima") throw new Error("timeout");
+      return reply({ orderId: x.placed });
+    }
+    throw new Error("rute tak dikenal " + u.pathname);
+  };
+  const rules = { BTC: { symbol: "BTC_USDT", stepSize: 0.00001, minQty: 0.00001, tickSize: 0.01, minNotional: 10 } };
+  x.broker = new TokoBroker(new TokoClient("kunci", "rahasia", x.http, "https://bursa.uji"), rules, 0.0025, 0);
+  return x;
+}
+const order = (qty = 2) => ({ coin: "BTC", side: "buy", qty, price: 100, reason: "uji", opens: true, atr: 4 });
+const liveCtx = (x, s) => ({ cfg: C, broker: x.broker, save() {}, log() {} });
+const buy = async (x, s) => { const f = await x.broker.execute(s, order(), 1, () => {}); if (f) { applyFill(s, f); s.pending = null; s.positions.BTC.stop = 90; s.positions.BTC.target = 150; await x.broker.protect(s, "BTC", () => {}); } return f; };
+
+test("asli: beli, pasang stop di bursa, jual membatalkan stop dulu; tidak ada jalur tarik dana", async () => {
+  const x = exchange(), s = initialState(1000, 0);
+  await buy(x, s);
+  assert.equal(x.placed, 2);
+  assert.ok(s.positions.BTC.stopOrder);
+  await closePosition(s, liveCtx(x, s), "BTC", 100, 2, "keluar");
+  assert.deepEqual(s.positions, {});
+  assert.ok(x.bal.BTC < 1e-6);
+  assert.ok(x.calls.findIndex((c) => c.endsWith("cancel")) > 0);
+  assert.ok(!x.calls.some((c) => c.includes("withdraw")));
+});
+
+test("asli: koneksi putus setelah order diterima tidak mengirim dua kali", async () => {
+  const x = exchange(), s = initialState(1000, 0);
+  x.mode = "putus-setelah-terima";
+  const f = await x.broker.execute(s, order(), 1, () => {});
+  assert.equal(x.placed, 1);
+  assert.ok(Math.abs(f.qty - 2) < 1e-9);
+});
+
+test("asli: order ditolak tidak mengubah apa pun; status gelap menghentikan bot tanpa kirim ulang", async () => {
+  const a = exchange(), s = initialState(1000, 0);
+  a.mode = "tolak";
+  assert.equal(await a.broker.execute(s, order(), 1, () => {}), null);
+  assert.equal(s.pending, null);
+  assert.equal(s.killed, null);
+  const b = exchange(), t = initialState(1000, 0);
+  b.mode = "gelap";
+  assert.equal(await b.broker.execute(t, order(), 1, () => {}), null);
+  assert.ok(t.pending && t.killed.includes("periksa bursa"));
+  await assert.rejects(() => b.broker.execute(t, order(), 2, () => {}));
+});
+
+test("asli: proses mati setelah kirim, dipulihkan dari catatan tanpa order baru", async () => {
+  const x = exchange(), s = initialState(1000, 0), disk = [];
+  await x.broker.execute(s, order(), 1, () => disk.push(structuredClone(s)));
+  const restored = disk.at(-1), fills = [];
+  assert.ok(restored.pending);
+  await syncLive(restored, x.broker, () => {}, (f) => fills.push(f), Date.now(), C);
+  assert.equal(x.placed, 2); // 1 beli + 1 stop pengaman, tanpa beli ulang
+  assert.equal(fills.length, 1);
+  assert.ok(!restored.pending);
+  const p = restored.positions.BTC;
+  assert.ok(p.stop > 0 && p.stop < p.entry && p.target > p.entry && p.stopOrder);
+});
+
+test("asli: pasang stop putus di tengah jalan tidak membuat stop ganda", async () => {
+  const x = exchange(), s = initialState(1000, 0);
+  await buy(x, s);
+  delete s.positions.BTC.stopOrder;
+  x.mode = "putus-setelah-terima";
+  await x.broker.protect(s, "BTC", () => {});
+  assert.ok(s.positions.BTC.stopOrder);
+  const before = x.placed;
+  await x.broker.protect(s, "BTC", () => {});
+  assert.equal(x.placed, before);
+});
+
+test("asli: stop yang jalan di bursa tercatat; saldo hilang menghentikan bot", async () => {
+  const x = exchange(), s = initialState(1000, 0), fills = [];
+  await buy(x, s);
+  const o = x.orders[s.positions.BTC.stopOrder.clientId];
+  Object.assign(o, { status: 2, executedQty: String(o.stopQty), executedQuoteQty: String(o.stopQty * 90) });
+  x.bal.BTC = 0;
+  await syncLive(s, x.broker, () => {}, (f) => fills.push(f), Date.now(), C);
+  assert.equal(fills[0].reason, "stop di bursa");
+  assert.deepEqual(s.positions, {});
+  assert.equal(s.killed, null);
+  const y = exchange(), u = initialState(1000, 0);
+  await buy(y, u);
+  y.bal.BTC = 0.1;
+  await syncLive(u, y.broker, () => {}, () => {}, Date.now(), C);
+  assert.ok(u.killed.includes("saldo"));
 });

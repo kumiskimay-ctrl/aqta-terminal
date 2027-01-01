@@ -18,6 +18,7 @@ RUN addgroup -S aqta && adduser -S aqta -G aqta
 COPY --from=build --chown=aqta:aqta /app/.next/standalone ./
 COPY --from=build --chown=aqta:aqta /app/.next/static ./.next/static
 COPY --from=build --chown=aqta:aqta /app/public ./public
+RUN mkdir -p /botcontrol && chown aqta:aqta /botcontrol
 USER aqta
 EXPOSE 3000
 CMD ["node", "server.js"]

@@ -1,149 +1,111 @@
 /**
- * Mesin bot mode PAPER. Murni (tanpa I/O): backtest dan latihan memakai fungsi yang SAMA.
- * Keputusan pada penutupan bar t hanya memakai data sampai t. Tidak ada order sungguhan di modul ini.
+ * Siklus bot. Satu alur yang sama untuk uji data lama, latihan (PAPER), dan uang asli: yang berbeda hanya `Broker`.
  */
-export interface Bar { t: number; o: number; h: number; l: number; c: number }
-export interface Config {
-  startEquity: number;
-  lookbacks: number[];      // bar harian
-  atrWindow: number;
-  stopAtr: number;
-  riskPerTrade: number;     // bagian ekuitas yang hilang bila stop kena (tanpa lompatan harga)
-  maxPosition: number;      // nilai posisi per koin / ekuitas
-  maxGross: number;         // total nilai posisi / ekuitas (1 = tanpa leverage)
-  targetVol: number;        // setahun
-  dailyLossLimit: number;
-  maxDrawdown: number;
-  feeRate: number;          // per sisi: biaya + pajak
-  slippage: number;         // per sisi
-  fundingPerDay: number;    // asumsi biaya menahan posisi futures (selalu dibebankan)
-}
-export const DEFAULT_CONFIG: Config = {
-  startEquity: 10_000, lookbacks: [7, 21, 84], atrWindow: 14, stopAtr: 2, riskPerTrade: 0.01,
-  maxPosition: 0.5, maxGross: 1, targetVol: 0.2, dailyLossLimit: 0.03, maxDrawdown: 0.15,
-  feeRate: 0.0025, slippage: 0.0005, fundingPerDay: 0.0003,
-};
-export interface Position { qty: number; entry: number; stop: number; mark: number; openedAt: number }
-export interface State {
-  cash: number; equity: number; peak: number; killed: string | null; lastT: number;
-  positions: Record<string, Position>;
-}
-export interface Fill { t: number; coin: string; side: "buy" | "sell"; qty: number; price: number; fee: number; reason: string; pnl?: number }
+import type { Config } from "./config";
+import { applyFill, checkBrakes, dailyBlocked, markAll, protectNew, sizeOrder, trail, trigger, type Fill, type Order, type State } from "./portfolio";
+import { decide, type Bar, type Decision, type Market } from "./strategy";
 
-export const initialState = (c: Config): State => ({ cash: c.startEquity, equity: c.startEquity, peak: c.startEquity, killed: null, lastT: 0, positions: {} });
-export const warmup = (c: Config) => Math.max(...c.lookbacks, c.atrWindow, 30) + 1;
-
-/** +1 bila semua jangka naik, -1 bila semua turun, selain itu 0. `score` = jumlah arah. */
-export function signal(closes: number[], lookbacks: number[]) {
-  const last = closes[closes.length - 1];
-  const score = lookbacks.reduce((s, L) => s + Math.sign(last - closes[closes.length - 1 - L]), 0);
-  return { score, dir: Math.abs(score) === lookbacks.length ? Math.sign(score) : 0 };
+export interface Broker {
+  /** Jalankan order. null = tidak ada yang terisi. Wajib aman bila proses mati di tengah jalan. */
+  execute(state: State, order: Order, t: number, save: () => void): Promise<Fill | null>;
+  /** Pasang atau perbarui stop di bursa (latihan: tidak ada yang perlu dilakukan). */
+  protect(state: State, coin: string, save: () => void): Promise<void>;
 }
-export function atr(bars: Bar[], w: number) {
-  let s = 0;
-  for (let i = bars.length - w; i < bars.length; i++) {
-    const b = bars[i], pc = bars[i - 1].c;
-    s += Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+
+export class PaperBroker implements Broker {
+  cfg: Config;
+  constructor(cfg: Config) { this.cfg = cfg; }
+  async execute(_s: State, o: Order, t: number): Promise<Fill> {
+    const price = o.price * (o.side === "buy" ? 1 + this.cfg.slippage : 1 - this.cfg.slippage);
+    return { t, coin: o.coin, side: o.side, qty: o.qty, price, fee: o.qty * price * this.cfg.feeRate, reason: o.reason };
   }
-  return s / w;
-}
-export function annualVol(closes: number[], w = 30) {
-  const r = closes.slice(-w - 1).map((v, i, a) => (i ? Math.log(v / a[i - 1]) : 0)).slice(1);
-  const m = r.reduce((a, b) => a + b, 0) / r.length;
-  return Math.sqrt((r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)) * 365);
+  async protect() {}
 }
 
-const markAll = (s: State) => (s.equity = s.cash + Object.values(s.positions).reduce((a, p) => a + p.qty * (p.mark - p.entry), 0));
-const gross = (s: State) => Object.values(s.positions).reduce((a, p) => a + Math.abs(p.qty) * p.mark, 0);
+export interface Ctx {
+  cfg: Config; broker: Broker; save: () => void; log: (f: Fill) => void;
+  /** harga saat ini (latihan dan asli); uji data lama memakai harga penutupan */
+  quote?: Record<string, number>;
+}
 
-/** Tutup posisi pada harga acuan (kena slippage yang merugikan). */
-function close(s: State, c: Config, coin: string, ref: number, t: number, reason: string): Fill {
+async function send(s: State, ctx: Ctx, order: Order, t: number): Promise<Fill | null> {
+  const raw = await ctx.broker.execute(s, order, t, ctx.save);
+  if (!raw) return null;
+  const fill = applyFill(s, raw);
+  s.pending = null;
+  ctx.log(fill);
+  ctx.save();
+  return fill;
+}
+
+export async function closePosition(s: State, ctx: Ctx, coin: string, price: number, t: number, reason: string, part = 1) {
   const p = s.positions[coin];
-  const price = ref * (1 - Math.sign(p.qty) * c.slippage);
-  const fee = Math.abs(p.qty) * price * c.feeRate;
-  const pnl = p.qty * (price - p.entry) - fee;
-  s.cash += pnl;
-  delete s.positions[coin];
-  return { t, coin, side: p.qty > 0 ? "sell" : "buy", qty: Math.abs(p.qty), price, fee, reason, pnl };
+  if (!p) return null;
+  const f = await send(s, ctx, { coin, side: p.qty > 0 ? "sell" : "buy", qty: Math.abs(p.qty) * part, price, reason, opens: false }, t);
+  const rest = s.positions[coin];
+  // sisa yang terlalu kecil untuk dijual tidak dianggap posisi lagi
+  if (rest && part === 1 && Math.abs(rest.qty) * price < ctx.cfg.minNotional) { delete s.positions[coin]; markAll(s); ctx.save(); }
+  else if (rest && !f && !s.pending) await ctx.broker.protect(s, coin, ctx.save); // gagal jual: pasang lagi pengamannya
+  return f;
 }
 
-/**
- * Proses satu bar tutup untuk semua koin. `history[coin]` = bar sampai dan termasuk t.
- * `halt` = tombol darurat manual.
- */
-export function step(prev: State, history: Record<string, Bar[]>, c: Config, t: number, halt = false): { state: State; fills: Fill[] } {
-  if (t <= prev.lastT) return { state: prev, fills: [] }; // idempoten: bar yang sama tidak diproses dua kali
-  const s: State = structuredClone(prev);
-  const fills: Fill[] = [];
-  const startEquity = s.equity;
-  const coins = Object.keys(history).sort().filter((k) => history[k].length >= warmup(c) && history[k][history[k].length - 1].t === t);
+export async function closeAll(s: State, ctx: Ctx, t: number, reason: string) {
+  for (const coin of Object.keys(s.positions)) await closePosition(s, ctx, coin, s.positions[coin].mark, t, reason);
+}
 
-  // 1) stop loss dan biaya menahan
-  for (const coin of coins) {
-    const p = s.positions[coin];
-    if (!p) continue;
-    const b = history[coin][history[coin].length - 1];
-    const long = p.qty > 0;
-    s.cash -= Math.abs(p.qty) * b.o * c.fundingPerDay;
-    if (long ? b.l <= p.stop : b.h >= p.stop) {
-      const ref = long ? Math.min(b.o, p.stop) : Math.max(b.o, p.stop); // harga melompat: isi di harga buka
-      fills.push(close(s, c, coin, ref, t, "stop loss"));
-    } else p.mark = b.c;
+/** Jaga posisi pada rentang harga (latihan dan asli: harga terkini; uji data lama: bar harian). */
+export async function guard(s: State, ctx: Ctx, prices: Record<string, { o: number; h: number; l: number; c: number }>, t: number) {
+  const day = new Date(t).toISOString().slice(0, 10);
+  if (s.dayKey !== day) { s.dayKey = day; s.dayStart = s.equity; } // patokan rugi harian diambil sebelum harga baru dihitung
+  for (const coin of Object.keys(s.positions)) {
+    const p = s.positions[coin], px = prices[coin];
+    if (!p || !px) continue;
+    const hit = trigger(p, px.o, px.h, px.l);
+    if (hit?.kind === "stop") { await closePosition(s, ctx, coin, hit.price, t, p.stop > p.entry === p.qty > 0 ? "trailing stop" : "stop loss"); continue; }
+    if (hit?.kind === "target") {
+      const f = await closePosition(s, ctx, coin, hit.price, t, "ambil untung separuh", 0.5);
+      const rest = s.positions[coin];
+      if (rest && !s.pending) {
+        rest.partial = true;
+        if (f) rest.stop = rest.qty > 0 ? Math.max(rest.stop, rest.entry) : Math.min(rest.stop, rest.entry);
+        await ctx.broker.protect(s, coin, ctx.save);
+      }
+    }
+    if (s.positions[coin]) s.positions[coin].mark = px.c;
   }
   markAll(s);
-  s.peak = Math.max(s.peak, s.equity);
+  if (checkBrakes(s, ctx.cfg, day)) await closeAll(s, ctx, t, s.killed!);
+  ctx.save();
+}
 
-  // 2) rem keras: tidak bisa dilewati sinyal
-  if (!s.killed && s.equity <= s.peak * (1 - c.maxDrawdown)) s.killed = `turun ${(c.maxDrawdown * 100).toFixed(0)}% dari puncak`;
-  if (s.killed || halt) {
-    for (const coin of Object.keys(s.positions)) fills.push(close(s, c, coin, s.positions[coin].mark, t, s.killed ?? "tombol darurat"));
-    markAll(s);
-    s.lastT = t;
-    return { state: s, fills };
-  }
-
-  // 3) keluar bila tren tidak lagi searah
-  for (const coin of coins) {
-    const p = s.positions[coin];
+/** Keputusan sekali sehari sesudah bar tutup. `open` = boleh membuka posisi baru. */
+export async function decideCycle(s: State, ctx: Ctx, data: Record<string, Bar[]>, t: number, open: boolean): Promise<{ market: Market; decisions: Decision[] } | null> {
+  if (t <= s.lastT) return null; // bar yang sama tidak diproses dua kali
+  const held = Object.fromEntries(Object.entries(s.positions).map(([k, p]) => [k, Math.sign(p.qty)]));
+  const res = decide(data, t, ctx.cfg, held);
+  for (const d of res.decisions) {
+    const p = s.positions[d.coin];
     if (!p) continue;
-    const { score } = signal(history[coin].map((b) => b.c), c.lookbacks);
-    if (Math.sign(score) !== Math.sign(p.qty)) fills.push(close(s, c, coin, p.mark, t, "tren berbalik"));
+    const now = ctx.quote?.[d.coin] ?? d.price;
+    p.mark = now;
+    if (d.action === "EXIT") await closePosition(s, ctx, d.coin, now, t, d.why);
+    else { trail(p, d.price, d.atr, ctx.cfg); await ctx.broker.protect(s, d.coin, ctx.save); }
   }
   markAll(s);
-
-  // 4) masuk
-  if (s.equity > startEquity * (1 - c.dailyLossLimit)) {
-    const stopped = new Set(fills.map((f) => f.coin)); // tidak masuk lagi di bar yang sama
-    for (const coin of coins) {
-      if (s.positions[coin] || stopped.has(coin)) continue;
-      const bars = history[coin], closes = bars.map((b) => b.c);
-      const { dir } = signal(closes, c.lookbacks);
-      if (!dir) continue;
-      const px = closes[closes.length - 1] * (1 + dir * c.slippage);
-      const dist = c.stopAtr * atr(bars, c.atrWindow);
-      if (!(dist > 0) || dist >= px) continue;
-      const vol = annualVol(closes);
-      const value = Math.min(
-        (s.equity * c.riskPerTrade * px) / dist,
-        s.equity * c.maxPosition * Math.min(1, vol > 0 ? c.targetVol / vol : 1),
-        s.equity * c.maxGross - gross(s),
-      );
-      if (!(value > s.equity * 0.01)) continue;
-      const qty = (dir * value) / px, fee = value * c.feeRate;
-      s.cash -= fee;
-      s.positions[coin] = { qty, entry: px, stop: px - dir * dist, mark: closes[closes.length - 1], openedAt: t };
-      fills.push({ t, coin, side: dir > 0 ? "buy" : "sell", qty: Math.abs(qty), price: px, fee, reason: dir > 0 ? "buka long" : "buka short" });
-      markAll(s);
+  if (open && !checkBrakes(s, ctx.cfg, s.dayKey || new Date(t).toISOString().slice(0, 10)) && !dailyBlocked(s, ctx.cfg)) {
+    for (const d of res.decisions) {
+      if (s.positions[d.coin]) continue;
+      const order = sizeOrder(s, ctx.cfg, { ...d, price: ctx.quote?.[d.coin] ?? d.price }, res.market);
+      if (!order) continue;
+      const fill = await send(s, ctx, order, t);
+      if (fill && s.positions[d.coin]) {
+        protectNew(s.positions[d.coin], d.atr, ctx.cfg);
+        await ctx.broker.protect(s, d.coin, ctx.save);
+      }
+      if (s.killed) break;
     }
   }
   s.lastT = t;
-  return { state: s, fills };
-}
-
-/** Tombol darurat di luar jadwal: tutup semua pada harga terakhir yang diketahui, tanpa menunggu bar baru. */
-export function closeAll(prev: State, c: Config, t: number, reason: string): { state: State; fills: Fill[] } {
-  const s: State = structuredClone(prev);
-  const fills = Object.keys(s.positions).map((coin) => close(s, c, coin, s.positions[coin].mark, t, reason));
-  markAll(s);
-  return { state: s, fills };
+  ctx.save();
+  return res;
 }

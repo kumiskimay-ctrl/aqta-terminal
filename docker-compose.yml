@@ -15,6 +15,8 @@ services:
         read_only: true
         volume:
           nocopy: true
+      # pengaturan bot dari halaman admin (ditulis website, hanya dibaca bot)
+      - bot_control:/botcontrol
   # Bot latihan (uang bohongan). Hanya jalan bila diminta: docker compose --profile bot up -d --build bot
   bot:
     profiles: ["bot"]
@@ -25,8 +27,20 @@ services:
       - BOT_COINS=${BOT_COINS:-BTC,ETH}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      - BOT_CONTROL=/botcontrol
+      - BOT_MODE=${BOT_MODE:-paper}
+      - BOT_LIVE_CONFIRM=${BOT_LIVE_CONFIRM:-}
+      - BOT_KEY_NO_WITHDRAW=${BOT_KEY_NO_WITHDRAW:-}
+      - TOKO_API_KEY=${TOKO_API_KEY:-}
+      - TOKO_API_SECRET=${TOKO_API_SECRET:-}
     volumes:
       - bot_data:/data
+      - type: volume
+        source: bot_control
+        target: /botcontrol
+        read_only: true
+        volume:
+          nocopy: true
     restart: unless-stopped
   caddy:
     image: caddy:2-alpine
@@ -42,3 +56,4 @@ services:
 volumes:
   caddy_data:
   bot_data:
+  bot_control:

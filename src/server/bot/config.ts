@@ -1,0 +1,57 @@
+/** Pengaturan bot. Batas keras di bawah tidak bisa dilampaui lewat tombol pengaturan. */
+export interface Config {
+  capital: number;          // modal yang dikelola bot (USDT)
+  riskPerTrade: number;     // bagian ekuitas yang hilang bila stop kena (tanpa lompatan harga)
+  maxDrawdown: number;
+  dailyLossLimit: number;
+  compounding: boolean;     // false: ukuran posisi tidak ikut membesar bersama keuntungan
+  allowShort: boolean;      // hanya latihan; bursa spot tidak bisa short
+  universe: number;         // jumlah koin teramai yang boleh dipilih
+  maxPositions: number;
+  maxPosition: number;      // nilai satu posisi / ekuitas
+  cashReserve: number;
+  lookbacks: number[];
+  atrWindow: number;
+  stopAtr: number;
+  takeProfitR: number;      // jual separuh saat untung sebesar sekian kali risiko awal
+  trailAtr: number;
+  feeRate: number;          // per sisi, termasuk pajak
+  slippage: number;
+  fundingPerDay: number;    // hanya posisi short
+  minNotional: number;
+}
+export const DEFAULT_CONFIG: Config = {
+  capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, allowShort: false,
+  universe: 15, maxPositions: 5, maxPosition: 0.25, cashReserve: 0.1, lookbacks: [7, 21, 84], atrWindow: 14,
+  stopAtr: 2.5, takeProfitR: 2, trailAtr: 3, feeRate: 0.0025, slippage: 0.001, fundingPerDay: 0.0003, minNotional: 10,
+};
+export const LIMITS = { capital: [50, 1_000_000], riskPerTrade: [0.001, 0.02], maxDrawdown: [0.05, 0.3], dailyLossLimit: [0.01, 0.1] } as const;
+
+/** Pengaturan yang boleh diubah pemilik dari halaman bot. */
+export interface Control {
+  running: boolean;        // false: tidak membuka posisi baru (posisi lama tetap dijaga)
+  emergency: boolean;      // true: tutup semua dan berhenti
+  capital: number;
+  riskPerTrade: number;
+  maxDrawdown: number;
+  dailyLossLimit: number;
+  compounding: boolean;
+  resetAt: number;         // ulang modal latihan
+}
+export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0 };
+
+export function sanitizeControl(raw: unknown): Control {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const num = (k: keyof typeof LIMITS) => {
+    const v = Number(r[k]);
+    return Number.isFinite(v) && v > 0 ? Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)) : DEFAULT_CONTROL[k];
+  };
+  return {
+    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0,
+    capital: num("capital"), riskPerTrade: num("riskPerTrade"), maxDrawdown: num("maxDrawdown"), dailyLossLimit: num("dailyLossLimit"),
+  };
+}
+export const toConfig = (c: Control, allowShort = false): Config => ({
+  ...DEFAULT_CONFIG, capital: c.capital, riskPerTrade: c.riskPerTrade, maxDrawdown: c.maxDrawdown,
+  dailyLossLimit: c.dailyLossLimit, compounding: c.compounding, allowShort,
+});

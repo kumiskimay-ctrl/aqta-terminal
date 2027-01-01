@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG, initialState, step, warmup, type Bar, type Config, type Fill } from "./engine";
 
-export interface Summary { days: number; trades: number; ret: number; maxDd: number; winRate: number | null; buyHold: number; buyHoldDd: number; killed: string | null }
+export interface Summary { days: number; trades: number; ret: number; maxDd: number; winRate: number | null; buyHold: number; buyHoldDd: number; killed: string | null;
+  killedAt: number | null; t: number[]; equity: number[]; hold: number[] }
 
 const drawdown = (eq: number[]) => { let p = eq[0], d = 0; for (const v of eq) { p = Math.max(p, v); d = Math.max(d, 1 - v / p); } return d; };
 
@@ -12,6 +13,7 @@ export function replay(data: Record<string, Bar[]>, c: Config = DEFAULT_CONFIG):
   let s = initialState(c);
   const eq = [s.equity], fills: Fill[] = [], hold = [c.startEquity];
   let prevPx: Record<string, number> = {};
+  let killedAt: number | null = null;
   for (const t of times) {
     const hist: Record<string, Bar[]> = {};
     const px: Record<string, number> = {};
@@ -24,6 +26,7 @@ export function replay(data: Record<string, Bar[]>, c: Config = DEFAULT_CONFIG):
     }
     const r = step(s, hist, c, t);
     s = r.state;
+    if (s.killed && killedAt === null) killedAt = t;
     fills.push(...r.fills);
     eq.push(s.equity);
     const ch = Object.keys(px).filter((k) => prevPx[k]).map((k) => px[k] / prevPx[k] - 1);
@@ -36,5 +39,6 @@ export function replay(data: Record<string, Bar[]>, c: Config = DEFAULT_CONFIG):
     ret: s.equity / c.startEquity - 1, maxDd: drawdown(eq),
     winRate: closed.length ? closed.filter((f) => f.pnl! > 0).length / closed.length : null,
     buyHold: hold[hold.length - 1] / c.startEquity - 1, buyHoldDd: drawdown(hold), killed: s.killed,
+    killedAt, t: [times[0], ...times], equity: eq, hold,
   };
 }

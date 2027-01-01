@@ -65,7 +65,10 @@ async function tick() {
 }
 
 async function backtestText() {
-  const r = replay(await history(), C);
+  const data = await history();
+  const r = replay(data, C);
+  const free = replay(data, { ...C, maxDrawdown: 1 }); // hanya untuk menilai aturan; bot latihan tetap memakai rem
+  writeFileSync(path.join(DIR, "backtest.json"), JSON.stringify({ coins: COINS, brake: r, free }));
   return `Koin ${COINS.join(", ")} | ${r.days} hari | ${r.trades} transaksi tertutup\nBot             : hasil ${pct(r.ret)}, turun terdalam ${pct(r.maxDd)}, menang ${pct(r.winRate)}${r.killed ? `, BERHENTI (${r.killed})` : ""}\nBeli lalu diam  : hasil ${pct(r.buyHold)}, turun terdalam ${pct(r.buyHoldDd)}`;
 }
 

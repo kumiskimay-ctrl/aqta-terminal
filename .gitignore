@@ -11,3 +11,4 @@ next-env.d.ts
 
 # Cadangan database (berisi data pelanggan)
 /cadangan/
+bot-data

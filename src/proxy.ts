@@ -35,6 +35,7 @@ export async function proxy(req: NextRequest) {
   if (session && pathname.startsWith("/api/") && limitedLocal(`api:${session.email}`, 900, 60_000)) {
     return NextResponse.json({ error: "Terlalu banyak permintaan. Coba lagi sebentar." }, { status: 429 });
   }
+  let locked = false;
   if (session && paywallOn() && !UNPAID_OK.includes(pathname)) {
     const st = await accessState(session.email);
     if (st === "unknown") {
@@ -45,13 +46,17 @@ export async function proxy(req: NextRequest) {
     }
     if (st === "no") {
       if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Langganan belum aktif. Buka /langganan." }, { status: 402 });
-      return NextResponse.redirect(new URL("/langganan", req.url));
+      // Halaman alat tetap bisa dibuka untuk dilihat, tetapi isinya terkunci (layout menampilkan kartu kunci). Data tetap ditolak di API (402).
+      if (req.method !== "GET") return NextResponse.redirect(new URL("/langganan", req.url));
+      locked = true;
     }
   }
   if (session) {
     // Teruskan email ke server component lewat header yang tidak bisa dipalsukan klien.
     const headers = new Headers(req.headers);
     headers.set("x-aqta-user", encodeURIComponent(session.email));
+    headers.delete("x-aqta-locked");
+    if (locked) headers.set("x-aqta-locked", "1");
 
     // Ekosistem: pertama kali masuk ke pemilihan; selanjutnya "/" membuka ekosistem terakhir yang dipakai.
     const isPage = !pathname.startsWith("/api/") && req.method === "GET";

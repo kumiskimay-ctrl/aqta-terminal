@@ -9,8 +9,12 @@ Jalan 24/7 sebagai layanan terpisah. Default PAPER (uang bohongan). Uang asli te
 Halaman: https://aquantcore.com/api/bot (kendali, keputusan, dan kunci hanya untuk admin).
 
 ## Alur
-Data harian (30 koin teramai) -> keadaan pasar (tren BTC + HMM) -> satu keputusan per koin (tren+Kalman, kekuatan relatif,
+Lilin tertutup (30 koin teramai) -> keadaan pasar (tren BTC + HMM) -> satu keputusan per koin (tren+Kalman, kekuatan relatif,
 aliran order) -> ukuran posisi dan batas risiko -> order -> jaga tiap 1 menit (stop, trailing, ambil separuh) -> catat.
+
+## Kecepatan
+Bawaan: keputusan tiap lilin 1 jam (pilihan 15 menit, 1 jam, 4 jam, 1 hari) di tab Pengaturan. Jumlah transaksi tidak dibatasi; rem rugi harian
+dan penurunan modal tetap berlaku. Uji data lama membandingkan tiap kecepatan dengan biaya. Ganti kecepatan = hitungan latihan mulai lagi.
 
 ## Uang asli (Tokocrypto, spot USDT: beli dan jual saja, tanpa short/leverage)
 Isi di `/opt/aqta/.env` (jangan pernah dikirim lewat chat), lalu `docker compose --profile bot up -d bot`:

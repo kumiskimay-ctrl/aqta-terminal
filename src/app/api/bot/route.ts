@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const c: Control = await readControl();
   if (action === "save") {
     Object.assign(c, sanitizeControl({
-      ...c, capital: f.get("capital"), compounding: f.get("compounding") !== null,
+      ...c, capital: f.get("capital"), tf: f.get("tf"), compounding: f.get("compounding") !== null,
       riskPerTrade: Number(f.get("riskPerTrade")) / 100, dailyLossLimit: Number(f.get("dailyLossLimit")) / 100, maxDrawdown: Number(f.get("maxDrawdown")) / 100,
     }));
   } else if (action === "pause" || action === "resume") c.running = action === "resume";
@@ -52,9 +52,9 @@ export async function GET(req: Request) {
   const html = renderPage({
     admin, control, tab: tabOf(new URL(req.url).searchParams.get("tab")), now: Date.now(),
     state: stateRaw ? JSON.parse(stateRaw) : null, live: liveRaw ? JSON.parse(liveRaw) : null,
-    fills: (ledgerRaw ?? "").trim().split("\n").filter(Boolean).slice(-100).reverse().map((l) => JSON.parse(l)),
+    fills: (ledgerRaw ?? "").trim().split("\n").filter(Boolean).slice(-600).reverse().map((l) => JSON.parse(l)),
     status, lab, liveRaw: admin ? liveRaw : null,
-    test: testRaw && (JSON.parse(testRaw) as { version?: number }).version === 2 ? testRaw : null,
+    test: testRaw && (JSON.parse(testRaw) as { version?: number }).version === 3 ? testRaw : null,
   });
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

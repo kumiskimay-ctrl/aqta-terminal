@@ -1,5 +1,5 @@
 /** Tampilan halaman bot (HTML di server, tanpa JavaScript di browser). */
-import { DEFAULT_CONFIG, LIMITS, type Control } from "./config";
+import { DEFAULT_CONFIG, LIMITS, TIMEFRAMES, type Control, type Tf } from "./config";
 import type { Position, State } from "./portfolio";
 import type { Summary } from "./report";
 import type { LabRow } from "./lab";
@@ -10,6 +10,9 @@ const pct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toLocaleString("id-ID
 const day = (t: number) => new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const tone = (v: number) => (v > 0 ? "up" : v < 0 ? "down" : "");
 const card = (label: string, value: string, cls = "", note = "") => `<div class="card"><span>${label}</span><b class="${cls}">${value}</b>${note ? `<small>${note}</small>` : ""}</div>`;
+
+const when = (t: number) => new Date(t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+const speed = (tf: string) => TIMEFRAMES[tf as Tf]?.label ?? tf;
 
 /** Grafik pertumbuhan 1 modal, skala logaritma supaya naik-turun awal dan akhir sama terbaca. */
 function chart(b: Summary, free: Summary) {
@@ -23,15 +26,21 @@ function chart(b: Summary, free: Summary) {
 <div class="legend"><span><i class="brake"></i>Bot dengan rem</span><span><i class="free"></i>Bot tanpa rem</span><span><i class="hold"></i>Beli BTC lalu diam</span></div>`;
 }
 
-function history(raw: string | null) {
+interface Compare { tf: string; days: number; ret: number; maxDd: number; trades: number; fees: number; killed: boolean }
+function history(raw: string | null, tf: string) {
   if (!raw) return `<p class="muted">Hasil uji belum tersedia.</p>`;
-  const { brake: b, free } = JSON.parse(raw) as { brake: Summary; free: Summary };
+  const j = JSON.parse(raw) as { tf: string; brake: Summary; free: Summary; compare: Compare[] };
+  const { brake: b, free } = j;
   const row = (name: string, ret: number, dd: number, trades: number | string) => `<tr><td>${name}</td><td class="${tone(ret)}">${pct(ret)}</td><td>${pct(-dd)}</td><td>${trades}</td></tr>`;
-  return `${b.killedAt ? `<p class="warn">Dalam uji ini, rem pengaman menghentikan bot pada <b>${day(b.killedAt)}</b>. Setelah itu modalnya diam, tidak diperdagangkan.</p>` : ""}
+  return `${j.tf === tf ? "" : `<p class="warn">Ini hasil untuk kecepatan ${speed(j.tf)}. Uji untuk ${speed(tf)} sedang disiapkan.</p>`}
+<h2>Makin sering, makin untung?</h2><div class="scroll"><table><tr><th>Keputusan tiap</th><th>Lama uji</th><th>Transaksi</th><th>Biaya bursa</th><th>Hasil</th><th>Turun terdalam</th></tr>${[...j.compare].sort((x, y) => TIMEFRAMES[x.tf as Tf].ms - TIMEFRAMES[y.tf as Tf].ms).map((c) => `<tr><td>${speed(c.tf)}${c.killed ? " (kena rem)" : ""}</td><td>${n(c.days)} hari</td><td>${n(c.trades)}</td><td>${pct(c.fees).replace("+", "")}</td><td class="${tone(c.ret)}">${pct(c.ret)}</td><td>${pct(-c.maxDd)}</td></tr>`).join("")}</table></div>
+<p class="muted small">Biaya dan hasil dihitung terhadap modal awal. Lama uji tiap baris berbeda, jadi bandingkan dengan hati-hati.</p>
+<h2>Grafik ${speed(j.tf)}</h2>
+${b.killedAt ? `<p class="warn">Dalam uji ini, rem pengaman menghentikan bot pada <b>${day(b.killedAt)}</b>. Setelah itu modalnya diam, tidak diperdagangkan.</p>` : ""}
 ${chart(b, free)}
 <div class="scroll"><table><tr><th>Cara</th><th>Hasil</th><th>Turun terdalam</th><th>Transaksi</th></tr>
 ${row("Bot dengan rem", b.ret, b.maxDd, b.trades)}${row("Bot tanpa rem", free.ret, free.maxDd, free.trades)}${row("Beli BTC lalu diam", b.buyHold, b.buyHoldDd, "-")}</table></div>
-<p class="muted">${n(b.days)} hari data lama, biaya sudah dihitung. Dua tahun terakhir: <b>${pct(b.recent)}</b>. "Bot tanpa rem" hanya pembanding. Koin yang diuji adalah yang ramai saat ini, jadi hasilnya bisa terlalu bagus.</p>`;
+<p class="muted">${n(b.days)} hari data lama, biaya sudah dihitung. "Bot tanpa rem" hanya pembanding. Koin yang diuji adalah yang ramai saat ini, jadi hasilnya bisa terlalu bagus.</p>`;
 }
 
 /** Rincian strategi hanya untuk admin; pengguna lain hanya melihat jumlah yang lulus. */
@@ -51,6 +60,8 @@ export function panel(c: Control) {
     `<label>${label}<input type="number" name="${name}" step="${step}" min="${LIMITS[name][0] * factor}" max="${LIMITS[name][1] * factor}" value="${+(value * factor).toFixed(2)}" required></label>`;
   return `<h2>Pengaturan</h2><form method="post" action="/api/bot"><input type="hidden" name="tab" value="atur">
 <div class="cards">${field("capital", "Modal (USDT)", c.capital, 1, "1")}${field("riskPerTrade", "Rugi maks per transaksi (%)", c.riskPerTrade, 100, "0.1")}${field("dailyLossLimit", "Batas rugi harian (%)", c.dailyLossLimit, 100, "0.5")}${field("maxDrawdown", "Berhenti bila turun (%)", c.maxDrawdown, 100, "1")}</div>
+<label style="margin-top:12px">Kecepatan keputusan (jumlah transaksi tidak dibatasi)<select name="tf">${Object.entries(TIMEFRAMES).map(([k, v]) => `<option value="${k}"${k === c.tf ? " selected" : ""}>Tiap ${v.label}</option>`).join("")}</select></label>
+<p class="muted small">Makin sering berarti makin banyak biaya. Mengganti kecepatan mengulang hitungan 90 hari latihan.</p>
 <label class="check"><input type="checkbox" name="compounding" ${c.compounding ? "checked" : ""}> Keuntungan ikut diputar</label>
 <div class="actions"><button name="action" value="save">Simpan pengaturan</button></div>
 <p class="muted">Perubahan berlaku dalam sekitar 1 menit. Modal latihan baru berlaku setelah diulang.</p></form>
@@ -71,7 +82,7 @@ function engineView(raw: string | null, liveRaw: string | null) {
 }
 
 export type Tab = "ringkasan" | "riwayat" | "strategi" | "atur";
-export interface Fill { t: number; coin: string; side: string; price: number; reason: string; pnl?: number }
+export interface Fill { t: number; coin: string; side: string; price: number; fee: number; reason: string; pnl?: number }
 export interface Status { at: number; scannedAt?: number; scanned?: number; market: { regime: string; pStress: number } | null; decisions: { coin: string; action: string; why: string }[] }
 export interface PageData {
   admin: boolean; tab: Tab; control: Control; state: State | null; live: State | null; fills: Fill[];
@@ -112,14 +123,16 @@ function summary(d: PageData) {
   const gauge = Math.min(100, Math.round((loss / limit) * 100));
   const positions = Object.entries(s.positions);
   const picks = (st?.decisions ?? []).slice(0, 6);
+  const recent = d.fills.filter((f) => d.now - f.t < 86_400_000);
   return `<div class="grid">
 <section class="panel equity"><span class="muted">Saldo latihan</span><div class="big">${n(s.equity)} <small>USDT</small></div>
 <div class="${tone(today)}">${signed(today)} hari ini (${pct(s.dayStart > 0 ? today / s.dayStart : 0)})</div><div class="muted small">Sejak mulai: ${pct(s.equity / s.capital - 1)} dari ${n(s.capital)}</div>
+<div class="muted small">24 jam terakhir: ${n(recent.length)} order, biaya ${n(recent.reduce((a, f) => a + f.fee, 0))} USDT</div>
 ${spark(s.curve ?? [])}
 <div class="three"><div><span>Tersedia</span><b>${n(s.cash)}</b></div><div><span>Terpakai</span><b>${n(used)}</b></div><div><span>Porsi terpakai</span><b>${pct(s.equity > 0 ? used / s.equity : 0).replace("+", "")}</b></div></div></section>
 <section class="panel"><b>Batas rugi harian</b>
 <div class="gauge" style="--v:${gauge}"><div><b>${pct(loss).replace("+", "")}</b><small>dari ${pct(limit).replace("+", "")}</small></div></div>
-<p class="muted small">${st ? `${st.scanned ?? 0} koin dipindai pukul ${clock(st.scannedAt ?? st.at)}. Keputusan beli dibuat sekali sehari setelah lilin harian tutup.` : "Belum ada pemindaian."}</p>
+<p class="muted small">${st ? `${st.scanned ?? 0} koin dipindai pukul ${clock(st.scannedAt ?? st.at)}. Keputusan baru tiap lilin ${speed(d.control.tf)} tutup, posisi dijaga tiap menit. Jumlah transaksi tidak dibatasi.` : "Belum ada pemindaian."}</p>
 ${d.admin ? `<div class="actions">${d.control.running ? button("pause", "Jeda") : button("resume", "Aktifkan", "primary")}${button("scan", "Pindai sekarang", "primary")}</div>` : ""}</section></div>
 <h2>Posisi aktif <span class="count">${positions.length} / ${DEFAULT_CONFIG.maxPositions}</span></h2>
 <div class="panel">${positions.length ? positions.map(([k, p]) => position(k, p)).join("") : `<div class="empty">Tidak ada posisi. Bot menunggu arah yang jelas.</div>`}</div>
@@ -127,9 +140,9 @@ ${d.admin && picks.length ? `<h2>Sinyal teratas <span class="count">khusus admin
 }
 
 function records(d: PageData) {
-  const closed = d.fills.filter((f) => f.pnl !== undefined), total = closed.reduce((a, f) => a + f.pnl!, 0), won = closed.filter((f) => f.pnl! > 0).length;
+  const closed = d.fills.slice(0, 100).filter((f) => f.pnl !== undefined), total = closed.reduce((a, f) => a + f.pnl!, 0), won = closed.filter((f) => f.pnl! > 0).length;
   return `<div class="cards">${card("Hasil terkunci", `${signed(total)} USDT`, tone(total))}${card("Transaksi selesai", n(closed.length))}${card("Yang untung", closed.length ? pct(won / closed.length).replace("+", "") : "-")}</div>
-<h2>Riwayat</h2>${d.fills.length ? `<div class="scroll"><table><tr><th>Tanggal</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${d.fills.map((f) => `<tr><td>${day(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${n(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}`;
+<h2>Riwayat</h2><p class="muted small">100 order terakhir.</p>${d.fills.length ? `<div class="scroll"><table><tr><th>Tanggal</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${d.fills.slice(0, 100).map((f) => `<tr><td>${when(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${n(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}`;
 }
 
 const CSS = `:root{color-scheme:dark;--bg:#080b0d;--panel:#11171a;--line:#222d31;--text:#eaf1ef;--muted:#8a9a97;--up:#2ee59d;--down:#ff6b6b;--warn:#f5b942}
@@ -152,7 +165,7 @@ nav{display:flex;gap:4px;margin:14px 0;background:var(--panel);border:1px solid 
 .scroll svg{width:100%;height:auto}main>svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}main>svg polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
 .brake{stroke:var(--up);background:var(--up)}.free{stroke:var(--warn);background:var(--warn)}.hold{stroke:#6aa8ff;background:#6aa8ff}
 .axis{display:flex;justify-content:space-between;font-size:12px}.legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0 14px;font-size:13px}.legend i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
-label{display:grid;gap:4px;font-size:13px;color:var(--muted)}label.check{display:flex;gap:8px;margin-top:12px}input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px;font:15px system-ui;width:100%}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}label.check{display:flex;gap:8px;margin-top:12px}select,input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px;font:15px system-ui;width:100%}
 form{margin:0}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.actions form{flex:1}.actions form button{width:100%}button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:10px 16px;font:600 14px system-ui;cursor:pointer}button.primary{background:var(--text);color:var(--bg);border-color:var(--text)}button.danger{border-color:var(--down);color:var(--down)}ul.gate{list-style:none;padding:0}`;
 
 export function renderPage(d: PageData) {
@@ -163,7 +176,7 @@ export function renderPage(d: PageData) {
   const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
   const tab = tabs.some(([k]) => k === d.tab) ? d.tab : "ringkasan";
   const body = tab === "riwayat" ? records(d)
-    : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test)}`
+    : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test, d.control.tf)}`
     : tab === "atur" ? panel(d.control)
     : summary(d);
   // hanya ringkasan yang menyegarkan diri, agar isian pengaturan tidak hilang

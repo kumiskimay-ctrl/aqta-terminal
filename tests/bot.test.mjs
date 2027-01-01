@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { DEFAULT_CONFIG as C, sanitizeControl } from "@/server/bot/config";
 import { decide } from "@/server/bot/strategy";
-import { applyFill, initialState, recordEquity, trail, trigger } from "@/server/bot/portfolio";
+import { applyFill, initialState, recordEquity, trail, trigger, useTimeframe } from "@/server/bot/portfolio";
 import { renderPage } from "@/server/bot/view";
 import { closeAll, closePosition, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { replay } from "@/server/bot/report";
@@ -233,4 +233,29 @@ test("dasbor: kendali dan sinyal hanya untuk admin; halaman kosong tidak galat",
   }
   assert.ok(!renderPage({ ...base, admin: false, tab: "atur" }).includes('name="capital"'));
   assert.ok(renderPage({ ...base, admin: false, state: null, status: null }).includes("Bot belum melapor"));
+});
+
+test("kecepatan: bawaan 1 jam; ganti kecepatan mengulang hitungan latihan", () => {
+  assert.equal(sanitizeControl({}).tf, "1h");
+  assert.equal(sanitizeControl({ tf: "15m" }).tf, "15m");
+  assert.equal(sanitizeControl({ tf: "toString" }).tf, "1h");
+  const s = initialState(1000, 0);
+  Object.assign(s, { closed: 7, equity: 1100, lastT: 99 });
+  useTimeframe(s, "1h", 500);
+  assert.deepEqual([s.tfSince, s.closedBase, s.equityBase, s.lastT], [500, 7, 1100, 0]);
+  s.lastT = 600;
+  useTimeframe(s, "1h", 900);
+  assert.deepEqual([s.tfSince, s.lastT], [500, 600]);
+});
+
+test("lilin 1 jam: tiap lilin diputuskan, tanpa batas jumlah transaksi; tidak mengintip", async () => {
+  const H = 3_600_000, g = rng(9).gauss;
+  let px = 100;
+  const data = Array.from({ length: 900 }, (_, i) => { const o = px; px *= Math.exp(0.002 + 0.012 * g()); return { t: (i + 1) * H, o, h: Math.max(o, px) * 1.004, l: Math.min(o, px) * 0.996, c: px, v: 1e6, tb: 5.3e5 }; });
+  const a = await replay({ BTC: data.slice(0, 600) });
+  const b = await replay({ BTC: data.map((x, i) => (i < 600 ? x : { ...x, o: 1, h: 2, l: 0.5, c: 1 })) });
+  assert.ok(a.trades > 0 && a.fees > 0);
+  assert.equal(a.days, 20);
+  // titik terakhir `a` di tengah hari, jadi dibandingkan sampai hari penuh sebelumnya
+  assert.deepEqual(b.equity.slice(0, a.equity.length - 1), a.equity.slice(0, -1));
 });

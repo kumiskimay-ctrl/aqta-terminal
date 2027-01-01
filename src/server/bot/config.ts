@@ -27,6 +27,16 @@ export const DEFAULT_CONFIG: Config = {
 };
 export const LIMITS = { capital: [50, 1_000_000], riskPerTrade: [0.001, 0.02], maxDrawdown: [0.05, 0.3], dailyLossLimit: [0.01, 0.1] } as const;
 
+/** Kecepatan keputusan = panjang lilin. testDays 0 = seluruh riwayat. */
+export const TIMEFRAMES = {
+  "15m": { ms: 900_000, label: "15 menit", testDays: 366 },
+  "1h": { ms: 3_600_000, label: "1 jam", testDays: 730 },
+  "4h": { ms: 14_400_000, label: "4 jam", testDays: 1460 },
+  "1d": { ms: 86_400_000, label: "1 hari", testDays: 0 },
+} as const;
+export type Tf = keyof typeof TIMEFRAMES;
+export const isTf = (v: unknown): v is Tf => typeof v === "string" && Object.hasOwn(TIMEFRAMES, v);
+
 /** Pengaturan yang boleh diubah pemilik dari halaman bot. */
 export interface Control {
   running: boolean;        // false: tidak membuka posisi baru (posisi lama tetap dijaga)
@@ -38,8 +48,9 @@ export interface Control {
   compounding: boolean;
   resetAt: number;         // ulang modal latihan
   scanAt: number;          // minta pindai ulang pasar sekarang
+  tf: Tf;                  // jumlah transaksi tidak dibatasi; ini seberapa sering diputuskan
 }
-export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0 };
+export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h" };
 
 export function sanitizeControl(raw: unknown): Control {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -48,7 +59,7 @@ export function sanitizeControl(raw: unknown): Control {
     return Number.isFinite(v) && v > 0 ? Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)) : DEFAULT_CONTROL[k];
   };
   return {
-    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0,
+    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf,
     capital: num("capital"), riskPerTrade: num("riskPerTrade"), maxDrawdown: num("maxDrawdown"), dailyLossLimit: num("dailyLossLimit"),
   };
 }

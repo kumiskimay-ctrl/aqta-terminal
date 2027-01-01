@@ -4,10 +4,10 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { DEFAULT_CONTROL, sanitizeControl, toConfig } from "@/server/bot/config";
+import { DEFAULT_CONTROL, sanitizeControl, TIMEFRAMES, toConfig } from "@/server/bot/config";
 import { closeAll, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { liveGate } from "@/server/bot/gate";
-import { initialState, markAll, recordEquity } from "@/server/bot/portfolio";
+import { initialState, markAll, recordEquity, useTimeframe } from "@/server/bot/portfolio";
 import { decide, MIN_BARS } from "@/server/bot/strategy";
 import { syncLive } from "@/server/bot/sync";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
@@ -38,19 +38,21 @@ async function notify(text) {
 }
 
 const client = process.env.TOKO_API_KEY && process.env.TOKO_API_SECRET ? new TokoClient(process.env.TOKO_API_KEY, process.env.TOKO_API_SECRET) : null;
-let market = null; // { data, t, at }
+let market = null; // { data, t, at, tf }
 let info = { market: null, decisions: [] };
-let gate = null, liveNote = "", lastScan = Date.now();
+let gate = null, liveNote = "", lastScan = Date.now(), lastTf = "";
 
-async function refreshMarket(force) {
-  if (!force && market && Date.now() - market.at < 14 * 60_000) return;
+async function refreshMarket(tf, force) {
+  const iv = TIMEFRAMES[tf].ms;
+  // ambil ulang begitu lilin berikutnya seharusnya sudah tutup
+  if (!force && market?.tf === tf && Date.now() - market.at < 14 * 60_000 && Date.now() < market.t + 2 * iv + 5_000) return;
   const held = ["state-paper.json", "state-live.json"].flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
   const coins = [...new Set(["BTC", ...held, ...(await topCoins(30))])];
-  const data = await fetchBars(coins);
+  const data = await fetchBars(coins, tf);
   if (!data.BTC || data.BTC.length < MIN_BARS) throw new Error("data BTC tidak tersedia");
   const t = data.BTC.at(-1).t;
-  if (Date.now() - (t + DAY) > 2 * DAY) throw new Error("data harga basi, tidak mengambil keputusan");
-  market = { data, t, at: Date.now() };
+  if (Date.now() - (t + iv) > Math.max(2 * iv, 30 * 60_000)) throw new Error("data harga basi, tidak mengambil keputusan");
+  market = { data, t, at: Date.now(), tf };
 }
 
 function makeCtx(name, cfg, broker, s) {
@@ -69,6 +71,8 @@ const bars = (prices) => Object.fromEntries(Object.entries(prices).map(([k, c]) 
 async function run(name, s, ctx, prices, c, open, mkt) {
   const killedBefore = s.killed, now = Date.now();
   ctx.quote = prices;
+  useTimeframe(s, c.tf, now);
+  if (mkt?.tf !== c.tf) mkt = null; // data kecepatan lama tidak dipakai memutuskan
   // buku atau saldo tidak bisa dipercaya: jangan menjual apa pun secara otomatis
   if (s.killed?.includes("periksa bursa") && !c.emergency) return ctx.save();
   if (c.emergency) for (const [k, p] of Object.entries(s.positions)) p.mark = prices[k] ?? p.mark;
@@ -106,8 +110,10 @@ async function live(prices, c) {
   const p = readJson(file("state-paper.json")), test = readJson(file("backtest.json"));
   gate = liveGate({
     mode: process.env.BOT_MODE, confirm: process.env.BOT_LIVE_CONFIRM, hasKeys: !!client, keyNoWithdraw: process.env.BOT_KEY_NO_WITHDRAW, canTrade,
-    paperDays: p ? (Date.now() - p.createdAt) / DAY : 0, paperTrades: p?.closed ?? 0, paperReturn: p ? p.equity / p.capital - 1 : 0, paperKilled: !!p?.killed,
-    backtestRecent: test?.brake?.recent ?? null,
+    // syarat dihitung hanya untuk kecepatan yang sedang dipakai
+    paperDays: p?.tf === c.tf ? (Date.now() - p.tfSince) / DAY : 0, paperTrades: p?.tf === c.tf ? p.closed - p.closedBase : 0,
+    paperReturn: p?.tf === c.tf ? p.equity / p.equityBase - 1 : 0, paperKilled: !!p?.killed,
+    backtestRecent: test?.tf === c.tf && test.brake?.days >= 365 ? test.brake.recent : null,
   });
   if (!broker || (!s && (!gate.open || liveNote))) return;
   if (!s) s = initialState(c.capital, Date.now());
@@ -130,13 +136,14 @@ async function tick(minute) {
   const c = control();
   const scan = c.scanAt > lastScan;
   if (scan) lastScan = c.scanAt;
-  try { await refreshMarket(scan || minute % 15 === 0); } catch (e) { error = e.message; }
+  try { await refreshMarket(c.tf, scan); } catch (e) { error = e.message; }
+  if (lastTf !== c.tf) { lastTf = c.tf; if (minute) backtest(c.tf); }
   const coins = new Set(["BTC"]);
   for (const f of ["state-paper.json", "state-live.json"]) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
-  if (market) for (const d of info.decisions) if (d.action === "LONG" || d.action === "SHORT") coins.add(d.coin);
+  if (market?.tf === c.tf) for (const d of info.decisions) if (d.action === "LONG" || d.action === "SHORT") coins.add(d.coin);
   let prices = {};
   try { prices = await fetchPrices([...coins]); } catch (e) { error ||= `harga terkini gagal: ${e.message}`; }
-  if (market) {
+  if (market?.tf === c.tf) {
     const s = readJson(file("state-paper.json"));
     const held = Object.fromEntries(Object.entries(s?.positions ?? {}).map(([k, p]) => [k, Math.sign(p.qty)]));
     const res = decide(market.data, market.t, toConfig(c, process.env.BOT_SHORT === "1"), held);
@@ -151,21 +158,23 @@ async function tick(minute) {
     try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
   }
   if (error) console.log("Gagal:", error);
-  writeJson(file("status.json"), { at: Date.now(), scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error });
+  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error });
 }
 
 // pekerjaan berat di proses terpisah agar penjagaan posisi tidak tertahan
 const jobs = new Set();
-function job(script, output, maxAgeDays, complete) {
+function job(script, output, fresh, env = {}) {
   if (jobs.has(script)) return;
   let j = null;
   try { j = readJson(file(output)); } catch { /* hitung ulang */ }
-  if (j && Date.now() - j.at < (complete(j) ? maxAgeDays : 1) * DAY) return;
+  if (j && fresh(j, (Date.now() - j.at) / DAY)) return;
   jobs.add(script);
-  spawn(process.execPath, ["--import", "./tests/_register.mjs", script], { stdio: "inherit" })
+  spawn(process.execPath, ["--max-old-space-size=700", "--import", "./tests/_register.mjs", script], { stdio: "inherit", env: { ...process.env, ...env } })
     .on("error", (e) => console.log(`${script} gagal:`, e.message))
     .on("close", () => jobs.delete(script));
 }
+const backtest = (tf) => job("bot/backtest.mjs", "backtest.json", (j, age) => j.version === 3 && j.tf === tf && age < 7, { BOT_TF: tf });
+const lab = () => job("bot/lab.mjs", "lab.json", (j, age) => age < (j.done && j.rows.some((r) => !r.error) ? 7 : 1));
 
 const cmd = process.argv[2];
 if (cmd === "status") console.log(JSON.stringify({ paper: readJson(file("state-paper.json")), live: readJson(file("state-live.json")) }, null, 2));
@@ -174,7 +183,7 @@ else if (cmd === "reset" || cmd === "reset-live") {
   const s = readJson(file(`state-${name}.json`));
   if (name === "live" && s && (Object.keys(s.positions).length || s.pending)) console.log("Masih ada posisi atau order uang asli. Tutup dulu (tombol darurat).");
   else { for (const f of [`state-${name}.json`, `ledger-${name}.jsonl`]) if (existsSync(file(f))) renameSync(file(f), file(`${f}.${Date.now()}.bak`)); console.log(`Catatan ${name} diulang.`); }
-} else if (cmd === "backtest") await import("./backtest.mjs");
+} else if (cmd === "backtest") { process.env.BOT_TF ||= control().tf; await import("./backtest.mjs"); }
 else {
   await notify(`[BOT] menyala. Mode diminta: ${process.env.BOT_MODE === "live" ? "LIVE (terkunci sampai semua syarat lulus)" : "PAPER"}`);
   for (let minute = 0; ; minute++) {
@@ -182,8 +191,8 @@ else {
     try {
       await tick(minute);
       if (minute % 60 === 0) {
-        job("bot/backtest.mjs", "backtest.json", 7, (j) => j.version === 2);
-        job("bot/lab.mjs", "lab.json", 7, (j) => j.done && j.rows.some((r) => !r.error));
+        backtest(control().tf);
+        lab();
       }
     } catch (e) { console.log("Gagal:", e.message); }
     await new Promise((r) => setTimeout(r, Math.max(5_000, 60_000 - (Date.now() - start))));

@@ -20,6 +20,8 @@ services:
   # Bot latihan (uang bohongan). Hanya jalan bila diminta: docker compose --profile bot up -d --build bot
   bot:
     profiles: ["bot"]
+    # bot tidak boleh menghabiskan memori website
+    mem_limit: 1g
     build:
       context: .
       dockerfile: bot/Dockerfile

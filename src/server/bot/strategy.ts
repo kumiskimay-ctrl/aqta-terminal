@@ -32,10 +32,14 @@ export function readMarket(btc: Bar[]): Market {
   const c = btc.map((b) => b.c), last = c[c.length - 1];
   const sma = mean(c.slice(-100)), mom = last / c[c.length - 31] - 1;
   const regime: Regime = last > sma && mom > 0 ? "naik" : last < sma && mom < 0 ? "turun" : "datar";
-  const key = `${btc[btc.length - 1].t}:${btc.length}:${last}`;
+  // pada lilin pendek, HMM dihitung sekali sehari dari data sampai kemarin: hasil sama di uji maupun saat jalan
+  let end = btc.length;
+  const DAY = 86_400_000, today = Math.floor(btc[end - 1].t / DAY);
+  if (btc[end - 1].t - btc[end - 2].t < DAY) while (end > 1 && Math.floor(btc[end - 1].t / DAY) === today) end--;
+  const key = `${btc[end - 1].t}:${btc[end - 1].c}:${btc.length}`;
   let pStress = hmmCache.get(key);
   if (pStress === undefined) {
-    const fit = fitHmm2(logReturns(c.slice(-501)).filter((v) => Number.isFinite(v)));
+    const fit = fitHmm2(logReturns(c.slice(Math.max(0, end - 501), end)).filter((v) => Number.isFinite(v)));
     pStress = fit?.supported ? fit.pStressNow : 0;
     if (hmmCache.size > 50) hmmCache.clear();
     hmmCache.set(key, pStress);
@@ -62,7 +66,7 @@ function factors(bars: Bar[], cfg: Config) {
   return { trend, flow, ret28: last / c[c.length - 29] - 1, dip, aboveSma: last > mean(c.slice(-100)) };
 }
 
-/** Koin teramai 30 hari terakhir. Dihitung dari bar yang sudah ada, jadi tidak memakai pengetahuan masa depan soal volume. */
+/** Koin teramai dalam 30 lilin terakhir. Dihitung dari bar yang sudah ada, jadi tidak memakai pengetahuan masa depan soal volume. */
 export function selectUniverse(data: Record<string, Bar[]>, t: number, cfg: Config): string[] {
   return Object.keys(data)
     .filter((k) => data[k].length >= MIN_BARS && data[k][data[k].length - 1].t === t)

@@ -18,6 +18,8 @@ export interface State {
   positions: Record<string, Position>; pending: Pending | null; closed: number;
   /** riwayat saldo [waktu, nilai], satu titik per jam, untuk grafik */
   curve?: [number, number][];
+  /** kecepatan yang sedang dipakai, dan titik awal penilaiannya (syarat uang asli dihitung dari sini) */
+  tf?: string; tfSince?: number; closedBase?: number; equityBase?: number;
 }
 
 export const initialState = (capital: number, now: number): State => ({
@@ -34,6 +36,12 @@ export function recordEquity(s: State, t: number) {
   if (curve.length > 1 && hour(curve[curve.length - 1][0]) === hour(t)) curve[curve.length - 1] = [t, s.equity];
   else curve.push([t, s.equity]);
   if (curve.length > 2200) curve.splice(0, curve.length - 2200);
+}
+
+/** Ganti kecepatan: hitungan latihan untuk syarat uang asli mulai lagi dari nol. */
+export function useTimeframe(s: State, tf: string, now: number) {
+  if (s.tf === tf) return;
+  s.tf = tf; s.tfSince = now; s.closedBase = s.closed; s.equityBase = s.equity; s.lastT = 0;
 }
 
 /** Catat hasil order. qty pada fill selalu positif; posisi long qty > 0, short qty < 0. */

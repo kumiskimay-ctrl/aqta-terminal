@@ -1,6 +1,7 @@
 // Data pasar publik (tanpa kunci).
 import { pool } from "@/server/quant/data";
 import { getJson } from "@/server/cache";
+import { TIMEFRAMES } from "@/server/bot/config";
 
 const BASE = "https://data-api.binance.vision/api/v3";
 const DAY = 86_400_000;
@@ -17,21 +18,22 @@ export async function topCoins(n) {
     .map((r) => r.coin);
 }
 
-const toBars = (rows) => rows.filter((r) => Number(r[0]) + DAY <= Date.now())
+const toBars = (rows, iv) => rows.filter((r) => Number(r[0]) + iv <= Date.now())
   .map((r) => ({ t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), v: Number(r[7]), tb: Number(r[10]) }));
 
-/** Bar harian tertutup. `full` = seluruh riwayat (untuk uji data lama). */
-export async function fetchBars(coins, full = false) {
+/** Lilin yang sudah tutup. `days` diisi = riwayat panjang untuk uji data lama (0 = semua). */
+export async function fetchBars(coins, tf = "1d", days) {
+  const iv = TIMEFRAMES[tf].ms, url = (coin) => `${BASE}/klines?symbol=${coin}USDT&interval=${tf}`;
   const res = await pool(coins, 4, async (coin) => {
-    if (!full) return toBars(await getJson(`${BASE}/klines?symbol=${coin}USDT&interval=1d&limit=600`));
+    if (days === undefined) return toBars(await getJson(`${url(coin)}&limit=600`), iv);
     const all = [];
-    for (let start = 0, page = 0; page < 10; page++) {
-      const rows = await getJson(`${BASE}/klines?symbol=${coin}USDT&interval=1d&startTime=${start}&limit=1000`);
-      all.push(...rows);
+    for (let start = days ? Date.now() - days * DAY : 0, page = 0; page < 45; page++) {
+      const rows = await getJson(`${url(coin)}&startTime=${start}&limit=1000`);
+      all.push(...toBars(rows, iv)); // diringkas per halaman agar hemat memori
       if (rows.length < 1000) break;
-      start = Number(rows.at(-1)[0]) + DAY;
+      start = Number(rows.at(-1)[0]) + iv;
     }
-    return toBars(all);
+    return all;
   });
   return Object.fromEntries(coins.flatMap((k, i) => (res[i].status === "fulfilled" && res[i].value.length ? [[k, res[i].value]] : [])));
 }

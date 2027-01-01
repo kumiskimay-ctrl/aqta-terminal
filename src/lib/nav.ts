@@ -192,6 +192,7 @@ export const NAV: NavCategory[] = [
     entries: [
       L("calc", "Kalkulator & Risiko", "/tools?tab=calc", Calculator, "Ukuran posisi, risk/reward, likuidasi"),
       L("paper", "Paper Trading", "/tools?tab=paper", FileCheck2, "Latihan tanpa uang nyata"),
+      L("bot", "Bot Latihan (simulasi)", "/api/bot", BrainCircuit, "Lihat bot berlatih dengan uang bohongan; bukan saran beli atau jual"),
       L("backtest", "Backtest cepat", "/tools?tab=backtest", History, "Uji sederhana untuk eksplorasi; pembuktian ketat ada di Uji Strategi"),
       L("journal", "Jurnal", "/tools?tab=journal", BookOpen, "Catatan trading"),
       L("alerts", "Alert Harga", "/tools?tab=alerts", Bell, "Notifikasi harga"),

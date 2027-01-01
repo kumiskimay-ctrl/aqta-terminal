@@ -4,15 +4,16 @@
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { DEFAULT_CONTROL, MAJORS, sanitizeControl, TIMEFRAMES, toConfig } from "@/server/bot/config";
+import { DEFAULT_CONTROL, futuresConfig, MAJORS, sanitizeControl, TIMEFRAMES, toConfig } from "@/server/bot/config";
+import { BinanceBroker, BinanceClient, orderRequest, stopRequest, syncTestnet } from "@/server/bot/binance";
 import { closeAll, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { liveGate } from "@/server/bot/gate";
-import { initialState, markAll, recordEquity, track, useTimeframe } from "@/server/bot/portfolio";
+import { applyFunding, initialState, markAll, recordEquity, track, useTimeframe } from "@/server/bot/portfolio";
 import { decide, MIN_BARS } from "@/server/bot/strategy";
 import { syncLive } from "@/server/bot/sync";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
 import { alerts } from "@/server/bot/ops";
-import { fetchBars, fetchPrices, topCoins } from "./market.mjs";
+import { fetchBars, fetchFunding, fetchPrices, topCoins } from "./market.mjs";
 import { owns, refresh, release, tryLock } from "./lock.mjs";
 import { chats, flush, send as notify, telegramOn } from "./telegram.mjs";
 
@@ -40,16 +41,20 @@ const control = () => {
 };
 
 const client = process.env.TOKO_API_KEY && process.env.TOKO_API_SECRET ? new TokoClient(process.env.TOKO_API_KEY, process.env.TOKO_API_SECRET) : null;
+// futures hanya testnet (uang mainan); tidak ada jalur uang asli
+const demo = process.env.BINANCE_TESTNET_KEY && process.env.BINANCE_TESTNET_SECRET ? new BinanceClient(process.env.BINANCE_TESTNET_KEY, process.env.BINANCE_TESTNET_SECRET) : null;
+let testnetNote = "";
 let market = null; // { data, t, at, tf }
 let info = { market: null, decisions: [] };
 let gate = null, liveNote = "", lastScan = Date.now(), lastKey = "", reportDay = null;
 const JOURNAL = file("decisions.jsonl");
 
+const STATES = ["state-paper.json", "state-live.json", "state-futures.json", "state-testnet.json"];
 async function refreshMarket(tf, universe, force) {
   const iv = TIMEFRAMES[tf].ms;
   // ambil ulang begitu lilin berikutnya seharusnya sudah tutup
   if (!force && market?.tf === tf && market.universe === universe && Date.now() - market.at < 14 * 60_000 && Date.now() < market.t + 2 * iv + 5_000) return;
-  const held = ["state-paper.json", "state-live.json"].flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
+  const held = STATES.flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
   const coins = [...new Set([...MAJORS, ...held, ...(universe === "all" ? await topCoins(30) : [])])];
   const data = await fetchBars(coins, tf);
   if (!data.BTC || data.BTC.length < MIN_BARS) throw new Error("data BTC tidak tersedia");
@@ -107,6 +112,64 @@ async function paper(prices, c) {
   await run("paper", s, makeCtx("paper", cfg, new PaperBroker(cfg), s), prices, c, true, market);
 }
 
+/** SHADOW: catat order yang AKAN dikirim ke bursa futures, tanpa mengirim apa pun. */
+const shadow = (row) => {
+  const f = file("shadow-orders.jsonl");
+  if (existsSync(f) && statSync(f).size > 5_000_000) renameSync(f, `${f}.1`);
+  appendFileSync(f, JSON.stringify(row) + "\n");
+};
+class ShadowBroker extends PaperBroker {
+  async execute(s, o, t) {
+    const fill = await super.execute(s, o, t);
+    shadow({ at: t, leverage: o.leverage, marginType: "ISOLATED", order: orderRequest(`${o.coin}USDT`, o, o.qty, "shadow") });
+    return fill;
+  }
+  async protect(s, coin) {
+    const p = s.positions[coin];
+    if (p?.stop > 0) shadow({ at: Date.now(), stop: stopRequest(`${coin}USDT`, p.qty, Math.abs(p.qty), p.stop, "shadow") });
+  }
+}
+
+const load = (name, c) => {
+  let s = readJson(file(`state-${name}.json`));
+  // testnet tidak diulang selagi masih ada posisi atau order di bursa
+  const busy = name === "testnet" && s && (Object.keys(s.positions).length || s.pending);
+  if (!s || (c.resetAt > s.createdAt && !busy)) {
+    if (s) for (const f of [`state-${name}.json`, `ledger-${name}.jsonl`]) if (existsSync(file(f))) renameSync(file(f), file(`${f}.${Date.now()}.bak`));
+    s = initialState(c.capital, Date.now());
+  }
+  return s;
+};
+
+/** Latihan futures long/short dengan margin dan likuidasi. Terpisah dari latihan spot. */
+async function futures(prices, c) {
+  if (!c.futures && !existsSync(file("state-futures.json"))) return;
+  const cfg = futuresConfig(c), s = load("futures", c);
+  const held = Object.keys(s.positions);
+  // tarif funding nyata bila bisa dibaca; bila tidak, dianggap biaya di kedua arah
+  const rates = held.length && Math.floor(Date.now() / (8 * 3_600_000)) > (s.lastFunding ?? 0) ? await fetchFunding(held) : {};
+  applyFunding(s, rates, Date.now());
+  // dimatikan pemilik: posisi tetap dijaga sampai tertutup, tidak membuka yang baru
+  await run("futures", s, makeCtx("futures", cfg, new ShadowBroker(cfg), s), prices, c, c.futures, market);
+}
+
+/** Order sungguhan di bursa percobaan Binance (uang mainan), untuk menguji alur eksekusi. */
+async function testnet(c) {
+  testnetNote = "";
+  if (!demo) return;
+  const cfg = futuresConfig(c);
+  const s = load("testnet", c);
+  const broker = new BinanceBroker(demo, await demo.rules());
+  if (!(await demo.oneWay())) { testnetNote = "Testnet harus One-way Mode (bukan Hedge Mode)"; return; }
+  const marks = await demo.marks();
+  const prices = Object.fromEntries(Object.entries(broker.rules).filter(([, r]) => marks[r.symbol]).map(([coin, r]) => [coin, marks[r.symbol].price]));
+  const ctx = makeCtx("testnet", cfg, broker, s);
+  await syncTestnet(s, broker, ctx.save, ctx.log, Date.now(), cfg);
+  if (s.pending) return;
+  const listed = market && { ...market, data: Object.fromEntries(Object.entries(market.data).filter(([k]) => k === "BTC" || broker.rules[k])) };
+  await run("testnet", s, ctx, prices, c, true, listed);
+}
+
 async function live(prices, c) {
   let s = readJson(file("state-live.json"));
   const wanted = process.env.BOT_MODE === "live";
@@ -154,7 +217,7 @@ async function tick(minute) {
   try { await refreshMarket(c.tf, c.universe, scan); } catch (e) { error = e.message; }
   if (lastKey !== `${c.tf}:${c.universe}`) { lastKey = `${c.tf}:${c.universe}`; if (minute) jobs_(c); }
   const coins = new Set(["BTC"]);
-  for (const f of ["state-paper.json", "state-live.json"]) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
+  for (const f of STATES) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
   if (market?.tf === c.tf) for (const d of info.decisions) if (d.action === "LONG" || d.action === "SHORT") coins.add(d.coin);
   let prices = {};
   try { prices = await fetchPrices([...coins]); } catch (e) { error ||= `harga terkini gagal: ${e.message}`; }
@@ -170,10 +233,12 @@ async function tick(minute) {
   // tanpa harga terkini, posisi tetap dijaga oleh stop di bursa; latihan menunggu
   if (Object.keys(prices).length || c.emergency) {
     try { await paper(prices, c); } catch (e) { error ||= `latihan: ${e.message}`; }
+    try { await futures(prices, c); } catch (e) { error ||= `latihan futures: ${e.message}`; }
+    try { await testnet(c); } catch (e) { testnetNote = e.message; console.log("Gagal testnet:", e.message); }
     try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
   }
   if (error) console.log("Gagal:", error);
-  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error, reportDay, startedAt, telegram: telegramOn() });
+  writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, testnet: demo ? testnetNote || "tersambung" : "", error, reportDay, startedAt, telegram: telegramOn() });
   const res = alerts(alertMemory, { state: readJson(file("state-paper.json")), cfg: toConfig(c), emergency: c.emergency, error });
   alertMemory = res.next;
   writeJson(file("alerts.json"), alertMemory);
@@ -181,6 +246,10 @@ async function tick(minute) {
   await dailyReport();
 }
 
+const futuresLine = () => {
+  const f = readJson(file("state-futures.json"));
+  return f ? `Saldo latihan futures: ${f.equity.toFixed(2)} USDT (${((f.equity / f.capital - 1) * 100).toFixed(2)}%)${f.killed ? ` BERHENTI: ${f.killed}` : ""}\n` : "";
+};
 /** Ringkasan harian ke Telegram (bila diatur). */
 async function dailyReport() {
   const today = new Date().toISOString().slice(0, 10);
@@ -188,7 +257,7 @@ async function dailyReport() {
   const s = readJson(file("state-paper.json"));
   if (!s) return;
   if (reportDay !== null) {
-    await notify(`[BOT] Ringkasan ${today}\nSaldo latihan: ${s.equity.toFixed(2)} USDT (${((s.equity / s.capital - 1) * 100).toFixed(2)}% sejak mulai)\nPosisi: ${Object.keys(s.positions).join(", ") || "tidak ada"}\nTransaksi selesai: ${s.closed}\nUang asli: ${gate?.open ? "terbuka" : "terkunci"}${s.killed ? `\nBERHENTI: ${s.killed}` : ""}`);
+    await notify(`[BOT] Ringkasan ${today}\nSaldo latihan: ${s.equity.toFixed(2)} USDT (${((s.equity / s.capital - 1) * 100).toFixed(2)}% sejak mulai)\nPosisi: ${Object.keys(s.positions).join(", ") || "tidak ada"}\nTransaksi selesai: ${s.closed}\n${futuresLine()}Uang asli: ${gate?.open ? "terbuka" : "terkunci"}${s.killed ? `\nBERHENTI: ${s.killed}` : ""}`);
   }
   reportDay = today;
 }
@@ -205,7 +274,7 @@ function jobs_(c) {
   const next = [
     ["bot/backtest.mjs", "backtest.json", (j, age) => j.version === 4 && j.tf === c.tf && j.universe === c.universe && age < 7],
     ["bot/lab.mjs", "lab.json", (j, age) => age < (j.done && j.rows.some((r) => !r.error) ? 7 : 1)],
-    ["bot/research.mjs", "research.json", (j, age) => age < (j.done && Object.keys(j.engine).length === 4 ? 30 : 1)],
+    ["bot/research.mjs", "research.json", (j, age) => age < (j.version === 2 && j.done && Object.keys(j.engine).length === 4 ? 30 : 1)],
   ].find(([, output, fresh]) => due(output, fresh));
   if (!next) return;
   busy = true;
@@ -216,12 +285,12 @@ function jobs_(c) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cmd = process.argv[2];
-if (cmd === "status") console.log(JSON.stringify({ paper: readJson(file("state-paper.json")), live: readJson(file("state-live.json")) }, null, 2));
+if (cmd === "status") console.log(JSON.stringify(Object.fromEntries(STATES.map((f) => [f.slice(6, -5), readJson(file(f))])), null, 2));
 else if (cmd === "reset" || cmd === "reset-live") {
-  const name = cmd === "reset" ? "paper" : "live";
+  const name = cmd === "reset" ? "paper" : "live"; // "reset" juga mengulang latihan futures
   const s = readJson(file(`state-${name}.json`));
   if (name === "live" && s && (Object.keys(s.positions).length || s.pending)) console.log("Masih ada posisi atau order uang asli. Tutup dulu (tombol darurat).");
-  else { for (const f of [`state-${name}.json`, `ledger-${name}.jsonl`]) if (existsSync(file(f))) renameSync(file(f), file(`${f}.${Date.now()}.bak`)); console.log(`Catatan ${name} diulang.`); }
+  else { for (const f of [`state-${name}.json`, `ledger-${name}.jsonl`, ...(name === "paper" ? ["state-futures.json", "ledger-futures.jsonl"] : [])]) if (existsSync(file(f))) renameSync(file(f), file(`${f}.${Date.now()}.bak`)); console.log(`Catatan ${name} diulang.`); }
 } else if (cmd === "backtest") { process.env.BOT_TF ||= control().tf; process.env.BOT_UNIVERSE ||= control().universe; await import("./backtest.mjs"); }
 else if (cmd === "research") await import("./research.mjs");
 else if (cmd === "telegram-test") {

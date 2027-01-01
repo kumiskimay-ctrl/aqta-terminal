@@ -12,7 +12,7 @@ import type { Config } from "./config";
 export interface Bar { t: number; o: number; h: number; l: number; c: number; v: number; tb: number }
 export type Regime = "naik" | "datar" | "turun";
 export type Action = "LONG" | "SHORT" | "HOLD" | "WAIT" | "EXIT";
-export interface Decision { coin: string; action: Action; why: string; rank: number; atr: number; price: number; liq?: number }
+export interface Decision { coin: string; action: Action; why: string; rank: number; atr: number; price: number; liq?: number; /** simpangan return per lilin */ vol?: number }
 export interface Market { regime: Regime; pStress: number; scale: number }
 
 export const MIN_BARS = 130;
@@ -89,7 +89,7 @@ export function decide(data: Record<string, Bar[]>, t: number, cfg: Config, held
     const pos = order.indexOf(x.coin);
     const strength = order.length < 3 ? 0 : pos < third ? 1 : pos >= order.length - third ? -1 : 0;
     const bars = data[x.coin];
-    const base = { coin: x.coin, atr: atr(bars, cfg.atrWindow), price: bars[bars.length - 1].c, rank: x.ret28, liq: mean(bars.slice(-30).map((b) => b.v)) };
+    const base = { coin: x.coin, atr: atr(bars, cfg.atrWindow), price: bars[bars.length - 1].c, rank: x.ret28, liq: mean(bars.slice(-30).map((b) => b.v)), vol: std(logReturns(bars.slice(-101).map((b) => b.c)).filter(Number.isFinite)) };
     const h = held[x.coin] ?? 0;
     if (h > 0) return x.trend < 0 || market.regime === "turun" ? { ...base, action: "EXIT", why: x.trend < 0 ? "tren berbalik" : "pasar turun" } : { ...base, action: "HOLD", why: "tren masih utuh" };
     if (h < 0) return x.trend > 0 || market.regime === "naik" ? { ...base, action: "EXIT", why: "tren berbalik" } : { ...base, action: "HOLD", why: "tren masih utuh" };

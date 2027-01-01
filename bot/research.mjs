@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { MAJORS, TIMEFRAMES } from "@/server/bot/config";
+import { DEFAULT_CONTROL, futuresConfig, MAJORS, TIMEFRAMES } from "@/server/bot/config";
 import { align, benchmarks, FAMILIES, judgeEngine, judgeRow, NOT_TESTED, testEngine, testFamily, testRotation } from "@/server/bot/research";
 import { allCoins, fetchBars } from "./market.mjs";
 
@@ -13,12 +13,13 @@ const FILE = path.join(DIR, "research.json");
 mkdirSync(DIR, { recursive: true });
 /** riwayat uji per kecepatan (0 = semua). 15 menit dibatasi agar muat di memori, tetap mencakup pasar turun 2022. */
 const HISTORY = { "15m": 2200, "1h": 0, "4h": 0, "1d": 0 };
-const run = Date.now(), trials = [], pending = [], engines = [], pairs = {}, errors = [];
-const out = { version: 1, at: run, done: false, trials: 0, engine: {}, rows: [], bench: [], data: {}, notTested: NOT_TESTED, errors };
+const run = Date.now(), trials = [], pending = [], engines = [], pairs = {}, errors = [], futures = [];
+const out = { version: 2, at: run, done: false, trials: 0, engine: {}, futures: {}, rows: [], bench: [], data: {}, notTested: NOT_TESTED, errors };
 const log = (e) => appendFileSync(path.join(DIR, "experiments.jsonl"), JSON.stringify({ run, ...e }) + "\n");
 const save = () => {
   out.trials = trials.length;
   out.engine = Object.fromEntries(engines.map((p) => [p.tf, judgeEngine(p, trials)]));
+  out.futures = Object.fromEntries(futures.map((p) => [p.tf, judgeEngine(p, trials)]));
   out.rows = pending.map((p) => judgeRow(p, trials));
   out.bench = Object.keys(pairs).flatMap((tf) => benchmarks(tf, pairs[tf], pending) ?? []);
   writeFileSync(FILE + ".tmp", JSON.stringify(out));
@@ -43,6 +44,7 @@ for (const tf of ["1d", "4h", "1h", "15m"]) {
   if (!data) continue;
   const perDay = 86_400_000 / TIMEFRAMES[tf].ms;
   await step(`mesin bot ${tf}`, async () => { const p = await testEngine(tf, data, TIMEFRAMES[tf].ms, log, trials); if (p) engines.push(p); });
+  await step(`mesin futures ${tf}`, async () => { const p = await testEngine(tf, data, TIMEFRAMES[tf].ms, log, trials, futuresConfig({ ...DEFAULT_CONTROL, tf })); if (p) futures.push(p); });
   for (const f of FAMILIES) await step(`${f.name} ${tf}`, async () => { const p = testFamily(f, tf, pairs[tf], perDay, log, trials); if (p) pending.push(p); });
 }
 await step("rotasi antar koin", async () => {

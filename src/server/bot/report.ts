@@ -46,7 +46,8 @@ export async function replay(data: Record<string, Bar[]>, cfg: Config = DEFAULT_
       if (i < bars.length) next[coin] = bars[i].o;
       else if (bars[bars.length - 1].t < t) ended.push(coin);
     }
-    for (const p of Object.values(s.positions)) if (p.qty < 0) s.cash -= -p.qty * p.mark * cfg.fundingPerDay * perDay;
+    // futures: funding dianggap biaya di kedua arah (hati-hati); spot dengan short: hanya short
+    for (const p of Object.values(s.positions)) if (p.qty < 0 || cfg.market === "futures") s.cash -= Math.abs(p.qty) * p.mark * cfg.fundingPerDay * perDay;
     await guard(s, ctx, px, t);
     for (const coin of ended) if (s.positions[coin]) await closePosition(s, ctx, coin, s.positions[coin].mark * (1 - DELIST_HAIRCUT), t, "koin dihapus bursa");
     eq.push(s.equity); at.push(t); // dicatat sebelum order, yang baru terisi pada lilin berikutnya

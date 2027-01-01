@@ -3,6 +3,7 @@ Jalan 24/7 sebagai layanan terpisah. Default PAPER (uang bohongan). Uang asli te
 
     sudo git pull && sudo bash deploy/bot.sh     # pasang/perbarui, menunggu sampai sehat, menulis BOT-OK
     sudo bash deploy/telegram.sh                 # isi token dan chat id (token tidak ditampilkan), lalu tes kirim
+    sudo bash deploy/testnet.sh                  # kunci testnet futures (opsional)
     docker compose --profile bot logs -f bot bot-monitor
     docker compose ps bot                        # kolom status menunjukkan healthy/unhealthy
     docker compose exec bot touch /data/STOP     # tombol darurat dari server
@@ -26,7 +27,17 @@ Lilin tertutup (BTC dan ETH) -> keadaan pasar (tren BTC + HMM) -> satu keputusan
 ## Batas risiko
 Rugi maks 1% per posisi, 25% per koin, nilai order <= 1% volume rata-rata satu lilin, rugi harian 3% menahan posisi baru,
 turun 15% dari puncak menutup semua dan mati sampai diulang. Tombol darurat: tidak ada posisi baru, semua posisi ditutup;
-bila penjualan gagal, stop dipasang lagi. Spot saja: tanpa short dan leverage di uang asli.
+bila penjualan gagal, stop dipasang lagi. Uang asli spot saja: tanpa short dan leverage.
+
+## Futures (long dan short): latihan dan testnet saja
+- Akun latihan futures terpisah (`state-futures.json`), berjalan di samping latihan spot. Bisa dimatikan di Pengaturan.
+- Ukuran dihitung dari risiko 1% dulu, lalu leverage terkecil yang muat; batas keras di Pengaturan (bawaan 2x, maksimal 3x).
+  Margin selalu terisolasi, jarak likuidasi minimal 3x jarak stop, risiko gabungan 2% (korelasi dianggap 0,8),
+  total posisi maksimal 100% saldo, cadangan margin 30%. Posisi tidak pernah ditambah (tanpa martingale).
+- SHADOW: setiap order yang AKAN dikirim dicatat di `shadow-orders.jsonl` (tidak dikirim).
+- Testnet (`src/server/bot/binance.ts`): `sudo bash deploy/testnet.sh`. Alamat tetap `demo-fapi.binance.com`.
+  Akun harus One-way Mode. Stop dipasang di bursa lewat Algo Order (reduceOnly, harga mark).
+- Uang asli futures tidak dibuat: Binance tidak berizin OJK (derivatif kripto hanya legal lewat pedagang berizin OJK).
 
 ## Riset dan uji
 - `bot/research.mjs` (otomatis tiap 30 hari, atau `docker compose exec bot node --import ./tests/_register.mjs bot/worker.mjs research`):
@@ -51,7 +62,9 @@ Bot hanya mengelola modal yang ditetapkan dan posisi yang dibukanya sendiri.
 
 ## Belum ada / keterbatasan
 - Riset belum pernah dijalankan pada data asli; baru diuji dengan data buatan.
-- Adapter bursa baru diuji dengan bursa tiruan, belum dengan akun asli.
+- Adapter Tokocrypto dan Binance testnet baru diuji dengan bursa tiruan, belum dengan akun sungguhan.
+- Futures: tingkatan maintenance margin memakai perkiraan 1% (bukan dari `leverageBracket`); biaya testnet diperkirakan;
+  rebalancing hanya memangkas posisi yang membengkak; pemilihan margin cross tidak disediakan (selalu isolated).
 - Harga dipantau tiap 1 menit (bukan WebSocket). Stop juga dipasang di bursa; ambil-untung dan trailing dijaga bot.
 - Daftar "koin teramai" hanya untuk latihan: belum teruji (bias penyintas).
 - Tidak diuji: funding/basis carry, lead-lag open interest, premium bursa Indonesia dan peristiwa.

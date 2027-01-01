@@ -2,7 +2,8 @@
  * Siklus bot. Satu alur yang sama untuk uji data lama, latihan (PAPER), dan uang asli: yang berbeda hanya `Broker`.
  */
 import type { Config } from "./config";
-import { applyFill, checkBrakes, dailyBlocked, markAll, protectNew, sizeOrder, trail, trigger, type Fill, type Order, type State } from "./portfolio";
+import { liqPrice } from "./leverage";
+import { applyFill, checkBrakes, dailyBlocked, markAll, protectNew, sizeFutures, sizeOrder, trail, trigger, type Fill, type Order, type State } from "./portfolio";
 import { decide, type Bar, type Decision, type Market } from "./strategy";
 
 export interface Broker {
@@ -62,7 +63,7 @@ export async function guard(s: State, ctx: Ctx, prices: Record<string, { o: numb
     const p = s.positions[coin], px = prices[coin];
     if (!p || !px) continue;
     const hit = trigger(p, px.o, px.h, px.l);
-    if (hit?.kind === "stop") { await closePosition(s, ctx, coin, hit.price, t, p.stop > p.entry === p.qty > 0 ? "trailing stop" : "stop loss"); continue; }
+    if (hit?.kind === "stop") { await closePosition(s, ctx, coin, hit.price, t, hit.liquidated ? "likuidasi" : p.stop > p.entry === p.qty > 0 ? "trailing stop" : "stop loss"); continue; }
     if (hit?.kind === "target") {
       const f = await closePosition(s, ctx, coin, hit.price, t, "ambil untung separuh", 0.5);
       const rest = s.positions[coin];
@@ -107,11 +108,14 @@ export async function decideCycle(s: State, ctx: Ctx, data: Record<string, Bar[]
   if (open && !checkBrakes(s, ctx.cfg, s.dayKey || new Date(t).toISOString().slice(0, 10)) && !dailyBlocked(s, ctx.cfg)) {
     for (const d of res.decisions) {
       if (s.positions[d.coin]) continue;
-      const order = sizeOrder(s, ctx.cfg, { ...d, price: ctx.quote?.[d.coin] ?? d.price }, res.market);
+      const size = ctx.cfg.market === "futures" ? sizeFutures : sizeOrder;
+      const order = size(s, ctx.cfg, { ...d, price: ctx.quote?.[d.coin] ?? d.price }, res.market);
       if (!order) continue;
       const fill = await send(s, ctx, order, t);
       if (fill && s.positions[d.coin]) {
-        protectNew(s.positions[d.coin], d.atr, ctx.cfg);
+        const p = s.positions[d.coin];
+        protectNew(p, d.atr, ctx.cfg);
+        if (order.leverage) { p.leverage = order.leverage; p.liq = liqPrice(p.qty > 0 ? 1 : -1, p.entry, order.leverage, order.mmr ?? 0.01); }
         await ctx.broker.protect(s, d.coin, ctx.save);
       }
       if (s.killed) break;

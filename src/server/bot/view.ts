@@ -58,18 +58,42 @@ function laboratory(raw: string | null, admin: boolean) {
 /** Riset keunggulan pada data asli, khusus admin. */
 function researchView(raw: string | null) {
   if (!raw) return `<h2>Riset keunggulan</h2><p class="muted">Riset belum selesai dijalankan di server.</p>`;
-  const j = JSON.parse(raw) as { at: number; done: boolean; trials: number; engine: Record<string, EngineVerdict>; rows: Row[]; bench: Bench[]; notTested: string[][]; errors: string[] };
+  const j = JSON.parse(raw) as { at: number; done: boolean; trials: number; engine: Record<string, EngineVerdict>; futures?: Record<string, EngineVerdict>; rows: Row[]; bench: Bench[]; notTested: string[][]; errors: string[] };
   const order = (a: string, b: string) => TIMEFRAMES[a as Tf].ms - TIMEFRAMES[b as Tf].ms;
   const passed = j.rows.filter((r) => r.passed).length;
-  const engine = Object.values(j.engine).sort((a, b) => order(a.tf, b.tf)).map((e) => `<tr><td>${speed(e.tf)}</td><td class="${e.passed ? "up" : "down"}">${e.passed ? "LULUS" : `gugur ${e.checks.filter((c) => !c.ok).length}/${e.checks.length}`}</td><td class="${tone(e.base.ret)}">${pct(e.base.ret)}</td><td>${pct(-e.base.maxDd)}</td><td>${n(e.roundTrips)}</td><td>${esc(e.checks.filter((c) => !c.ok).map((c) => c.label.replace("Uji: ", "")).join(", "))}</td></tr>`).join("");
+  const verdicts = (v: Record<string, EngineVerdict>) => Object.values(v).sort((a, b) => order(a.tf, b.tf)).map((e) => `<tr><td>${speed(e.tf)}</td><td class="${e.passed ? "up" : "down"}">${e.passed ? "LULUS" : `gugur ${e.checks.filter((c) => !c.ok).length}/${e.checks.length}`}</td><td class="${tone(e.base.ret)}">${pct(e.base.ret)}</td><td>${pct(-e.base.maxDd)}</td><td>${n(e.roundTrips)}</td><td>${esc(e.checks.filter((c) => !c.ok).map((c) => c.label.replace("Uji: ", "")).join(", "))}</td></tr>`).join("");
+  const engine = verdicts(j.engine), futures = verdicts(j.futures ?? {});
   const rows = [...j.rows].sort((a, b) => order(a.tf, b.tf)).map((r) => `<tr><td>${esc(r.family)}</td><td>${speed(r.tf)}</td><td class="${r.passed ? "up" : "down"}">${r.passed ? "LULUS" : "gugur"}</td><td class="${tone(r.oos.ret)}">${pct(r.oos.ret)}</td><td>${n(r.oos.sharpe)}</td><td>${pct(-r.oos.maxDd)}</td><td>${n(r.trades)}</td><td>${r.dsr === null ? "-" : n(r.dsr)}</td><td>${r.pbo === null ? "-" : n(r.pbo)}</td><td>${esc([...r.checks.filter((c) => !c.ok).map((c) => c.label), r.note].filter(Boolean).join(", "))}</td></tr>`).join("");
   const bench = [...j.bench].sort((a, b) => order(a.tf, b.tf)).map((b) => `<tr><td>${speed(b.tf)}</td><td>${day(b.from)} – ${day(b.to)}</td>${[b.btc, b.eth, b.half, b.cash, b.combined].map((s) => `<td class="${tone(s?.ret ?? 0)}">${s ? pct(s.ret) : "-"}</td>`).join("")}</tr>`).join("");
   const hypo = [...new Map(j.rows.map((r) => [r.family, r])).values()].map((r) => `<li><b>${esc(r.family)}</b>: ${esc(r.hypothesis)} Gagal bila: ${esc(r.fails)}</li>`).join("");
   return `<h2>Riset keunggulan</h2><p class="note">${j.done ? "" : "Sedang berjalan. "}${n(j.trials)} percobaan dicatat, <b>${passed} dari ${j.rows.length}</b> strategi lulus (${day(j.at)}). Angka sudah memakai biaya dobel. Tidak ada strategi yang dipakai otomatis.</p>
 <h2>Mesin yang dipakai bot</h2><div class="scroll"><table><tr><th>Tiap</th><th>Vonis</th><th>Hasil</th><th>Turun</th><th>Transaksi</th><th>Yang gagal</th></tr>${engine}</table></div>
+${futures ? `<h2>Mesin futures (long dan short)</h2><div class="scroll"><table><tr><th>Tiap</th><th>Vonis</th><th>Hasil</th><th>Turun</th><th>Transaksi</th><th>Yang gagal</th></tr>${futures}</table></div>` : ""}
 <h2>Kandidat strategi</h2><div class="scroll"><table><tr><th>Strategi</th><th>Tiap</th><th>Vonis</th><th>Hasil</th><th>Sharpe</th><th>Turun</th><th>Transaksi</th><th>DSR</th><th>PBO</th><th>Alasan</th></tr>${rows}</table></div>
 <h2>Pembanding</h2><div class="scroll"><table><tr><th>Tiap</th><th>Rentang</th><th>Beli BTC</th><th>Beli ETH</th><th>Separuh-separuh</th><th>Diam (uang tunai)</th><th>Gabungan strategi</th></tr>${bench}</table></div>
 <ul class="muted small">${hypo}${j.notTested.map(([a, b]) => `<li><b>${esc(a)}</b>: tidak diuji, ${esc(b)}.</li>`).join("")}</ul>${j.errors.length ? `<p class="warn">${esc(j.errors.join("; "))}</p>` : ""}`;
+}
+
+/** Satu akun futures: saldo, posisi beserta leverage dan likuidasi, biaya. */
+function account(s: State) {
+  const open = Object.entries(s.positions);
+  const unrealized = open.reduce((a, [, p]) => a + p.qty * (p.mark - p.entry), 0);
+  const margin = open.reduce((a, [, p]) => a + (Math.abs(p.qty) * p.mark) / (p.leverage ?? 1), 0);
+  return `<div class="cards">${card("Saldo", `${n(s.equity)} USDT`, tone(s.equity - s.capital), `${pct(s.equity / s.capital - 1)} dari ${n(s.capital)}`)}
+${card("Margin terpakai", n(margin))}${card("Margin bebas", n(Math.max(0, s.equity - margin)))}
+${card("Hasil terkunci", signed(s.realized ?? 0), tone(s.realized ?? 0))}${card("Belum terkunci", signed(unrealized), tone(unrealized))}
+${card("Biaya bursa", n(s.fees ?? 0))}${card("Funding dibayar", n(s.funding ?? 0), "", "angka minus = diterima")}</div>
+${s.killed ? `<p class="warn">Berhenti: ${esc(s.killed)}</p>` : ""}${spark(s.curve ?? [])}
+<div class="panel">${open.length ? open.map(([k, p]) => `${position(k, p)}<div class="muted small">Leverage ${n(p.leverage ?? 1)}x · margin terisolasi · likuidasi ${p.liq ? n(p.liq) : "jauh"}</div>`).join("") : `<div class="empty">Tidak ada posisi.</div>`}</div>`;
+}
+
+function futuresView(d: PageData) {
+  const fills = d.futuresFills ?? [];
+  const st = d.status ? (JSON.parse(d.status) as Status & { testnet?: string }) : null;
+  return `<p class="note">Latihan futures: bisa untung dari harga naik (long) maupun turun (short). Memakai uang bohongan. Leverage maksimal ${n(d.control.maxLeverage)}x${d.control.futures ? "" : ", sedang dimatikan"}. <b>Uang asli futures tidak tersedia.</b></p>
+${d.futures ? account(d.futures) : `<div class="panel empty">Akun latihan futures belum dibuat bot.</div>`}
+<h2>Riwayat futures</h2>${fills.length ? `<div class="scroll"><table><tr><th>Waktu</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${fills.map((f) => `<tr><td>${when(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${n(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}
+${d.admin ? `<h2>Testnet Binance</h2><p class="muted small">Order dikirim ke bursa percobaan Binance (uang mainan) untuk menguji eksekusi. Status: ${esc(st?.testnet || "belum diatur (isi kunci testnet di server)")}.</p>${d.testnet ? account(d.testnet) : ""}` : ""}`;
 }
 
 /** Tombol dan pengaturan, khusus admin. Uang asli TIDAK bisa dinyalakan dari sini (hanya dari server). */
@@ -80,6 +104,8 @@ export function panel(c: Control) {
 <div class="cards">${field("capital", "Modal (USDT)", c.capital, 1, "1")}${field("riskPerTrade", "Rugi maks per transaksi (%)", c.riskPerTrade, 100, "0.1")}${field("dailyLossLimit", "Batas rugi harian (%)", c.dailyLossLimit, 100, "0.5")}${field("maxDrawdown", "Berhenti bila turun (%)", c.maxDrawdown, 100, "1")}</div>
 <label style="margin-top:12px">Kecepatan keputusan (jumlah transaksi tidak dibatasi)<select name="tf">${Object.entries(TIMEFRAMES).map(([k, v]) => `<option value="${k}"${k === c.tf ? " selected" : ""}>Tiap ${v.label}</option>`).join("")}</select></label>
 <label style="margin-top:12px">Koin yang ditradingkan<select name="universe"><option value="majors"${c.universe === "majors" ? " selected" : ""}>BTC dan ETH</option><option value="all"${c.universe === "all" ? " selected" : ""}>Koin teramai (hanya latihan, belum teruji)</option></select></label>
+<label style="margin-top:12px">Latihan futures (long dan short)<select name="futures"><option value="1"${c.futures ? " selected" : ""}>Nyala</option><option value="0"${c.futures ? "" : " selected"}>Mati (posisi lama tetap dijaga)</option></select></label>
+<div style="margin-top:12px">${field("maxLeverage", "Leverage maksimal futures (x)", c.maxLeverage, 1, "1")}</div>
 <p class="muted small">Makin sering berarti makin banyak biaya. Mengganti kecepatan atau daftar koin mengulang hitungan 90 hari latihan.</p>
 <label class="check"><input type="checkbox" name="compounding" ${c.compounding ? "checked" : ""}> Keuntungan ikut diputar</label>
 <div class="actions"><button name="action" value="save">Simpan pengaturan</button></div>
@@ -100,12 +126,13 @@ function engineView(raw: string | null, liveRaw: string | null) {
 <ul class="gate">${st.gate.map((g) => `<li class="${g.ok ? "up" : "muted"}">${g.ok ? "✓" : "✗"} ${esc(g.label)}</li>`).join("")}</ul>${st.note ? `<p class="warn">${esc(st.note)}</p>` : ""}`;
 }
 
-export type Tab = "ringkasan" | "riwayat" | "strategi" | "atur";
+export type Tab = "ringkasan" | "futures" | "riwayat" | "strategi" | "atur";
 export interface Fill { t: number; coin: string; side: string; price: number; fee: number; reason: string; pnl?: number }
 export interface Status { startedAt?: number; telegram?: boolean; at: number; scannedAt?: number; scanned?: number; market: { regime: string; pStress: number } | null; decisions: { coin: string; action: string; why: string }[] }
 export interface PageData {
   admin: boolean; tab: Tab; control: Control; state: State | null; live: State | null; fills: Fill[];
   status: string | null; test: string | null; lab: string | null; liveRaw: string | null; now: number; research?: string | null; journal?: string | null;
+  futures?: State | null; testnet?: State | null; futuresFills?: Fill[];
 }
 
 /** Detak pekerja: kapan terakhir melapor dan sejak kapan menyala. */
@@ -145,7 +172,7 @@ function position(coin: string, p: Position) {
   const at = (x: number) => (((x - lo) / (hi - lo || 1)) * 100).toFixed(1);
   return `<div class="pos"><div class="row"><b>${esc(coin)} <em class="${dir > 0 ? "up" : "down"}">${dir > 0 ? "long" : "short"}</em></b><b class="${tone(move)}">${pct(move)} (${signed(dir * Math.abs(p.qty) * (p.mark - p.entry))})</b></div>
 <div class="bar"><i class="m stop" style="left:${at(p.stop)}%"></i><i class="m entry" style="left:${at(p.entry)}%"></i>${p.partial ? "" : `<i class="m goal" style="left:${at(target)}%"></i>`}<i class="dot" style="left:${at(p.mark)}%"></i></div>
-<div class="row muted small"><span>Batas rugi ${n(p.stop)}</span><span>Masuk ${n(p.entry)}</span><span>${p.partial ? "Separuh sudah diambil" : `Target ${n(target)}`}</span></div></div>`;
+<div class="row muted small">${((ends) => (dir > 0 ? ends : [ends[2], ends[1], ends[0]]).join(""))([`<span>Batas rugi ${n(p.stop)}</span>`, `<span>Masuk ${n(p.entry)}</span>`, `<span>${p.partial ? "Separuh sudah diambil" : `Target ${n(target)}`}</span>`])}</div></div>`;
 }
 
 function summary(d: PageData) {
@@ -207,14 +234,14 @@ export function renderPage(d: PageData) {
   const online = !!st && d.now - st.at < 5 * 60_000;
   const state = d.control.emergency ? "Darurat terpasang" : d.state?.killed ? "Berhenti" : !online ? "Bot tidak aktif" : d.control.running ? "Bot aktif" : "Bot dijeda";
   const ok = online && d.control.running && !d.control.emergency && !d.state?.killed;
-  const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
+  const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["futures", "Futures"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
   const tab = tabs.some(([k]) => k === d.tab) ? d.tab : "ringkasan";
-  const body = tab === "riwayat" ? records(d) + (d.admin ? journalView(d.journal) : "")
+  const body = tab === "futures" ? futuresView(d) : tab === "riwayat" ? records(d) + (d.admin ? journalView(d.journal) : "")
     : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) + researchView(d.research ?? null) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test, d.control.tf)}`
     : tab === "atur" ? panel(d.control)
     : summary(d);
   // hanya ringkasan yang menyegarkan diri, agar isian pengaturan tidak hilang
-  const refresh = tab === "ringkasan" ? `<meta http-equiv="refresh" content="60">` : "";
+  const refresh = tab === "ringkasan" || tab === "futures" ? `<meta http-equiv="refresh" content="60">` : "";
   return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh}<title>Bot otomatis</title><style>${CSS}</style><main><a href="/">&larr; Kembali</a>
 <header><h1>Bot Otomatis</h1><div class="chips"><span class="chip ${online ? "on" : "off"}">${online ? "ONLINE" : "OFFLINE"}</span><span class="chip ${ok ? "on" : "off"}">${state}</span><span class="chip">Mode: <b>Latihan</b></span><span class="chip">Uang asli: ${d.live ? "ada" : "terkunci"}</span>${d.admin ? (d.control.emergency ? button("unstop", "Lepas darurat", "danger", tab) : button("stop", "Darurat: tutup semua", "danger", tab)) : ""}</div></header>
 ${heartbeat(st, d.now, online)}

@@ -54,3 +54,11 @@ export async function fetchPrices(coins) {
   if (coins.length && !Object.keys(out).length) throw new Error("tidak ada harga");
   return out;
 }
+
+/** Tarif funding futures terakhir (publik). Kosong bila server futures tidak bisa dijangkau. */
+export async function fetchFunding(coins) {
+  const out = {};
+  const res = await pool(coins, 3, (coin) => getJson(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${coin}USDT`));
+  res.forEach((r, i) => { const v = Number(r.value?.lastFundingRate); if (r.status === "fulfilled" && Number.isFinite(v)) out[coins[i]] = v; });
+  return out;
+}

@@ -1,16 +1,19 @@
 /** Buku portofolio: posisi, uang kas, batas risiko, ukuran posisi. Murni (tanpa I/O). */
 import { drawdownScale } from "@/server/quant/risk";
 import type { Config } from "./config";
+import { planTrade } from "./leverage";
 import type { Decision, Market } from "./strategy";
 
 export interface StopOrder { clientId: string; qty: number; price: number }
 export interface Position {
   qty: number; entry: number; stop: number; target: number; high: number; mark: number;
   partial: boolean; openedAt: number; stopOrder?: StopOrder;
+  /** futures: leverage, harga likuidasi, dan perkiraan maintenance margin */
+  leverage?: number; liq?: number;
 }
 export interface Fill { t: number; coin: string; side: "buy" | "sell"; qty: number; price: number; fee: number; reason: string; pnl?: number }
 /** atr disimpan pada order pembuka, agar posisi yang dipulihkan tetap mendapat stop */
-export interface Order { coin: string; side: "buy" | "sell"; qty: number; price: number; reason: string; opens: boolean; atr?: number }
+export interface Order { coin: string; side: "buy" | "sell"; qty: number; price: number; reason: string; opens: boolean; atr?: number; leverage?: number; mmr?: number }
 export interface Pending { clientId: string; order: Order; at: number }
 export interface State {
   createdAt: number; capital: number; cash: number; equity: number; peak: number;
@@ -22,6 +25,8 @@ export interface State {
   tf?: string; tfSince?: number; closedBase?: number; equityBase?: number; universe?: string;
   /** terakhir bot memeriksa akun, total waktu mati, puncak dan penurunan terdalam sejak penilaian dimulai */
   seen?: number; down?: number; high?: number; maxDd?: number;
+  /** biaya bursa, hasil terkunci (sudah termasuk biaya tutup), dan funding yang dibayar (negatif = diterima) */
+  fees?: number; realized?: number; funding?: number; lastFunding?: number;
 }
 
 export const initialState = (capital: number, now: number): State => ({
@@ -60,6 +65,7 @@ export function applyFill(s: State, fill: Fill): Fill {
   const signed = fill.side === "buy" ? fill.qty : -fill.qty;
   const p = s.positions[fill.coin];
   s.cash -= signed * fill.price + fill.fee;
+  s.fees = (s.fees ?? 0) + fill.fee;
   let out = fill;
   if (!p) {
     s.positions[fill.coin] = { qty: signed, entry: fill.price, stop: 0, target: 0, high: fill.price, mark: fill.price, partial: false, openedAt: fill.t };
@@ -67,6 +73,7 @@ export function applyFill(s: State, fill: Fill): Fill {
     const closedQty = Math.min(Math.abs(p.qty), fill.qty);
     out = { ...fill, pnl: Math.sign(p.qty) * closedQty * (fill.price - p.entry) - fill.fee };
     p.qty += signed;
+    s.realized = (s.realized ?? 0) + out.pnl!;
     if (Math.abs(p.qty) * fill.price < 1e-6) { delete s.positions[fill.coin]; s.closed += 1; } // dihitung satu kali per posisi selesai
     else p.mark = fill.price;
   } else {
@@ -92,13 +99,34 @@ export function trail(p: Position, close: number, atr: number, cfg: Config) {
   p.stop = long ? Math.max(p.stop, next) : Math.min(p.stop, next);
 }
 
-export type Trigger = { kind: "stop" | "target"; price: number } | null;
+export type Trigger = { kind: "stop" | "target"; price: number; liquidated?: boolean } | null;
 /** Apakah harga pada rentang ini menyentuh stop atau target. Bila keduanya, stop dianggap lebih dulu. */
 export function trigger(p: Position, open: number, high: number, low: number): Trigger {
   const long = p.qty > 0;
+  // harga melompat melewati titik likuidasi: margin posisi itu habis, stop tidak sempat terisi
+  if (p.liq && p.liq > 0 && (long ? open <= p.liq : open >= p.liq)) return { kind: "stop", price: p.liq, liquidated: true };
   if (long ? low <= p.stop : high >= p.stop) return { kind: "stop", price: long ? Math.min(open, p.stop) : Math.max(open, p.stop) };
   if (!p.partial && p.target > 0 && (long ? high >= p.target : low <= p.target)) return { kind: "target", price: long ? Math.max(open, p.target) : Math.min(open, p.target) };
   return null;
+}
+
+const FUNDING_EVERY = 8 * 3_600_000;
+/** Funding futures tiap 8 jam. rates = tarif per periode; positif = long membayar short. Tanpa tarif dianggap biaya di kedua arah. */
+export function applyFunding(s: State, rates: Record<string, number>, now: number, assumed = 0.0001): number {
+  const period = Math.floor(now / FUNDING_EVERY);
+  if (s.lastFunding === undefined) { s.lastFunding = period; return 0; }
+  if (period <= s.lastFunding) return 0;
+  const times = Math.min(period - s.lastFunding, 90);
+  let paid = 0;
+  for (const [coin, p] of Object.entries(s.positions)) {
+    const value = p.qty * p.mark;
+    paid += times * (coin in rates ? value * rates[coin] : Math.abs(value) * assumed);
+  }
+  s.lastFunding = period;
+  s.cash -= paid;
+  s.funding = (s.funding ?? 0) + paid;
+  markAll(s);
+  return paid;
 }
 
 export function dailyBlocked(s: State, cfg: Config) { return s.equity <= s.dayStart * (1 - cfg.dailyLossLimit); }
@@ -109,6 +137,30 @@ export function checkBrakes(s: State, cfg: Config, dayKey: string): string | nul
   s.peak = Math.max(s.peak, s.equity);
   if (!s.killed && s.equity <= s.peak * (1 - cfg.maxDrawdown)) s.killed = `turun ${(cfg.maxDrawdown * 100).toFixed(0)}% dari puncak`;
   return s.killed;
+}
+
+/** Korelasi BTC/ETH dan koin besar lain, dipakai hati-hati (tinggi). */
+const CORRELATION = 0.8;
+/** Ukuran order futures: risiko dulu, lalu leverage sekecil mungkin yang aman. */
+export function sizeFutures(s: State, cfg: Config, d: Decision, market: Market): Order | null {
+  if (d.action !== "LONG" && d.action !== "SHORT") return null;
+  if (s.positions[d.coin] || Object.keys(s.positions).length >= cfg.maxPositions) return null;
+  const dist = cfg.stopAtr * d.atr;
+  if (!(dist > 0) || (cfg.takeProfitR * dist) / d.price < 8 * (cfg.feeRate + cfg.slippage)) return null;
+  const drawdown = s.peak > 0 ? 1 - s.equity / s.peak : 0;
+  const plan = planTrade({
+    side: d.action === "LONG" ? 1 : -1, price: d.price, stopDist: dist, equity: cfg.compounding ? s.equity : Math.min(s.equity, s.capital),
+    riskPerTrade: cfg.riskPerTrade, riskScale: drawdownScale(drawdown) * market.scale, maxPosition: cfg.maxPosition, maxLeverage: cfg.maxLeverage,
+    maxGross: cfg.maxGross, maxPortfolioRisk: cfg.maxPortfolioRisk, marginReserve: cfg.marginReserve, liqBuffer: cfg.liqBuffer,
+    annualVol: (d.vol ?? 0) * Math.sqrt(cfg.barsPerYear), minNotional: cfg.minNotional, liquidity: d.liq === undefined ? Infinity : d.liq * cfg.maxParticipation,
+    open: Object.values(s.positions).map((p) => {
+      const notional = Math.abs(p.qty) * p.mark;
+      // risiko posisi = rugi bila kena stop; stop yang sudah di atas modal tidak menambah risiko
+      return { side: p.qty > 0 ? 1 : -1, notional, margin: notional / (p.leverage ?? 1), risk: Math.max(0, p.qty * (p.mark - p.stop)), rho: CORRELATION };
+    }),
+  });
+  if (!plan.ok) return null;
+  return { coin: d.coin, side: d.action === "LONG" ? "buy" : "sell", qty: plan.qty, price: d.price, reason: d.why, opens: true, atr: d.atr, leverage: plan.leverage, mmr: plan.mmr };
 }
 
 /** Ukuran order baru; null bila tidak layak. */

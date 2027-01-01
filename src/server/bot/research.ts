@@ -312,17 +312,17 @@ const VARIANTS: [string, Partial<Config>][] = [
 
 export interface EnginePending { tf: string; base: number[]; walk: number; delayed: number; roundTrips: number; neighbours: number; pbo: number | null; years: number; gaps: number; killed: boolean; days: number }
 
-export async function testEngine(tf: string, data: Record<string, Bar[]>, ms: number, log: (e: Experiment) => void, sr: number[]): Promise<EnginePending | null> {
-  const runs = [];
-  for (const [name, change] of VARIANTS) runs.push({ name, change, s: await replay(data, { ...DEFAULT_CONFIG, ...change }, { stress: 2 }) });
-  const late = await replay(data, DEFAULT_CONFIG, { stress: 2, delay: 1 });
+export async function testEngine(tf: string, data: Record<string, Bar[]>, ms: number, log: (e: Experiment) => void, sr: number[], config: Config = DEFAULT_CONFIG): Promise<EnginePending | null> {
+  const runs = [], family = config.market === "futures" ? "Mesin futures" : "Mesin bot";
+  for (const [name, change] of VARIANTS) runs.push({ name, change, s: await replay(data, { ...config, ...change }, { stress: 2 }) });
+  const late = await replay(data, config, { stress: 2, delay: 1 });
   const base = runs[0].s, T = base.daily.length;
   if (T < WF.train + WF.purge + WF.test) return null;
   // parameter mesin ditetapkan tanpa melihat data, jadi seluruh rentang dinilai
   for (const r of runs) {
     const s = stats(r.s.daily);
     sr.push(s.sharpe / Math.sqrt(365));
-    log({ tf, family: "Mesin bot", id: r.name, params: r.change, sharpe: s.sharpe, ret: r.s.ret, maxDd: r.s.maxDd });
+    log({ tf, family, id: r.name, params: r.change, sharpe: s.sharpe, ret: r.s.ret, maxDd: r.s.maxDd });
   }
   const wf = walkForward(runs.map((r) => ({ id: r.name, params: {}, r: r.s.daily })), T, { minTrain: WF.train, test: WF.test, purge: WF.purge });
   return {

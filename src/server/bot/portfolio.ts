@@ -16,6 +16,8 @@ export interface State {
   createdAt: number; capital: number; cash: number; equity: number; peak: number;
   dayKey: string; dayStart: number; killed: string | null; lastT: number;
   positions: Record<string, Position>; pending: Pending | null; closed: number;
+  /** riwayat saldo [waktu, nilai], satu titik per jam, untuk grafik */
+  curve?: [number, number][];
 }
 
 export const initialState = (capital: number, now: number): State => ({
@@ -25,6 +27,14 @@ export const initialState = (capital: number, now: number): State => ({
 
 export const markAll = (s: State) => (s.equity = s.cash + Object.values(s.positions).reduce((a, p) => a + p.qty * p.mark, 0));
 export const gross = (s: State) => Object.values(s.positions).reduce((a, p) => a + Math.abs(p.qty) * p.mark, 0);
+
+export function recordEquity(s: State, t: number) {
+  const curve = (s.curve ??= [[s.createdAt, s.capital]]);
+  const hour = (x: number) => Math.floor(x / 3_600_000);
+  if (curve.length > 1 && hour(curve[curve.length - 1][0]) === hour(t)) curve[curve.length - 1] = [t, s.equity];
+  else curve.push([t, s.equity]);
+  if (curve.length > 2200) curve.splice(0, curve.length - 2200);
+}
 
 /** Catat hasil order. qty pada fill selalu positif; posisi long qty > 0, short qty < 0. */
 export function applyFill(s: State, fill: Fill): Fill {

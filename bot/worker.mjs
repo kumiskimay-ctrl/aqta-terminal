@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { DEFAULT_CONTROL, sanitizeControl, toConfig } from "@/server/bot/config";
 import { closeAll, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { liveGate } from "@/server/bot/gate";
-import { initialState, markAll } from "@/server/bot/portfolio";
+import { initialState, markAll, recordEquity } from "@/server/bot/portfolio";
 import { decide, MIN_BARS } from "@/server/bot/strategy";
 import { syncLive } from "@/server/bot/sync";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
@@ -40,7 +40,7 @@ async function notify(text) {
 const client = process.env.TOKO_API_KEY && process.env.TOKO_API_SECRET ? new TokoClient(process.env.TOKO_API_KEY, process.env.TOKO_API_SECRET) : null;
 let market = null; // { data, t, at }
 let info = { market: null, decisions: [] };
-let gate = null, liveNote = "";
+let gate = null, liveNote = "", lastScan = Date.now();
 
 async function refreshMarket(force) {
   if (!force && market && Date.now() - market.at < 14 * 60_000) return;
@@ -75,6 +75,7 @@ async function run(name, s, ctx, prices, c, open, mkt) {
   if (c.emergency) await closeAll(s, ctx, now, "tombol darurat");
   else await guard(s, ctx, bars(prices), now);
   if (mkt && !c.emergency && !s.pending) await decideCycle(s, ctx, mkt.data, mkt.t, open && c.running);
+  recordEquity(s, now);
   ctx.save();
   if (s.killed && !killedBefore) await notify(`[${name.toUpperCase()}] BOT BERHENTI: ${s.killed}`);
 }
@@ -126,8 +127,10 @@ async function live(prices, c) {
 
 async function tick(minute) {
   let error = "";
-  try { await refreshMarket(minute % 15 === 0); } catch (e) { error = e.message; }
   const c = control();
+  const scan = c.scanAt > lastScan;
+  if (scan) lastScan = c.scanAt;
+  try { await refreshMarket(scan || minute % 15 === 0); } catch (e) { error = e.message; }
   const coins = new Set(["BTC"]);
   for (const f of ["state-paper.json", "state-live.json"]) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
   if (market) for (const d of info.decisions) if (d.action === "LONG" || d.action === "SHORT") coins.add(d.coin);
@@ -148,7 +151,7 @@ async function tick(minute) {
     try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
   }
   if (error) console.log("Gagal:", error);
-  writeJson(file("status.json"), { at: Date.now(), mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error });
+  writeJson(file("status.json"), { at: Date.now(), scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, error });
 }
 
 // pekerjaan berat di proses terpisah agar penjagaan posisi tidak tertahan

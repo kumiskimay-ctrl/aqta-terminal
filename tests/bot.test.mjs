@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { DEFAULT_CONFIG as C, sanitizeControl } from "@/server/bot/config";
 import { decide } from "@/server/bot/strategy";
-import { applyFill, initialState, trail, trigger } from "@/server/bot/portfolio";
+import { applyFill, initialState, recordEquity, trail, trigger } from "@/server/bot/portfolio";
+import { renderPage } from "@/server/bot/view";
 import { closeAll, closePosition, decideCycle, guard, PaperBroker } from "@/server/bot/engine";
 import { replay } from "@/server/bot/report";
 import { CONFIRM, liveGate } from "@/server/bot/gate";
@@ -214,4 +215,22 @@ test("asli: stop yang jalan di bursa tercatat; saldo hilang menghentikan bot", a
   y.bal.BTC = 0.1;
   await syncLive(u, y.broker, () => {}, () => {}, Date.now(), C);
   assert.ok(u.killed.includes("saldo"));
+});
+
+test("riwayat saldo: satu titik per jam", () => {
+  const s = initialState(1000, 0), H = 3_600_000;
+  for (const [t, e] of [[H + 1, 1001], [H + 2, 1002], [2 * H, 1003]]) { s.equity = e; recordEquity(s, t); }
+  assert.deepEqual(s.curve, [[0, 1000], [H + 2, 1002], [2 * H, 1003]]);
+});
+
+test("dasbor: kendali dan sinyal hanya untuk admin; halaman kosong tidak galat", () => {
+  const status = JSON.stringify({ at: 1000, scanned: 30, market: null, gate: [], note: "", error: "", decisions: [{ coin: "ZZZ", action: "LONG", why: "uji" }] });
+  const base = { tab: "ringkasan", control: sanitizeControl({}), state: initialState(1000, 0), live: null, fills: [], status, test: null, lab: null, liveRaw: null, now: 2000 };
+  const admin = renderPage({ ...base, admin: true }), user = renderPage({ ...base, admin: false });
+  for (const text of ["Pindai sekarang", "Darurat: tutup semua", "ZZZ", "tab=atur"]) {
+    assert.ok(admin.includes(text), text);
+    assert.ok(!user.includes(text), text);
+  }
+  assert.ok(!renderPage({ ...base, admin: false, tab: "atur" }).includes('name="capital"'));
+  assert.ok(renderPage({ ...base, admin: false, state: null, status: null }).includes("Bot belum melapor"));
 });

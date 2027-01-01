@@ -37,8 +37,9 @@ export interface Control {
   dailyLossLimit: number;
   compounding: boolean;
   resetAt: number;         // ulang modal latihan
+  scanAt: number;          // minta pindai ulang pasar sekarang
 }
-export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0 };
+export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0 };
 
 export function sanitizeControl(raw: unknown): Control {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -47,7 +48,7 @@ export function sanitizeControl(raw: unknown): Control {
     return Number.isFinite(v) && v > 0 ? Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)) : DEFAULT_CONTROL[k];
   };
   return {
-    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0,
+    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0,
     capital: num("capital"), riskPerTrade: num("riskPerTrade"), maxDrawdown: num("maxDrawdown"), dailyLossLimit: num("dailyLossLimit"),
   };
 }

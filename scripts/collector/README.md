@@ -26,6 +26,14 @@ IDX hanya menerbitkan PDF (halaman Data Kepemilikan Saham), dan situsnya dijaga 
 - Atau `--url <alamat PDF>` bila Anda punya tautan langsung yang tidak ditantang Cloudflare.
 Server menyimpan 12 laporan terakhir; tab Struktur pemilik memuatnya untuk semua pengguna.
 
+## Tugas harian lengkap tanpa AI (gratis): `idx-harian.mjs`
+Menggantikan tugas terjadwal Claude (langkah A ringkasan saham, broker dan arus asing; B pemilik >5%; C laporan keuangan). Memakai Chromium sungguhan di komputer sendiri.
+- Pasang sekali: `npm i playwright && npx playwright install chromium`
+- Jalankan: `APP_URL=https://aquant-labs.vercel.app CRON_SECRET=... node scripts/collector/idx-harian.mjs` (atau hanya `A`, `B`, `C` sebagai argumen)
+- Jadwal hari kerja setelah bursa tutup: cron `40 18 * * 1-5` (jam komputer WIB) atau Task Scheduler Windows.
+- Kode keluar 3 = Cloudflare menantang; skrip berhenti dan tidak melewatinya. Jangan jalankan dari GitHub Actions: IP datacenter hampir pasti ditolak.
+- Token tulis tidak boleh ditulis di dalam berkas atau di-commit; isi lewat variabel lingkungan `CRON_SECRET`.
+
 ## Ingest harian IDX tanpa Claude (ringkasan saham, broker, pemilik >5%, laporan keuangan)
 Dulu langkah ini dijalankan lewat jadwal Claude di desktop. Sekarang ada skrip mandiri `scripts/ingest-idx-browser.mjs` (Playwright, tanpa AI) yang membuka idx.co.id di Chromium dan mengirim data ke aplikasi.
 - Windows: klik dua kali `scripts/jalankan-ingest-idx.bat`. Pertama kali meminta `INGEST_TOKEN` (sama dengan di Vercel), memasang Playwright, dan membuat jadwal hari kerja 18.40 (jam komputer harus WIB, komputer menyala).

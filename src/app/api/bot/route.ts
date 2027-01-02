@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const dir = () => process.env.BOT_VIEW_DIR || "/botdata";
 const controlDir = () => process.env.BOT_CONTROL_DIR || "/botcontrol";
 const read = async (f: string) => readFile(path.join(/*turbopackIgnore: true*/ dir(), f), "utf8").catch(() => null);
-const TABS: Tab[] = ["ringkasan", "futures", "riwayat", "strategi", "atur"];
+const TABS: Tab[] = ["ringkasan", "futures", "pindai", "riwayat", "strategi", "atur"];
 const tabOf = (v: unknown): Tab => TABS.find((t) => t === v) ?? "ringkasan";
 
 const readControl = async () => {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   const c: Control = await readControl();
   if (action === "save") {
     Object.assign(c, sanitizeControl({
-      ...c, capital: f.get("capital"), tf: f.get("tf"), universe: f.get("universe"), futures: f.get("futures") ?? c.futures, maxLeverage: f.get("maxLeverage") ?? c.maxLeverage, compounding: f.get("compounding") !== null,
+      ...c, capital: f.get("capital"), tf: f.get("tf"), universe: f.get("universe"), futures: f.get("futures") ?? c.futures, futuresScan: f.get("futuresScan") ?? c.futuresScan, maxLeverage: f.get("maxLeverage") ?? c.maxLeverage, compounding: f.get("compounding") !== null,
       riskPerTrade: Number(f.get("riskPerTrade")) / 100, dailyLossLimit: Number(f.get("dailyLossLimit")) / 100, maxDrawdown: Number(f.get("maxDrawdown")) / 100,
     }));
   } else if (action === "pause" || action === "resume") c.running = action === "resume";
@@ -49,9 +49,11 @@ export async function GET(req: Request) {
   if (!user) return new Response("Silakan login.", { status: 401 });
   const [stateRaw, ledgerRaw, testRaw, lab, status, liveRaw, control, research, journal] = await Promise.all([read("state-paper.json"), read("ledger-paper.jsonl"), read("backtest.json"), read("lab.json"), read("status.json"), read("state-live.json"), readControl(), read("research.json"), read("decisions.jsonl")]);
   const [futuresRaw, futuresLedger, testnetRaw] = await Promise.all([read("state-futures.json"), read("ledger-futures.jsonl"), read("state-testnet.json")]);
+  const scan = await read("scan.json");
+  const query = new URL(req.url).searchParams;
   const admin = isAdmin(user);
   const html = renderPage({
-    admin, control, tab: tabOf(new URL(req.url).searchParams.get("tab")), now: Date.now(),
+    admin, control, tab: tabOf(query.get("tab")), scan, page: Number(query.get("page")) || 1, now: Date.now(),
     state: stateRaw ? JSON.parse(stateRaw) : null, live: liveRaw ? JSON.parse(liveRaw) : null,
     fills: (ledgerRaw ?? "").trim().split("\n").filter(Boolean).slice(-600).reverse().map((l) => JSON.parse(l)),
     futures: futuresRaw ? JSON.parse(futuresRaw) : null, testnet: admin && testnetRaw ? JSON.parse(testnetRaw) : null,

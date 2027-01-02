@@ -10,6 +10,8 @@ export interface Position {
   partial: boolean; openedAt: number; stopOrder?: StopOrder;
   /** futures: leverage, harga likuidasi, dan perkiraan maintenance margin */
   leverage?: number; liq?: number;
+  /** hasil yang sudah dikunci dari posisi ini (penutupan sebagian) */
+  realized?: number;
 }
 export interface Fill { t: number; coin: string; side: "buy" | "sell"; qty: number; price: number; fee: number; reason: string; pnl?: number }
 /** atr disimpan pada order pembuka, agar posisi yang dipulihkan tetap mendapat stop */
@@ -73,6 +75,7 @@ export function applyFill(s: State, fill: Fill): Fill {
     const closedQty = Math.min(Math.abs(p.qty), fill.qty);
     out = { ...fill, pnl: Math.sign(p.qty) * closedQty * (fill.price - p.entry) - fill.fee };
     p.qty += signed;
+    p.realized = (p.realized ?? 0) + out.pnl!;
     s.realized = (s.realized ?? 0) + out.pnl!;
     if (Math.abs(p.qty) * fill.price < 1e-6) { delete s.positions[fill.coin]; s.closed += 1; } // dihitung satu kali per posisi selesai
     else p.mark = fill.price;
@@ -141,6 +144,8 @@ export function checkBrakes(s: State, cfg: Config, dayKey: string): string | nul
 
 /** Korelasi BTC/ETH dan koin besar lain, dipakai hati-hati (tinggi). */
 const CORRELATION = 0.8;
+/** koin kecil: maintenance margin diperkirakan lebih tinggi */
+const ALT_TIERS = [{ cap: Infinity, mmr: 0.025, maxLev: 10 }];
 /** Ukuran order futures: risiko dulu, lalu leverage sekecil mungkin yang aman. */
 export function sizeFutures(s: State, cfg: Config, d: Decision, market: Market): Order | null {
   if (d.action !== "LONG" && d.action !== "SHORT") return null;
@@ -153,10 +158,12 @@ export function sizeFutures(s: State, cfg: Config, d: Decision, market: Market):
     riskPerTrade: cfg.riskPerTrade, riskScale: drawdownScale(drawdown) * market.scale, maxPosition: cfg.maxPosition, maxLeverage: cfg.maxLeverage,
     maxGross: cfg.maxGross, maxPortfolioRisk: cfg.maxPortfolioRisk, marginReserve: cfg.marginReserve, liqBuffer: cfg.liqBuffer,
     annualVol: (d.vol ?? 0) * Math.sqrt(cfg.barsPerYear), minNotional: cfg.minNotional, liquidity: d.liq === undefined ? Infinity : d.liq * cfg.maxParticipation,
-    open: Object.values(s.positions).map((p) => {
+    tiers: ["BTC", "ETH"].includes(d.coin) ? undefined : ALT_TIERS,
+    open: Object.entries(s.positions).map(([coin, p]) => {
       const notional = Math.abs(p.qty) * p.mark;
       // risiko posisi = rugi bila kena stop; stop yang sudah di atas modal tidak menambah risiko
-      return { side: p.qty > 0 ? 1 : -1, notional, margin: notional / (p.leverage ?? 1), risk: Math.max(0, p.qty * (p.mark - p.stop)), rho: CORRELATION };
+      return { side: p.qty > 0 ? 1 : -1, notional, margin: notional / (p.leverage ?? 1), // korelasi terukur, tidak pernah dianggap lebih rendah dari 0,5 (saat panik semua bergerak bersama)
+        risk: Math.max(0, p.qty * (p.mark - p.stop)), rho: Math.min(1, Math.max(0.5, d.corr?.[coin] ?? CORRELATION)) };
     }),
   });
   if (!plan.ok) return null;

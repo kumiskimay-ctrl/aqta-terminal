@@ -6,7 +6,7 @@ import { createHmac } from "node:crypto";
 import type { Broker } from "./engine";
 import type { Fill, Order, State } from "./portfolio";
 
-export interface SymbolRules { symbol: string; stepSize: number; minQty: number; tickSize: number; minNotional: number }
+export interface SymbolRules { symbol: string; stepSize: number; minQty: number; tickSize: number; minNotional: number; maxQty?: number }
 export interface OrderInfo { status: number; qty: number; quote: number; orderId?: string }
 export type Http = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{ status: number; json: () => Promise<unknown> }>;
 

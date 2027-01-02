@@ -28,6 +28,8 @@ export interface Ctx {
   cfg: Config; broker: Broker; save: () => void; log: (f: Fill) => void;
   /** harga saat ini (latihan dan asli); uji data lama memakai harga penutupan */
   quote?: Record<string, number>;
+  /** sumber keputusan lain (pemindai seluruh pasar); bawaan: mesin BTC/ETH */
+  signals?: (held: Record<string, number>) => { market: Market; decisions: Decision[] };
 }
 
 async function send(s: State, ctx: Ctx, order: Order, t: number): Promise<Fill | null> {
@@ -95,7 +97,7 @@ export async function rebalance(s: State, ctx: Ctx, t: number) {
 export async function decideCycle(s: State, ctx: Ctx, data: Record<string, Bar[]>, t: number, open: boolean): Promise<{ market: Market; decisions: Decision[] } | null> {
   if (t <= s.lastT) return null; // bar yang sama tidak diproses dua kali
   const held = Object.fromEntries(Object.entries(s.positions).map(([k, p]) => [k, Math.sign(p.qty)]));
-  const res = decide(data, t, ctx.cfg, held);
+  const res = ctx.signals ? ctx.signals(held) : decide(data, t, ctx.cfg, held);
   for (const d of res.decisions) {
     const p = s.positions[d.coin];
     if (!p) continue;

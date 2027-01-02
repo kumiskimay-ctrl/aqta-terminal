@@ -246,7 +246,7 @@ test("dasbor futures: leverage dan likuidasi tampil; testnet hanya admin; tidak 
   Object.assign(s.positions.BTC, { stop: 105, target: 90, leverage: 2, liq: 148.5, mark: 95 });
   const page = (admin) => renderPage({ admin, control: DEFAULT_CONTROL, tab: "futures", now: 1, state: null, live: null, fills: [], status: null, test: null, lab: null, liveRaw: null, futures: s, futuresFills: [], testnet: null });
   assert.match(page(false), /Leverage 2x/);
-  assert.match(page(false), /likuidasi 148,5/);
+  assert.match(page(false), /<td>148,5<\/td>/);
   assert.match(page(false), /Uang asli futures tidak tersedia/);
   assert.doesNotMatch(page(false), /Testnet Binance/);
   assert.match(page(true), /Testnet Binance/);

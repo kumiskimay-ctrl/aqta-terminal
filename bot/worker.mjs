@@ -14,6 +14,8 @@ import { syncLive } from "@/server/bot/sync";
 import { TokoBroker, TokoClient } from "@/server/bot/tokocrypto";
 import { alerts } from "@/server/bot/ops";
 import { fetchBars, fetchFunding, fetchPrices, topCoins } from "./market.mjs";
+import { createScanner } from "./scan.mjs";
+import { floorStep } from "@/server/bot/tokocrypto";
 import { owns, refresh, release, tryLock } from "./lock.mjs";
 import { chats, flush, send as notify, telegramOn } from "./telegram.mjs";
 
@@ -49,12 +51,13 @@ let info = { market: null, decisions: [] };
 let gate = null, liveNote = "", lastScan = Date.now(), lastKey = "", reportDay = null;
 const JOURNAL = file("decisions.jsonl");
 
+const SPOT = ["state-paper.json", "state-live.json"]; // koin futures tidak boleh masuk ke data spot
 const STATES = ["state-paper.json", "state-live.json", "state-futures.json", "state-testnet.json"];
 async function refreshMarket(tf, universe, force) {
   const iv = TIMEFRAMES[tf].ms;
   // ambil ulang begitu lilin berikutnya seharusnya sudah tutup
   if (!force && market?.tf === tf && market.universe === universe && Date.now() - market.at < 14 * 60_000 && Date.now() < market.t + 2 * iv + 5_000) return;
-  const held = STATES.flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
+  const held = SPOT.flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
   const coins = [...new Set([...MAJORS, ...held, ...(universe === "all" ? await topCoins(30) : [])])];
   const data = await fetchBars(coins, tf);
   if (!data.BTC || data.BTC.length < MIN_BARS) throw new Error("data BTC tidak tersedia");
@@ -112,6 +115,30 @@ async function paper(prices, c) {
   await run("paper", s, makeCtx("paper", cfg, new PaperBroker(cfg), s), prices, c, true, market);
 }
 
+let scanner = null, marks = {};
+const heldBy = (s) => Object.fromEntries(Object.entries(s?.positions ?? {}).map(([k, p]) => [k, Math.sign(p.qty)]));
+/** Perbarui pemindai dan harga mark semua kontrak. Gagal = akun futures memakai cadangan BTC/ETH. */
+async function scanMarket(c, force) {
+  marks = {};
+  if (c.futuresScan !== "all" || (!c.futures && !demo && !existsSync(file("state-futures.json")))) return;
+  scanner ??= createScanner({
+    onEvent: ({ added, gone }) => void notify(`[BOT] Kontrak futures${added.length ? ` baru: ${added.join(", ")}` : ""}${gone.length ? ` dihentikan: ${gone.join(", ")}` : ""}`),
+  });
+  const held = { ...heldBy(readJson(file("state-testnet.json"))), ...heldBy(readJson(file("state-futures.json"))) };
+  const done = scanner.refresh(futuresConfig(c), held, force);
+  if (process.env.BOT_SCAN_WAIT === "1") await done; // hanya untuk uji
+  try {
+    const all = await scanner.feed.read();
+    marks = Object.fromEntries(Object.entries(scanner.rules()).filter(([, r]) => all[r.symbol]).map(([coin, r]) => [coin, all[r.symbol]]));
+  } catch (e) { console.log("Harga futures:", e.message); }
+  writeJson(file("scan.json"), scanner.report());
+}
+/** Koin yang dihentikan bursa ditutup pada harga terakhir yang diketahui. */
+async function closeDelisted(s, ctx) {
+  const rules = scanner?.rules() ?? {};
+  for (const [coin, p] of Object.entries(s.positions)) if (rules[coin] && rules[coin].status !== "TRADING") await closePosition(s, ctx, coin, p.mark, Date.now(), "kontrak dihentikan bursa");
+}
+
 /** SHADOW: catat order yang AKAN dikirim ke bursa futures, tanpa mengirim apa pun. */
 const shadow = (row) => {
   const f = file("shadow-orders.jsonl");
@@ -120,6 +147,15 @@ const shadow = (row) => {
 };
 class ShadowBroker extends PaperBroker {
   async execute(s, o, t) {
+    // aturan bursa (langkah jumlah, jumlah dan nilai minimum) berlaku juga pada latihan
+    const r = scanner?.rules()[o.coin];
+    if (r) {
+      const whole = !o.opens && o.qty >= Math.abs(s.positions[o.coin]?.qty ?? 0);
+      let qty = whole ? o.qty : floorStep(o.qty, r.stepSize);
+      if (o.opens && r.maxQty > 0) qty = Math.min(qty, r.maxQty);
+      if (!whole && (qty <= 0 || qty < r.minQty || (o.opens && qty * o.price < r.minNotional))) return null;
+      o = { ...o, qty };
+    }
     const fill = await super.execute(s, o, t);
     shadow({ at: t, leverage: o.leverage, marginType: "ISOLATED", order: orderRequest(`${o.coin}USDT`, o, o.qty, "shadow") });
     return fill;
@@ -144,20 +180,35 @@ const load = (name, c) => {
 /** Latihan futures long/short dengan margin dan likuidasi. Terpisah dari latihan spot. */
 async function futures(prices, c) {
   if (!c.futures && !existsSync(file("state-futures.json"))) return;
-  const cfg = futuresConfig(c), s = load("futures", c);
+  const cfg = { ...futuresConfig(c), ...(c.futuresScan === "all" ? { barsPerYear: 365 * 24 } : {}) }, s = load("futures", c); // pemindai memakai lilin 1 jam
   const held = Object.keys(s.positions);
+  const scan = c.futuresScan === "all" ? scanner?.result() : null;
+  // posisi koin di luar BTC/ETH hanya bisa dijaga dengan harga futures; tanpa harga, jangan menebak
+  const px = { ...prices, ...Object.fromEntries(Object.entries(marks).map(([k, m]) => [k, m.price])) };
   // tarif funding nyata bila bisa dibaca; bila tidak, dianggap biaya di kedua arah
-  const rates = held.length && Math.floor(Date.now() / (8 * 3_600_000)) > (s.lastFunding ?? 0) ? await fetchFunding(held) : {};
+  const due = held.length && Math.floor(Date.now() / (8 * 3_600_000)) > (s.lastFunding ?? 0);
+  const rates = !due ? {} : held.every((k) => marks[k]) ? Object.fromEntries(held.map((k) => [k, marks[k].funding])) : await fetchFunding(held);
   applyFunding(s, rates, Date.now());
   // dimatikan pemilik: posisi tetap dijaga sampai tertutup, tidak membuka yang baru
-  await run("futures", s, makeCtx("futures", cfg, new ShadowBroker(cfg), s), prices, c, c.futures, market);
+  const ctx = makeCtx("futures", cfg, new ShadowBroker(cfg), s);
+  ctx.quote = px;
+  await closeDelisted(s, ctx);
+  if (scan) {
+    // masuk hanya pada koin yang harga mark-nya sedang segar
+    ctx.signals = (h) => { const r = scanner.decide(h); return { ...r, decisions: r.decisions.filter((d) => marks[d.coin]) }; };
+    await run("futures", s, ctx, px, { ...c, universe: "scan" }, c.futures, { data: {}, t: scan.t, tf: c.tf });
+  } else {
+    // pemindai belum siap atau data futures tidak terjangkau: tidak membuka posisi (tidak diam-diam diganti data lain)
+    const all = c.futuresScan === "all";
+    await run("futures", s, ctx, px, all ? { ...c, universe: "scan" } : c, c.futures && !all, all ? null : market);
+  }
 }
 
 /** Order sungguhan di bursa percobaan Binance (uang mainan), untuk menguji alur eksekusi. */
 async function testnet(c) {
   testnetNote = "";
   if (!demo) return;
-  const cfg = futuresConfig(c);
+  const cfg = { ...futuresConfig(c), ...(c.futuresScan === "all" ? { barsPerYear: 365 * 24 } : {}) };
   const s = load("testnet", c);
   const broker = new BinanceBroker(demo, await demo.rules());
   if (!(await demo.oneWay())) { testnetNote = "Testnet harus One-way Mode (bukan Hedge Mode)"; return; }
@@ -166,8 +217,15 @@ async function testnet(c) {
   const ctx = makeCtx("testnet", cfg, broker, s);
   await syncTestnet(s, broker, ctx.save, ctx.log, Date.now(), cfg);
   if (s.pending) return;
-  const listed = market && { ...market, data: Object.fromEntries(Object.entries(market.data).filter(([k]) => k === "BTC" || broker.rules[k])) };
-  await run("testnet", s, ctx, prices, c, true, listed);
+  if (c.futuresScan === "all") {
+    const scan = scanner?.result();
+    // hanya koin yang juga ada di testnet; ukuran order memakai harga testnet
+    ctx.signals = (h) => { const r = scanner.decide(h); return { ...r, decisions: r.decisions.filter((d) => broker.rules[d.coin] && prices[d.coin]) }; };
+    await run("testnet", s, ctx, prices, { ...c, universe: "scan" }, !!scan, scan ? { data: {}, t: scan.t, tf: c.tf } : null);
+  } else {
+    const listed = market && { ...market, data: Object.fromEntries(Object.entries(market.data).filter(([k]) => k === "BTC" || broker.rules[k])) };
+    await run("testnet", s, ctx, prices, c, true, listed);
+  }
 }
 
 async function live(prices, c) {
@@ -217,7 +275,7 @@ async function tick(minute) {
   try { await refreshMarket(c.tf, c.universe, scan); } catch (e) { error = e.message; }
   if (lastKey !== `${c.tf}:${c.universe}`) { lastKey = `${c.tf}:${c.universe}`; if (minute) jobs_(c); }
   const coins = new Set(["BTC"]);
-  for (const f of STATES) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
+  for (const f of SPOT) for (const k of Object.keys(readJson(file(f))?.positions ?? {})) coins.add(k);
   if (market?.tf === c.tf) for (const d of info.decisions) if (d.action === "LONG" || d.action === "SHORT") coins.add(d.coin);
   let prices = {};
   try { prices = await fetchPrices([...coins]); } catch (e) { error ||= `harga terkini gagal: ${e.message}`; }
@@ -231,6 +289,7 @@ async function tick(minute) {
     if (need.length) try { Object.assign(prices, await fetchPrices(need)); } catch { /* dipakai harga penutupan */ }
   }
   // tanpa harga terkini, posisi tetap dijaga oleh stop di bursa; latihan menunggu
+  try { await scanMarket(c, scan); } catch (e) { console.log("Pemindai:", e.message); }
   if (Object.keys(prices).length || c.emergency) {
     try { await paper(prices, c); } catch (e) { error ||= `latihan: ${e.message}`; }
     try { await futures(prices, c); } catch (e) { error ||= `latihan futures: ${e.message}`; }

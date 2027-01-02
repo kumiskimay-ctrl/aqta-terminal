@@ -64,9 +64,10 @@ export interface Control {
   tf: Tf;                  // jumlah transaksi tidak dibatasi; ini seberapa sering diputuskan
   universe: Universe;      // "all" hanya untuk latihan
   futures: boolean;        // latihan futures (long/short) berjalan di samping latihan spot
+  futuresScan: Universe;   // "all" = seluruh kontrak USDT-M dipindai; "majors" = BTC dan ETH
   maxLeverage: number;
 }
-export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h", universe: "majors", futures: true, maxLeverage: 2 };
+export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h", universe: "majors", futures: true, futuresScan: "all", maxLeverage: 2 };
 
 export function sanitizeControl(raw: unknown): Control {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -75,7 +76,7 @@ export function sanitizeControl(raw: unknown): Control {
     return Number.isFinite(v) && v > 0 ? Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)) : DEFAULT_CONTROL[k];
   };
   return {
-    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf, universe: r.universe === "all" ? "all" : "majors", futures: r.futures !== false && r.futures !== "0", maxLeverage: Math.floor(num("maxLeverage")),
+    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf, universe: r.universe === "all" ? "all" : "majors", futures: r.futures !== false && r.futures !== "0", futuresScan: r.futuresScan === "majors" ? "majors" : "all", maxLeverage: Math.floor(num("maxLeverage")),
     capital: num("capital"), riskPerTrade: num("riskPerTrade"), maxDrawdown: num("maxDrawdown"), dailyLossLimit: num("dailyLossLimit"),
   };
 }

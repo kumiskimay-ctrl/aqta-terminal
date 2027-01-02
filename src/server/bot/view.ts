@@ -7,6 +7,8 @@ import type { Bench, EngineVerdict, Row } from "./research";
 
 const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const n = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+/** harga koin murah tidak boleh tampil sebagai 0 */
+const price = (v: number) => (Math.abs(v) >= 100 || v === 0 ? n(v) : v.toLocaleString("id-ID", { maximumSignificantDigits: 5 }));
 const pct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100 + 0).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 const day = (t: number) => new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const tone = (v: number) => (v > 0 ? "up" : v < 0 ? "down" : "");
@@ -74,6 +76,25 @@ ${futures ? `<h2>Mesin futures (long dan short)</h2><div class="scroll"><table><
 <ul class="muted small">${hypo}${j.notTested.map(([a, b]) => `<li><b>${esc(a)}</b>: tidak diuji, ${esc(b)}.</li>`).join("")}</ul>${j.errors.length ? `<p class="warn">${esc(j.errors.join("; "))}</p>` : ""}`;
 }
 
+interface ScanRow { coin: string; price: number; score: number; side: string | null; netR: number; funding: number; oiChange: number | null; volume24h: number; tf: Record<string, number>; tags: string[]; why: string }
+const PER_PAGE = 30;
+/** Peringkat seluruh pasar dari pemindai, dengan halaman. */
+function scannerView(d: PageData) {
+  if (d.control.futuresScan !== "all") return `<p class="note">Pemindai seluruh pasar sedang dimatikan (futures hanya BTC dan ETH).</p>`;
+  if (!d.scan) return `<div class="panel empty">Pemindai belum melapor. Pindaian pertama butuh beberapa menit.</div>`;
+  const j = JSON.parse(d.scan) as { at: number; error: string; source: string; total: number; active: number; rows: ScanRow[]; skipped: Record<string, string> };
+  const pages = Math.max(1, Math.ceil(j.rows.length / PER_PAGE)), page = Math.min(pages, Math.max(1, Math.floor(d.page ?? 1)));
+  const old = d.now - j.at > 30 * 60_000;
+  const skipped = Object.entries(j.skipped).reduce<Record<string, number>>((a, [, why]) => ((a[why] = (a[why] ?? 0) + 1), a), {});
+  const score = (v: number | undefined) => (v === undefined ? "-" : `<span class="${tone(v)}">${Math.round(v * 100)}</span>`);
+  const link = (to: number, text: string) => `<a class="chip" href="/api/bot?tab=pindai&page=${to}">${text}</a>`;
+  return `${j.error ? `<p class="warn">Data futures bermasalah: ${esc(j.error)}</p>` : ""}${old && j.at ? `<p class="warn">Hasil di bawah sudah lama dan tidak dipakai memutuskan.</p>` : ""}
+<p class="muted small">${n(j.active)} kontrak aktif · ${n(j.rows.length)} dianalisis · ${Object.entries(skipped).map(([k, v]) => `${n(v)} dilewati (${esc(k)})`).join(" · ")} · ${j.at ? `diperbarui ${when(j.at)} WIB` : "belum selesai"} · harga: ${esc(j.source)}</p>
+<div class="scroll"><table><tr><th>#</th><th>Koin</th><th>Sinyal</th><th>Skor</th><th>5m</th><th>15m</th><th>1j</th><th>4j</th><th>1h</th><th>Untung/rugi bersih</th><th>Harga</th><th>Funding</th><th>Minat terbuka 6j</th><th>Volume 24j</th><th>Tanda</th><th>Catatan</th></tr>${j.rows.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((r, i) => `<tr><td>${(page - 1) * PER_PAGE + i + 1}</td><td>${esc(r.coin)}</td><td class="${r.side === "LONG" ? "up" : r.side === "SHORT" ? "down" : "muted"}">${esc(r.side ?? "-")}</td><td>${score(r.score)}</td><td>${score(r.tf["5m"])}</td><td>${score(r.tf["15m"])}</td><td>${score(r.tf["1h"])}</td><td>${score(r.tf["4h"])}</td><td>${score(r.tf["1d"])}</td><td>${n(r.netR)}</td><td>${price(r.price)}</td><td>${(r.funding * 100).toLocaleString("id-ID", { maximumFractionDigits: 3 })}%</td><td>${r.oiChange === null ? "-" : pct(r.oiChange)}</td><td>${n(Math.round(r.volume24h / 1e6))} jt</td><td>${esc(r.tags.join(", "))}</td><td>${esc(r.why)}</td></tr>`).join("")}</table></div>
+<div class="actions">${page > 1 ? link(page - 1, "‹ Sebelumnya") : ""}<span class="muted small">Halaman ${page} dari ${pages}</span>${page < pages ? link(page + 1, "Berikutnya ›") : ""}</div>
+<p class="muted small">Skor -100 sampai 100 dari aturan teknikal yang belum diuji pada data lama. Skor bukan peluang menang. Kolom 5m dan 15m hanya diisi untuk kandidat teratas.</p>`;
+}
+
 /** Satu akun futures: saldo, posisi beserta leverage dan likuidasi, biaya. */
 function account(s: State) {
   const open = Object.entries(s.positions);
@@ -84,7 +105,7 @@ ${card("Margin terpakai", n(margin))}${card("Margin bebas", n(Math.max(0, s.equi
 ${card("Hasil terkunci", signed(s.realized ?? 0), tone(s.realized ?? 0))}${card("Belum terkunci", signed(unrealized), tone(unrealized))}
 ${card("Biaya bursa", n(s.fees ?? 0))}${card("Funding dibayar", n(s.funding ?? 0), "", "angka minus = diterima")}</div>
 ${s.killed ? `<p class="warn">Berhenti: ${esc(s.killed)}</p>` : ""}${spark(s.curve ?? [])}
-<div class="panel">${open.length ? open.map(([k, p]) => `${position(k, p)}<div class="muted small">Leverage ${n(p.leverage ?? 1)}x · margin terisolasi · likuidasi ${p.liq ? n(p.liq) : "jauh"}</div>`).join("") : `<div class="empty">Tidak ada posisi.</div>`}</div>`;
+${open.length ? `<div class="scroll"><table><tr><th>Koin</th><th>Arah</th><th>Masuk</th><th>Harga mark</th><th>Likuidasi</th><th>Leverage</th><th>Margin</th><th>Belum terkunci</th><th>Terkunci</th><th>Batas rugi</th><th>Target</th></tr>${open.map(([k, p]) => { const u = p.qty * (p.mark - p.entry); return `<tr><td>${esc(k)}</td><td class="${p.qty > 0 ? "up" : "down"}">${p.qty > 0 ? "LONG" : "SHORT"}</td><td>${price(p.entry)}</td><td>${price(p.mark)}</td><td>${p.liq ? price(p.liq) : "jauh"}</td><td>Leverage ${n(p.leverage ?? 1)}x</td><td>${n((Math.abs(p.qty) * p.mark) / (p.leverage ?? 1))}</td><td class="${tone(u)}">${signed(u)}</td><td class="${tone(p.realized ?? 0)}">${signed(p.realized ?? 0)}</td><td>${price(p.stop)}</td><td>${p.partial ? "separuh diambil" : price(p.target)}</td></tr>`; }).join("")}</table></div><p class="muted small">Semua margin terisolasi.</p>` : `<div class="panel empty">Tidak ada posisi.</div>`}`;
 }
 
 function futuresView(d: PageData) {
@@ -92,7 +113,7 @@ function futuresView(d: PageData) {
   const st = d.status ? (JSON.parse(d.status) as Status & { testnet?: string }) : null;
   return `<p class="note">Latihan futures: bisa untung dari harga naik (long) maupun turun (short). Memakai uang bohongan. Leverage maksimal ${n(d.control.maxLeverage)}x${d.control.futures ? "" : ", sedang dimatikan"}. <b>Uang asli futures tidak tersedia.</b></p>
 ${d.futures ? account(d.futures) : `<div class="panel empty">Akun latihan futures belum dibuat bot.</div>`}
-<h2>Riwayat futures</h2>${fills.length ? `<div class="scroll"><table><tr><th>Waktu</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${fills.map((f) => `<tr><td>${when(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${n(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}
+<h2>Riwayat futures</h2>${fills.length ? `<div class="scroll"><table><tr><th>Waktu</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${fills.map((f) => `<tr><td>${when(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${price(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}
 ${d.admin ? `<h2>Testnet Binance</h2><p class="muted small">Order dikirim ke bursa percobaan Binance (uang mainan) untuk menguji eksekusi. Status: ${esc(st?.testnet || "belum diatur (isi kunci testnet di server)")}.</p>${d.testnet ? account(d.testnet) : ""}` : ""}`;
 }
 
@@ -104,6 +125,7 @@ export function panel(c: Control) {
 <div class="cards">${field("capital", "Modal (USDT)", c.capital, 1, "1")}${field("riskPerTrade", "Rugi maks per transaksi (%)", c.riskPerTrade, 100, "0.1")}${field("dailyLossLimit", "Batas rugi harian (%)", c.dailyLossLimit, 100, "0.5")}${field("maxDrawdown", "Berhenti bila turun (%)", c.maxDrawdown, 100, "1")}</div>
 <label style="margin-top:12px">Kecepatan keputusan (jumlah transaksi tidak dibatasi)<select name="tf">${Object.entries(TIMEFRAMES).map(([k, v]) => `<option value="${k}"${k === c.tf ? " selected" : ""}>Tiap ${v.label}</option>`).join("")}</select></label>
 <label style="margin-top:12px">Koin yang ditradingkan<select name="universe"><option value="majors"${c.universe === "majors" ? " selected" : ""}>BTC dan ETH</option><option value="all"${c.universe === "all" ? " selected" : ""}>Koin teramai (hanya latihan, belum teruji)</option></select></label>
+<label style="margin-top:12px">Koin futures<select name="futuresScan"><option value="all"${c.futuresScan === "all" ? " selected" : ""}>Semua koin USDT-M (dipindai otomatis, belum teruji)</option><option value="majors"${c.futuresScan === "majors" ? " selected" : ""}>BTC dan ETH saja</option></select></label>
 <label style="margin-top:12px">Latihan futures (long dan short)<select name="futures"><option value="1"${c.futures ? " selected" : ""}>Nyala</option><option value="0"${c.futures ? "" : " selected"}>Mati (posisi lama tetap dijaga)</option></select></label>
 <div style="margin-top:12px">${field("maxLeverage", "Leverage maksimal futures (x)", c.maxLeverage, 1, "1")}</div>
 <p class="muted small">Makin sering berarti makin banyak biaya. Mengganti kecepatan atau daftar koin mengulang hitungan 90 hari latihan.</p>
@@ -126,13 +148,13 @@ function engineView(raw: string | null, liveRaw: string | null) {
 <ul class="gate">${st.gate.map((g) => `<li class="${g.ok ? "up" : "muted"}">${g.ok ? "✓" : "✗"} ${esc(g.label)}</li>`).join("")}</ul>${st.note ? `<p class="warn">${esc(st.note)}</p>` : ""}`;
 }
 
-export type Tab = "ringkasan" | "futures" | "riwayat" | "strategi" | "atur";
+export type Tab = "ringkasan" | "futures" | "pindai" | "riwayat" | "strategi" | "atur";
 export interface Fill { t: number; coin: string; side: string; price: number; fee: number; reason: string; pnl?: number }
 export interface Status { startedAt?: number; telegram?: boolean; at: number; scannedAt?: number; scanned?: number; market: { regime: string; pStress: number } | null; decisions: { coin: string; action: string; why: string }[] }
 export interface PageData {
   admin: boolean; tab: Tab; control: Control; state: State | null; live: State | null; fills: Fill[];
   status: string | null; test: string | null; lab: string | null; liveRaw: string | null; now: number; research?: string | null; journal?: string | null;
-  futures?: State | null; testnet?: State | null; futuresFills?: Fill[];
+  futures?: State | null; testnet?: State | null; futuresFills?: Fill[]; scan?: string | null; page?: number;
 }
 
 /** Detak pekerja: kapan terakhir melapor dan sejak kapan menyala. */
@@ -172,7 +194,7 @@ function position(coin: string, p: Position) {
   const at = (x: number) => (((x - lo) / (hi - lo || 1)) * 100).toFixed(1);
   return `<div class="pos"><div class="row"><b>${esc(coin)} <em class="${dir > 0 ? "up" : "down"}">${dir > 0 ? "long" : "short"}</em></b><b class="${tone(move)}">${pct(move)} (${signed(dir * Math.abs(p.qty) * (p.mark - p.entry))})</b></div>
 <div class="bar"><i class="m stop" style="left:${at(p.stop)}%"></i><i class="m entry" style="left:${at(p.entry)}%"></i>${p.partial ? "" : `<i class="m goal" style="left:${at(target)}%"></i>`}<i class="dot" style="left:${at(p.mark)}%"></i></div>
-<div class="row muted small">${((ends) => (dir > 0 ? ends : [ends[2], ends[1], ends[0]]).join(""))([`<span>Batas rugi ${n(p.stop)}</span>`, `<span>Masuk ${n(p.entry)}</span>`, `<span>${p.partial ? "Separuh sudah diambil" : `Target ${n(target)}`}</span>`])}</div></div>`;
+<div class="row muted small">${((ends) => (dir > 0 ? ends : [ends[2], ends[1], ends[0]]).join(""))([`<span>Batas rugi ${price(p.stop)}</span>`, `<span>Masuk ${price(p.entry)}</span>`, `<span>${p.partial ? "Separuh sudah diambil" : `Target ${price(target)}`}</span>`])}</div></div>`;
 }
 
 function summary(d: PageData) {
@@ -203,7 +225,7 @@ ${d.admin && picks.length ? `<h2>Sinyal teratas <span class="count">khusus admin
 function records(d: PageData) {
   const closed = d.fills.slice(0, 100).filter((f) => f.pnl !== undefined), total = closed.reduce((a, f) => a + f.pnl!, 0), won = closed.filter((f) => f.pnl! > 0).length;
   return `<div class="cards">${card("Hasil terkunci", `${signed(total)} USDT`, tone(total))}${card("Transaksi selesai", n(closed.length))}${card("Yang untung", closed.length ? pct(won / closed.length).replace("+", "") : "-")}</div>
-<h2>Riwayat</h2><p class="muted small">100 order terakhir.</p>${d.fills.length ? `<div class="scroll"><table><tr><th>Tanggal</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${d.fills.slice(0, 100).map((f) => `<tr><td>${when(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${n(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}`;
+<h2>Riwayat</h2><p class="muted small">100 order terakhir.</p>${d.fills.length ? `<div class="scroll"><table><tr><th>Tanggal</th><th>Koin</th><th>Aksi</th><th>Alasan</th><th>Harga</th><th>Hasil</th></tr>${d.fills.slice(0, 100).map((f) => `<tr><td>${when(f.t)}</td><td>${esc(f.coin)}</td><td>${f.side === "buy" ? "Beli" : "Jual"}</td><td>${esc(f.reason)}</td><td>${price(f.price)}</td><td class="${tone(f.pnl ?? 0)}">${f.pnl === undefined ? "-" : signed(f.pnl)}</td></tr>`).join("")}</table></div>` : `<div class="panel empty">Belum ada transaksi.</div>`}`;
 }
 
 const CSS = `:root{color-scheme:dark;--bg:#080b0d;--panel:#11171a;--line:#222d31;--text:#eaf1ef;--muted:#8a9a97;--up:#2ee59d;--down:#ff6b6b;--warn:#f5b942}
@@ -234,9 +256,9 @@ export function renderPage(d: PageData) {
   const online = !!st && d.now - st.at < 5 * 60_000;
   const state = d.control.emergency ? "Darurat terpasang" : d.state?.killed ? "Berhenti" : !online ? "Bot tidak aktif" : d.control.running ? "Bot aktif" : "Bot dijeda";
   const ok = online && d.control.running && !d.control.emergency && !d.state?.killed;
-  const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["futures", "Futures"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
+  const tabs: [Tab, string][] = [["ringkasan", "Ringkasan"], ["futures", "Futures"], ["pindai", "Pindai pasar"], ["riwayat", "Riwayat"], ["strategi", "Strategi"], ...(d.admin ? [["atur", "Pengaturan"] as [Tab, string]] : [])];
   const tab = tabs.some(([k]) => k === d.tab) ? d.tab : "ringkasan";
-  const body = tab === "futures" ? futuresView(d) : tab === "riwayat" ? records(d) + (d.admin ? journalView(d.journal) : "")
+  const body = tab === "futures" ? futuresView(d) : tab === "pindai" ? scannerView(d) : tab === "riwayat" ? records(d) + (d.admin ? journalView(d.journal) : "")
     : tab === "strategi" ? `${d.admin ? engineView(d.status, d.liveRaw) + researchView(d.research ?? null) : ""}<h2>Laboratorium strategi</h2>${laboratory(d.lab, d.admin)}<h2>Uji data lama</h2>${history(d.test, d.control.tf)}`
     : tab === "atur" ? panel(d.control)
     : summary(d);

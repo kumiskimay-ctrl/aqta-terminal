@@ -39,6 +39,16 @@ bila penjualan gagal, stop dipasang lagi. Uang asli spot saja: tanpa short dan l
   Akun harus One-way Mode. Stop dipasang di bursa lewat Algo Order (reduceOnly, harga mark).
 - Uang asli futures tidak dibuat: Binance tidak berizin OJK (derivatif kripto hanya legal lewat pedagang berizin OJK).
 
+## Pemindai seluruh pasar futures (`bot/scan.mjs`, `src/server/bot/scanner.ts`)
+- Daftar kontrak USDT-M Perpetual diambil dari bursa (tiap 10 menit); listing baru dan penghentian dikabarkan, posisi di
+  kontrak yang dihentikan ditutup.
+- Semua kontrak dengan volume >= 20 juta USDT/24 jam (`BOT_MIN_VOLUME`) dinilai pada 1h, 4h, 1d; 30 kandidat teratas dan
+  posisi terbuka ditambah 5m, 15m, minat terbuka, dan buku order. Harga mark lewat WebSocket, cadangan REST.
+- Keputusan masuk/keluar sekali per lilin 1 jam; stop dan target dijaga tiap menit. Batas: 5 posisi, paparan 100% saldo,
+  risiko gabungan 2% memakai korelasi terukur, rugi harian 3%, turun 15%.
+- Dipakai akun futures latihan dan testnet. Bila `fapi.binance.com` tidak terjangkau, tidak ada posisi baru.
+- **Skor belum diuji pada data lama** dan bukan peluang menang. Riset dan gerbang uang asli tidak mencakup pemindai ini.
+
 ## Riset dan uji
 - `bot/research.mjs` (otomatis tiap 30 hari, atau `docker compose exec bot node --import ./tests/_register.mjs bot/worker.mjs research`):
   data BTC/ETH asli 15m, 1h, 4h, 1d; mesin bot diuji dengan biaya dobel, keterlambatan, variasi parameter, walk-forward, PBO, DSR;

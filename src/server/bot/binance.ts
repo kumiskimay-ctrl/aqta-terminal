@@ -62,7 +62,7 @@ export class BinanceClient {
       if (s.quoteAsset !== "USDT" || s.contractType !== "PERPETUAL" || s.status !== "TRADING") continue;
       const f = (name: string) => s.filters.find((x) => x.filterType === name) ?? {};
       const lot = f("MARKET_LOT_SIZE").stepSize ? f("MARKET_LOT_SIZE") : f("LOT_SIZE");
-      out[s.baseAsset] = { symbol: s.symbol, stepSize: Number(lot.stepSize ?? 0), minQty: Number(lot.minQty ?? 0), tickSize: Number(f("PRICE_FILTER").tickSize ?? 0), minNotional: Number(f("MIN_NOTIONAL").notional ?? 0) };
+      out[s.baseAsset] = { symbol: s.symbol, stepSize: Number(lot.stepSize ?? 0), minQty: Number(lot.minQty ?? 0), tickSize: Number(f("PRICE_FILTER").tickSize ?? 0), minNotional: Number(f("MIN_NOTIONAL").notional ?? 0), maxQty: Number(lot.maxQty ?? 0) };
     }
     return out;
   }
@@ -147,6 +147,7 @@ export class BinanceBroker implements Broker {
     if (state.pending) throw new Error("Masih ada order yang belum jelas statusnya");
     let qty = floorStep(order.qty, r.stepSize);
     if (order.opens) {
+      if (r.maxQty) qty = Math.min(qty, r.maxQty);
       if (qty < r.minQty || qty * order.price < r.minNotional) return null;
       const { available } = await this.client.account();
       if (!(available >= (qty * order.price) / (order.leverage ?? 1) * 1.05)) return null; // margin nyata tidak cukup

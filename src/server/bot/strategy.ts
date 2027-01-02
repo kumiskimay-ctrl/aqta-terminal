@@ -12,7 +12,7 @@ import type { Config } from "./config";
 export interface Bar { t: number; o: number; h: number; l: number; c: number; v: number; tb: number }
 export type Regime = "naik" | "datar" | "turun";
 export type Action = "LONG" | "SHORT" | "HOLD" | "WAIT" | "EXIT";
-export interface Decision { coin: string; action: Action; why: string; rank: number; atr: number; price: number; liq?: number; /** simpangan return per lilin */ vol?: number }
+export interface Decision { coin: string; action: Action; why: string; rank: number; atr: number; price: number; liq?: number; /** simpangan return per lilin */ vol?: number; /** korelasi dengan koin yang sedang dipegang */ corr?: Record<string, number> }
 export interface Market { regime: Regime; pStress: number; scale: number }
 
 export const MIN_BARS = 130;

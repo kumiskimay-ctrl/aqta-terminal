@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync } from "node:fs";
 const json = (x) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json" } });
 const IV = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
+globalThis.WebSocket = undefined; // tidak ada sambungan keluar saat uji
 globalThis.fetch = async (url, init) => {
   const u = new URL(url), q = u.searchParams;
   if (existsSync("/data/OFFLINE")) throw new Error("koneksi terputus");

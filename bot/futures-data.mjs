@@ -25,15 +25,19 @@ export async function get(path, weight = 1, urgent = false) {
   return res.json();
 }
 
-/** Semua kontrak perpetual USDT kripto. status selain TRADING tetap dicatat agar delisting terdeteksi. */
+/** SEMUA kontrak perpetual bermargin USDT. Yang tidak boleh ditradingkan tetap dicatat beserta alasannya. */
 export async function contracts() {
   const info = await get("/fapi/v1/exchangeInfo");
   const out = {};
   for (const s of info.symbols) {
-    if (s.quoteAsset !== "USDT" || s.contractType !== "PERPETUAL" || (s.underlyingType && s.underlyingType !== "COIN") || NOT_CRYPTO.has(s.baseAsset) || !/^[A-Z0-9]+$/.test(s.baseAsset)) continue;
+    if (s.quoteAsset !== "USDT" || !String(s.contractType).includes("PERPETUAL")) continue;
     const f = (name) => s.filters.find((x) => x.filterType === name) ?? {};
     const lot = f("MARKET_LOT_SIZE").stepSize ? f("MARKET_LOT_SIZE") : f("LOT_SIZE");
-    out[s.baseAsset] = { symbol: s.symbol, status: s.status, stepSize: Number(lot.stepSize ?? 0), minQty: Number(lot.minQty ?? 0), maxQty: Number(lot.maxQty ?? 0), tickSize: Number(f("PRICE_FILTER").tickSize ?? 0), minNotional: Number(f("MIN_NOTIONAL").notional ?? 0) };
+    const excluded = s.status !== "TRADING" ? `kontrak tidak aktif (${s.status})`
+      : s.contractType !== "PERPETUAL" || (s.underlyingType && s.underlyingType !== "COIN") ? "bukan aset kripto"
+      : NOT_CRYPTO.has(s.baseAsset) ? "stablecoin atau aset patokan"
+      : !/^[A-Z0-9]+$/.test(s.baseAsset) ? "nama simbol tidak didukung" : "";
+    out[s.baseAsset] = { symbol: s.symbol, status: s.status, excluded, stepSize: Number(lot.stepSize ?? 0), minQty: Number(lot.minQty ?? 0), maxQty: Number(lot.maxQty ?? 0), tickSize: Number(f("PRICE_FILTER").tickSize ?? 0), minNotional: Number(f("MIN_NOTIONAL").notional ?? 0) };
   }
   if (!Object.keys(out).length) throw new Error("daftar kontrak kosong");
   return out;

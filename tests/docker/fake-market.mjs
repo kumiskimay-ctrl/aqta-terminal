@@ -8,6 +8,7 @@ globalThis.fetch = async (url, init) => {
   const u = new URL(url), q = u.searchParams;
   if (existsSync("/data/OFFLINE")) throw new Error("koneksi terputus");
   if (u.host === "api.telegram.org") { appendFileSync("/tmp/telegram.log", JSON.parse(init.body).text.replaceAll("\n", " ") + "\n"); return json({ ok: true }); }
+  if (u.pathname.endsWith("ticker/24hr") && u.host.startsWith("data-api")) return json(["BTC", "ETH", "SOL"].map((c) => ({ symbol: `${c}USDT`, quoteVolume: "50000000" })));
   if (u.pathname.endsWith("ticker/price")) return json({ price: "300" });
   if (u.pathname.endsWith("klines")) {
     const iv = IV[q.get("interval") ?? "1h"], end = Math.floor(Date.now() / iv) * iv;

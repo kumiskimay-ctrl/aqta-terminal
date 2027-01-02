@@ -93,12 +93,26 @@ export interface Opportunity {
   /** hasil bersih bila kena target dibagi rugi bersih bila kena stop (sesudah fee, selisih harga, funding) */
   netR: number; rank: number; funding: number; oiChange: number | null; imbalance: number | null; volume24h: number;
   tf: Partial<Record<ScanTf, number>>; tags: string[]; why: string; liq: number; vol: number;
+  /** perkiraan hasil bersih bila kena target, dan rugi bersih bila kena stop (porsi harga) */
+  gain: number; loss: number;
 }
 
-export function analyze(coin: string, bars: Partial<Record<ScanTf, Bar[]>>, extra: Extra, cfg: Config, volume24h: number): Opportunity | null {
+/** Kelayakan dari skor: arah, biaya, kerangka besar, gejolak, selisih. Dipakai pemindai langsung dan riset. */
+export function judge(score: number, atrNow: number, price: number, higher: { "4h"?: number; "1d"?: number }, funding: number, spread: number | undefined, cfg: Config, entry = ENTRY_SCORE) {
+  const side = score >= entry ? "LONG" as const : score <= -entry ? "SHORT" as const : null;
+  const s = side === "SHORT" || score < 0 ? -1 : 1;
+  const cost = 2 * (cfg.feeRate + cfg.slippage) + (spread ?? 0) + Math.max(0, funding * s) * 3; // perkiraan 3 periode funding
+  const stop = (cfg.stopAtr * atrNow) / price;
+  const gain = cfg.takeProfitR * stop - cost, loss = stop + cost, netR = gain / loss;
+  const against = (["4h", "1d"] as const).find((t) => (higher[t] ?? 0) * s < -0.15);
+  const why = !side ? "sinyal belum cukup kuat" : against ? `berlawanan dengan ${against}` : netR < MIN_NET_R ? "peluang tidak menutup biaya" : atrNow / price > 0.08 ? "terlalu liar" : spread !== undefined && spread > 0.003 ? "selisih jual-beli terlalu lebar" : "layak";
+  return { side: why === "layak" ? side : null, netR, gain, loss, why };
+}
+
+export function analyze(coin: string, bars: Partial<Record<ScanTf, Bar[]>>, extra: Extra, cfg: Config, volume24h: number, ready: Partial<Record<ScanTf, TfView | null>> = {}): Opportunity | null {
   const main = bars["1h"];
   if (!main || main.length < MIN_SCAN_BARS) return null;
-  const views = Object.fromEntries(SCAN_TFS.flatMap((tf) => { const v = bars[tf] && view(bars[tf]!); return v ? [[tf, v]] : []; })) as Partial<Record<ScanTf, TfView>>;
+  const views = Object.fromEntries(SCAN_TFS.flatMap((tf) => { const v = tf in ready ? ready[tf] : bars[tf] && view(bars[tf]!); return v ? [[tf, v]] : []; })) as Partial<Record<ScanTf, TfView>>;
   const used = Object.keys(views) as ScanTf[], total = used.reduce((a, t) => a + WEIGHT[t], 0);
   let score = used.reduce((a, t) => a + WEIGHT[t] * views[t]!.score, 0) / total;
   const dir = Math.sign(score), price = main[main.length - 1].c, a = atr(main, cfg.atrWindow);
@@ -109,14 +123,7 @@ export function analyze(coin: string, bars: Partial<Record<ScanTf, Bar[]>>, extr
   if (extra.funding * dir > 0.0005) score -= dir * 0.08;
   score = Math.max(-1, Math.min(1, score));
 
-  const side = score >= ENTRY_SCORE ? "LONG" : score <= -ENTRY_SCORE ? "SHORT" : null;
-  const s = side === "SHORT" || score < 0 ? -1 : 1;
-  const cost = 2 * (cfg.feeRate + cfg.slippage) + (extra.spread ?? 0) + Math.max(0, extra.funding * s) * 3; // perkiraan 3 periode funding
-  const stop = (cfg.stopAtr * a) / price;
-  const netR = (cfg.takeProfitR * stop - cost) / (stop + cost);
-  const against = (["4h", "1d"] as const).find((t) => (views[t]?.score ?? 0) * s < -0.15);
-  const atrPct = a / price;
-  const why = !side ? "sinyal belum cukup kuat" : against ? `berlawanan dengan ${against}` : netR < MIN_NET_R ? "peluang tidak menutup biaya" : atrPct > 0.08 ? "terlalu liar" : extra.spread !== undefined && extra.spread > 0.003 ? "selisih jual-beli terlalu lebar" : "layak";
+  const verdict = judge(score, a, price, { "4h": views["4h"]?.score, "1d": views["1d"]?.score }, extra.funding, extra.spread, cfg);
   const m = views["1h"]!, tags = [
     m.trend > 0 ? "EMA naik" : m.trend < 0 ? "EMA turun" : "", `RSI ${Math.round(m.rsi)}`, m.macd > 0 ? "MACD+" : m.macd < 0 ? "MACD−" : "",
     m.structure.bos ? `BOS ${m.structure.bos > 0 ? "atas" : "bawah"}` : "", m.structure.choch ? `CHOCH ${m.structure.choch > 0 ? "atas" : "bawah"}` : "",
@@ -124,9 +131,9 @@ export function analyze(coin: string, bars: Partial<Record<ScanTf, Bar[]>>, extr
   ].filter(Boolean);
   const rets = logReturns(main.slice(-101).map((b) => b.c)).filter(Number.isFinite);
   return {
-    coin, price, atr: a, score, side: why === "layak" ? side : null, netR, rank: Math.abs(score) * Math.max(0, netR),
+    coin, price, atr: a, score, ...verdict, rank: Math.abs(score) * Math.max(0, verdict.netR),
     funding: extra.funding, oiChange: extra.oiChange ?? null, imbalance: extra.bookImbalance ?? null, volume24h,
-    tf: Object.fromEntries(used.map((t) => [t, Number(views[t]!.score.toFixed(2))])), tags, why,
+    tf: Object.fromEntries(used.map((t) => [t, Number(views[t]!.score.toFixed(2))])), tags,
     liq: mean(main.slice(-30).map((b) => b.v)), vol: rets.length > 1 ? std(rets) : 0,
   };
 }

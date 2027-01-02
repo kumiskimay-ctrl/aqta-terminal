@@ -47,7 +47,11 @@ bila penjualan gagal, stop dipasang lagi. Uang asli spot saja: tanpa short dan l
 - Keputusan masuk/keluar sekali per lilin 1 jam; stop dan target dijaga tiap menit. Batas: 5 posisi, paparan 100% saldo,
   risiko gabungan 2% memakai korelasi terukur, rugi harian 3%, turun 15%.
 - Dipakai akun futures latihan dan testnet. Bila `fapi.binance.com` tidak terjangkau, tidak ada posisi baru.
-- **Skor belum diuji pada data lama** dan bukan peluang menang. Riset dan gerbang uang asli tidak mencakup pemindai ini.
+- Semua kontrak dari bursa tampil di tab Pindai pasar beserta alasan bila tidak layak. Semua koin layak dianalisis 5m–1d.
+- Skor bukan peluang menang. Riset menguji pemindai secara terbatas (`src/server/bot/scan-research.ts`): 1 jam, 4 jam, 1 hari saja,
+  harga spot, koin yang pernah masuk 15 teramai; tanpa 5m/15m, minat terbuka, buku order, dan funding asli. Tidak membuka kunci uang asli.
+- Acuan arah pasar memakai BTC (bisa diganti `BOT_MARKET_REF`); bila tidak ada, kontrak paling ramai.
+- Cek dengan data bursa asli di server: `sudo bash deploy/cek-data.sh` (hanya membaca).
 
 ## Riset dan uji
 - `bot/research.mjs` (otomatis tiap 30 hari, atau `docker compose exec bot node --import ./tests/_register.mjs bot/worker.mjs research`):

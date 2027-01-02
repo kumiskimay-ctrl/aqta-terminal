@@ -51,6 +51,7 @@ let info = { market: null, decisions: [] };
 let gate = null, liveNote = "", lastScan = Date.now(), lastKey = "", reportDay = null;
 const JOURNAL = file("decisions.jsonl");
 
+const MIN_SPOT_VOLUME = Number(process.env.BOT_MIN_VOLUME) || 20_000_000; // semua koin spot di atas volume ini
 const SPOT = ["state-paper.json", "state-live.json"]; // koin futures tidak boleh masuk ke data spot
 const STATES = ["state-paper.json", "state-live.json", "state-futures.json", "state-testnet.json"];
 async function refreshMarket(tf, universe, force) {
@@ -58,7 +59,7 @@ async function refreshMarket(tf, universe, force) {
   // ambil ulang begitu lilin berikutnya seharusnya sudah tutup
   if (!force && market?.tf === tf && market.universe === universe && Date.now() - market.at < 14 * 60_000 && Date.now() < market.t + 2 * iv + 5_000) return;
   const held = SPOT.flatMap((f) => Object.keys(readJson(file(f))?.positions ?? {}));
-  const coins = [...new Set([...MAJORS, ...held, ...(universe === "all" ? await topCoins(30) : [])])];
+  const coins = [...new Set(universe === "all" ? ["BTC", ...held, ...await topCoins(Infinity, MIN_SPOT_VOLUME)] : [...MAJORS, ...held])] // BTC ikut sebagai acuan arah pasar;
   const data = await fetchBars(coins, tf);
   if (!data.BTC || data.BTC.length < MIN_BARS) throw new Error("data BTC tidak tersedia");
   const t = data.BTC.at(-1).t;
@@ -117,7 +118,7 @@ async function paper(prices, c) {
 
 let scanner = null, marks = {};
 const heldBy = (s) => Object.fromEntries(Object.entries(s?.positions ?? {}).map(([k, p]) => [k, Math.sign(p.qty)]));
-/** Perbarui pemindai dan harga mark semua kontrak. Gagal = akun futures memakai cadangan BTC/ETH. */
+/** Perbarui pemindai dan harga mark semua kontrak. Gagal = posisi tetap dijaga, tidak ada posisi baru. */
 async function scanMarket(c, force) {
   marks = {};
   if (c.futuresScan !== "all" || (!c.futures && !demo && !existsSync(file("state-futures.json")))) return;
@@ -136,7 +137,8 @@ async function scanMarket(c, force) {
 /** Koin yang dihentikan bursa ditutup pada harga terakhir yang diketahui. */
 async function closeDelisted(s, ctx) {
   const rules = scanner?.rules() ?? {};
-  for (const [coin, p] of Object.entries(s.positions)) if (rules[coin] && rules[coin].status !== "TRADING") await closePosition(s, ctx, coin, p.mark, Date.now(), "kontrak dihentikan bursa");
+  if (!Object.keys(rules).length) return; // daftar belum termuat
+  for (const [coin, p] of Object.entries(s.positions)) if (!rules[coin] || rules[coin].status !== "TRADING") await closePosition(s, ctx, coin, p.mark, Date.now(), "kontrak dihentikan bursa");
 }
 
 /** SHADOW: catat order yang AKAN dikirim ke bursa futures, tanpa mengirim apa pun. */
@@ -290,12 +292,12 @@ async function tick(minute) {
   }
   // tanpa harga terkini, posisi tetap dijaga oleh stop di bursa; latihan menunggu
   try { await scanMarket(c, scan); } catch (e) { console.log("Pemindai:", e.message); }
-  if (Object.keys(prices).length || c.emergency) {
-    try { await paper(prices, c); } catch (e) { error ||= `latihan: ${e.message}`; }
-    try { await futures(prices, c); } catch (e) { error ||= `latihan futures: ${e.message}`; }
-    try { await testnet(c); } catch (e) { testnetNote = e.message; console.log("Gagal testnet:", e.message); }
-    try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
-  }
+  // tiap akun punya sumber harganya sendiri: gangguan harga spot tidak boleh membuat posisi futures tidak dijaga
+  const spotOk = Object.keys(prices).length > 0 || c.emergency;
+  if (spotOk) try { await paper(prices, c); } catch (e) { error ||= `latihan: ${e.message}`; }
+  if (spotOk || Object.keys(marks).length) try { await futures(prices, c); } catch (e) { error ||= `latihan futures: ${e.message}`; }
+  try { await testnet(c); } catch (e) { testnetNote = e.message; console.log("Gagal testnet:", e.message); }
+  if (spotOk) try { await live(prices, c); } catch (e) { error ||= `uang asli: ${e.message}`; }
   if (error) console.log("Gagal:", error);
   writeJson(file("status.json"), { at: Date.now(), tf: c.tf, scannedAt: market?.at ?? 0, scanned: market ? Object.keys(market.data).length : 0, mode: existsSync(file("state-live.json")) ? "live" : "paper", running: c.running, emergency: c.emergency, ...info, gate: gate?.checks ?? [], note: liveNote, testnet: demo ? testnetNote || "tersambung" : "", error, reportDay, startedAt, telegram: telegramOn() });
   const res = alerts(alertMemory, { state: readJson(file("state-paper.json")), cfg: toConfig(c), emergency: c.emergency, error });
@@ -333,7 +335,7 @@ function jobs_(c) {
   const next = [
     ["bot/backtest.mjs", "backtest.json", (j, age) => j.version === 4 && j.tf === c.tf && j.universe === c.universe && age < 7],
     ["bot/lab.mjs", "lab.json", (j, age) => age < (j.done && j.rows.some((r) => !r.error) ? 7 : 1)],
-    ["bot/research.mjs", "research.json", (j, age) => age < (j.version === 2 && j.done && Object.keys(j.engine).length === 4 ? 30 : 1)],
+    ["bot/research.mjs", "research.json", (j, age) => age < (j.version === 3 && j.done && Object.keys(j.engine).length === 4 ? 30 : 1)],
   ].find(([, output, fresh]) => due(output, fresh));
   if (!next) return;
   busy = true;

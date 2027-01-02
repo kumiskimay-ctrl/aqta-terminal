@@ -17,7 +17,7 @@ dc up -d bot bot-monitor || fail "container tidak bisa dijalankan"
 wait_for "$healthy" 100 || fail "bot tidak menjadi sehat"
 ok "container jalan dan sehat"
 wait_for "$fresh" 20 || fail "tidak ada detak"
-[ "$(json status.json 'd["scanned"]')" = 2 ] || fail "BTC/ETH tidak dipindai"
+[ "$(json status.json 'd["scanned"]')" = 3 ] || fail "seluruh koin ramai tidak dipindai"
 data decisions.jsonl | grep -q BTC || fail "keputusan tidak tercatat"
 ok "pindai pasar, keputusan, dan detak"
 dc exec -T bot cat /tmp/telegram.log | grep -q "menyala pertama kali" || fail "pesan menyala tidak terkirim"
@@ -26,7 +26,7 @@ dc exec -T bot cat /tmp/telegram.log | grep -q "menyala pertama kali" || fail "p
 dc stop bot >/dev/null
 dc run --rm --no-deps -T bot node -e '
   const fs=require("fs"), f="/data/state-paper.json", s=JSON.parse(fs.readFileSync(f));
-  s.positions={BTC:{qty:0.5,entry:290,stop:1,target:9999,high:300,mark:300,partial:false,openedAt:1}}; s.cash=855;
+  s.positions={BTC:{qty:0.5,entry:290,stop:1,target:9999,high:300,mark:300,partial:false,openedAt:1},SOL:{qty:0.3,entry:290,stop:1,target:9999,high:300,mark:300,partial:false,openedAt:1}}; s.cash=768;
   fs.writeFileSync(f,JSON.stringify(s))' || fail "tidak bisa menyiapkan posisi"
 dc start bot >/dev/null
 wait_for "$fresh" 40 || fail "tidak jalan lagi setelah stop/start"
@@ -38,7 +38,7 @@ dc exec -T bot sh -c 'pkill -9 -f "^node .*bot/worker"'
 wait_for "[ \$(docker inspect -f '{{.RestartCount}}' \$(dc ps -q bot)) -gt $before ]" 30 || fail "tidak dinyalakan ulang setelah crash"
 sleep 5
 wait_for "$fresh" 60 || fail "tidak pulih setelah crash"
-[ "$(json state-paper.json 'd["positions"]["BTC"]["qty"]')" = 0.5 ] || fail "posisi hilang setelah crash"
+[ "$(json state-paper.json 'd["positions"]["BTC"]["qty"]')" = 0.5 ] && [ "$(json state-paper.json 'd["positions"]["SOL"]["qty"]')" = 0.3 ] || fail "posisi hilang setelah crash"
 ok "crash: dinyalakan ulang otomatis, posisi dan saldo utuh"
 
 out=$(timeout 30 docker compose --profile bot -f docker-compose.yml -f tests/docker/compose.test.yml run --rm --no-deps -T --name kedua bot 2>&1); docker rm -f kedua >/dev/null 2>&1
@@ -48,11 +48,11 @@ ok "pekerja kedua hanya menunggu, tidak ada proses trading ganda"
 dc exec -T bot touch /data/STOP
 wait_for '[ "$(json state-paper.json "len(d[\"positions\"])")" = 0 ]' 20 || fail "darurat tidak menutup posisi"
 sleep 8
-[ "$(data ledger-paper.jsonl | grep -c 'tombol darurat')" = 1 ] || fail "transaksi ganda atau hilang"
+[ "$(data ledger-paper.jsonl | grep -c 'tombol darurat')" = 2 ] || fail "transaksi ganda atau hilang"
 dc exec -T bot grep -q "JUAL BTC" /tmp/telegram.log || fail "notifikasi transaksi tidak terkirim"
 dc exec -T bot grep -q "RISIKO" /tmp/telegram.log || fail "peringatan risiko tidak terkirim"
 dc exec -T bot rm /data/STOP
-ok "order simulasi, PnL, tombol darurat, dan notifikasi (Telegram tiruan): tepat satu transaksi"
+ok "order simulasi, PnL, tombol darurat, dan notifikasi (Telegram tiruan): tepat satu transaksi per koin (2 koin)"
 
 dc exec -T bot touch /data/OFFLINE
 wait_for '[ -n "$(json status.json "d[\"error\"]")" ]' 30 || fail "koneksi putus tidak tercatat"

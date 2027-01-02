@@ -14,7 +14,7 @@ export const COST = { feeBps: DEFAULT_CONFIG.feeRate * 1e4, slipBps: DEFAULT_CON
 const DOUBLE = { feeBps: COST.feeBps * 2, slipBps: COST.slipBps * 2 };
 const STOP_ATR = 2.5;
 export const NEED_RESEARCH = { dsr: 0.95, pbo: 0.5, neighbours: 0.6, trades: 30, years: 3, gaps: 0.01 };
-const WF = { train: 365, test: 91, purge: 5 };
+export const WF = { train: 365, test: 91, purge: 5 };
 
 export interface Check { id: string; label: string; ok: boolean }
 export interface Stats { ret: number; sharpe: number; maxDd: number; recent: number; days: number }
@@ -31,7 +31,7 @@ export interface EngineVerdict {
 export interface Experiment { tf: string; family: string; id: string; params: unknown; sharpe: number; ret: number; maxDd: number }
 export interface Bench { tf: string; from: number; to: number; btc: Stats; eth: Stats | null; half: Stats | null; cash: Stats; combined: Stats | null }
 
-const compound = (r: number[]) => r.reduce((a, x) => a * (1 + x), 1) - 1;
+export const compound = (r: number[]) => r.reduce((a, x) => a * (1 + x), 1) - 1;
 export function stats(r: number[]): Stats {
   const sd = r.length > 1 ? std(r) : 0, eq = [1];
   for (const x of r) eq.push(eq[eq.length - 1] * (1 + x));
@@ -268,7 +268,7 @@ export function testRotation(data: Record<string, Bar[]>, log: (e: Experiment) =
   }, t, 1, cands, log, sr);
 }
 
-const dsrOf = (r: number[], trials: number[]) => {
+export const dsrOf = (r: number[], trials: number[]) => {
   const sd = std(r);
   return sd > 0 ? deflatedSharpe(mean(r) / sd, r.length, skewness(r), kurtosis(r), trials).dsr : null;
 };

@@ -86,9 +86,14 @@ test("pemindai: semua kontrak aktif dari bursa, yang sepi dan baru dilewati, lis
   assert.equal(r.error, "");
   assert.equal(r.total, 5);
   assert.equal(r.active, 4);
-  assert.deepEqual(r.rows.map((x) => x.coin).sort(), ["BTC", "ETH"]);
-  assert.equal(r.skipped.TINY, "sepi");
-  assert.match(r.skipped.NEW, /koin baru/);
+  // semua kontrak tampil, yang tidak layak beserta alasannya
+  assert.equal(r.rows.length, 5);
+  assert.equal(r.analyzed, 2);
+  const why = Object.fromEntries(r.rows.map((x) => [x.coin, x.why]));
+  assert.match(why.TINY, /sepi/);
+  assert.match(why.NEW, /koin baru/);
+  assert.match(why.OLD, /tidak aktif \(SETTLING\)/);
+  assert.ok(r.rows.filter((x) => ["TINY", "NEW", "OLD"].includes(x.coin)).every((x) => x.side === null));
   assert.ok(api.calls.includes("BTCUSDT:5m") && api.calls.includes("BTCUSDT:1d"));
   assert.ok(sc.decide({}).decisions.some((d) => d.coin === "BTC" && d.action === "LONG"));
   // delisting dan listing baru pada penemuan berikutnya
@@ -105,7 +110,7 @@ test("pemindai: data gagal tidak menghasilkan keputusan", async () => {
   await sc.refresh(cfg, {});
   assert.equal(sc.result(), null);
   assert.equal(sc.decide({}), null);
-  assert.match(sc.report().error, /data BTC/);
+  assert.match(sc.report().error, /data acuan pasar BTC/);
 });
 
 test("harga mark: WebSocket dipakai, REST cadangan bila diam", async () => {
@@ -129,9 +134,19 @@ test("harga mark: WebSocket dipakai, REST cadangan bila diam", async () => {
 test("dasbor: pindaian berhalaman, harga koin murah tidak jadi 0", () => {
   assert.equal(sanitizeControl({}).futuresScan, "all");
   const rows = Array.from({ length: 75 }, (_, i) => ({ coin: `K${i}`, price: 0.00001234, score: 0.5, side: "LONG", netR: 1.7, funding: 0.0001, oiChange: null, volume24h: 3e7, tf: { "1h": 0.5 }, tags: [], why: "layak" }));
-  const page = (p) => renderPage({ admin: false, control: DEFAULT_CONTROL, tab: "pindai", page: p, now: 1, state: null, live: null, fills: [], status: null, test: null, lab: null, liveRaw: null, scan: JSON.stringify({ at: 1, error: "", source: "REST", total: 80, active: 78, rows, skipped: { X: "sepi" } }) });
+  const page = (p) => renderPage({ admin: false, control: DEFAULT_CONTROL, tab: "pindai", page: p, now: 1, state: null, live: null, fills: [], status: null, test: null, lab: null, liveRaw: null, scan: JSON.stringify({ at: 1, error: "", source: "REST", total: 80, active: 78, rows, analyzed: 75, eligible: 75, reference: "BTC" }) });
   assert.match(page(1), /Halaman 1 dari 3/);
   assert.match(page(1), /0,00001234/);
   assert.ok(!page(1).includes(">K30<"));
   assert.match(page(3), />K74</);
+});
+
+test("tanpa BTC di bursa: acuan dan mesin tetap jalan dengan koin lain", async () => {
+  const api = fakeApi();
+  api.list = { AAA: { ...api.list.BTC, symbol: "AAAUSDT" }, BBB: { ...api.list.BTC, symbol: "BBBUSDT" } };
+  const sc = createScanner({ api, feed });
+  await sc.refresh(cfg, {});
+  assert.equal(sc.report().error, "");
+  assert.ok(["AAA", "BBB"].includes(sc.report().reference));
+  assert.ok(sc.decide({}).decisions.length > 0);
 });

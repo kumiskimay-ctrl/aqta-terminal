@@ -142,10 +142,10 @@ export function checkBrakes(s: State, cfg: Config, dayKey: string): string | nul
   return s.killed;
 }
 
-/** Korelasi BTC/ETH dan koin besar lain, dipakai hati-hati (tinggi). */
+/** Korelasi antar koin kripto bila belum terukur, dipakai hati-hati (tinggi). */
 const CORRELATION = 0.8;
-/** koin kecil: maintenance margin diperkirakan lebih tinggi */
-const ALT_TIERS = [{ cap: Infinity, mmr: 0.025, maxLev: 10 }];
+/** maintenance margin diperkirakan tinggi untuk SEMUA koin (hati-hati; tanpa daftar koin istimewa) */
+const TIERS = [{ cap: Infinity, mmr: 0.025, maxLev: 10 }];
 /** Ukuran order futures: risiko dulu, lalu leverage sekecil mungkin yang aman. */
 export function sizeFutures(s: State, cfg: Config, d: Decision, market: Market): Order | null {
   if (d.action !== "LONG" && d.action !== "SHORT") return null;
@@ -158,7 +158,7 @@ export function sizeFutures(s: State, cfg: Config, d: Decision, market: Market):
     riskPerTrade: cfg.riskPerTrade, riskScale: drawdownScale(drawdown) * market.scale, maxPosition: cfg.maxPosition, maxLeverage: cfg.maxLeverage,
     maxGross: cfg.maxGross, maxPortfolioRisk: cfg.maxPortfolioRisk, marginReserve: cfg.marginReserve, liqBuffer: cfg.liqBuffer,
     annualVol: (d.vol ?? 0) * Math.sqrt(cfg.barsPerYear), minNotional: cfg.minNotional, liquidity: d.liq === undefined ? Infinity : d.liq * cfg.maxParticipation,
-    tiers: ["BTC", "ETH"].includes(d.coin) ? undefined : ALT_TIERS,
+    tiers: TIERS,
     open: Object.entries(s.positions).map(([coin, p]) => {
       const notional = Math.abs(p.qty) * p.mark;
       // risiko posisi = rugi bila kena stop; stop yang sudah di atas modal tidak menambah risiko

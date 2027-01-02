@@ -67,7 +67,7 @@ export interface Control {
   futuresScan: Universe;   // "all" = seluruh kontrak USDT-M dipindai; "majors" = BTC dan ETH
   maxLeverage: number;
 }
-export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h", universe: "majors", futures: true, futuresScan: "all", maxLeverage: 2 };
+export const DEFAULT_CONTROL: Control = { running: true, emergency: false, capital: 1000, riskPerTrade: 0.01, maxDrawdown: 0.15, dailyLossLimit: 0.03, compounding: true, resetAt: 0, scanAt: 0, tf: "1h", universe: "all", futures: true, futuresScan: "all", maxLeverage: 2 };
 
 export function sanitizeControl(raw: unknown): Control {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -76,13 +76,14 @@ export function sanitizeControl(raw: unknown): Control {
     return Number.isFinite(v) && v > 0 ? Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v)) : DEFAULT_CONTROL[k];
   };
   return {
-    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf, universe: r.universe === "all" ? "all" : "majors", futures: r.futures !== false && r.futures !== "0", futuresScan: r.futuresScan === "majors" ? "majors" : "all", maxLeverage: Math.floor(num("maxLeverage")),
+    running: r.running !== false, emergency: r.emergency === true, compounding: r.compounding !== false, resetAt: Number(r.resetAt) || 0, scanAt: Number(r.scanAt) || 0, tf: isTf(r.tf) ? r.tf : DEFAULT_CONTROL.tf, universe: r.universe === "majors" ? "majors" : "all", futures: r.futures !== false && r.futures !== "0", futuresScan: r.futuresScan === "majors" ? "majors" : "all", maxLeverage: Math.floor(num("maxLeverage")),
     capital: num("capital"), riskPerTrade: num("riskPerTrade"), maxDrawdown: num("maxDrawdown"), dailyLossLimit: num("dailyLossLimit"),
   };
 }
 export const toConfig = (c: Control, allowShort = false): Config => ({
   ...DEFAULT_CONFIG, capital: c.capital, riskPerTrade: c.riskPerTrade, maxDrawdown: c.maxDrawdown,
   dailyLossLimit: c.dailyLossLimit, compounding: c.compounding, allowShort, maxLeverage: c.maxLeverage,
+  universe: c.universe === "all" ? 10_000 : DEFAULT_CONFIG.universe, // "all" = semua koin yang datanya diambil
   barsPerYear: (365 * 86_400_000) / TIMEFRAMES[c.tf].ms,
 });
 /** Futures: long dan short, margin terisolasi. Hanya untuk latihan dan testnet. */

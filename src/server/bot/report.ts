@@ -11,16 +11,23 @@ export interface Summary {
 const drawdown = (eq: number[]) => { let p = eq[0], d = 0; for (const v of eq) { p = Math.max(p, v); d = Math.max(d, 1 - v / p); } return d; };
 
 /** stress = pengali biaya; delay = jumlah lilin keterlambatan keputusan sebelum order dikirim */
-export interface ReplayOptions { stress?: number; delay?: number }
+export interface ReplayOptions {
+  stress?: number; delay?: number;
+  /** koin penentu jam dan pembanding (bawaan: BTC bila ada, kalau tidak riwayat terpanjang) */
+  ref?: string;
+  /** sumber keputusan lain, mis. pemindai seluruh koin */
+  signals?: (t: number, held: Record<string, number>) => ReturnType<NonNullable<Ctx["signals"]>>;
+}
 /** potongan harga saat koin yang dipegang berhenti diperdagangkan */
 const DELIST_HAIRCUT = 0.3;
 
 /**
- * Putar ulang sejarah dengan mesin yang sama dengan mode latihan. Pembanding: beli BTC lalu diamkan.
+ * Putar ulang sejarah dengan mesin yang sama dengan mode latihan. Pembanding: beli koin acuan lalu diamkan.
  * Keputusan dibuat pada lilin yang sudah tutup dan diisi pada harga BUKA lilin berikutnya.
  */
 export async function replay(data: Record<string, Bar[]>, cfg: Config = DEFAULT_CONFIG, opt: ReplayOptions = {}): Promise<Summary> {
-  const btc = data.BTC;
+  const ref = opt.ref ?? (data.BTC ? "BTC" : Object.keys(data).sort((a, b) => data[b].length - data[a].length)[0]);
+  const btc = data[ref];
   if (!btc || btc.length < MIN_BARS + 2) throw new Error("Data terlalu pendek");
   const times = btc.slice(MIN_BARS - 1).map((b) => b.t);
   const ptr: Record<string, number> = {};
@@ -41,7 +48,7 @@ export async function replay(data: Record<string, Bar[]>, cfg: Config = DEFAULT_
       ptr[coin] = i;
       let j = i;
       while (j > 0 && seen !== undefined && bars[j - 1].t > seen) j--;
-      hist[coin] = bars.slice(Math.max(0, j - 600), j);
+      if (!opt.signals) hist[coin] = bars.slice(Math.max(0, j - 600), j);
       if (i && bars[i - 1].t === t) px[coin] = bars[i - 1];
       if (i < bars.length) next[coin] = bars[i].o;
       else if (bars[bars.length - 1].t < t) ended.push(coin);
@@ -51,10 +58,11 @@ export async function replay(data: Record<string, Bar[]>, cfg: Config = DEFAULT_
     await guard(s, ctx, px, t);
     for (const coin of ended) if (s.positions[coin]) await closePosition(s, ctx, coin, s.positions[coin].mark * (1 - DELIST_HAIRCUT), t, "koin dihapus bursa");
     eq.push(s.equity); at.push(t); // dicatat sebelum order, yang baru terisi pada lilin berikutnya
-    hold.push((cfg.capital * px.BTC.c) / start);
+    hold.push((cfg.capital * (px[ref]?.c ?? start)) / start);
     // lilin terakhir tidak punya harga isi berikutnya, jadi tidak ada keputusan baru
     if (seen !== undefined && n < times.length - 1) {
       ctx.quote = next;
+      if (opt.signals) ctx.signals = (held) => opt.signals!(seen, held);
       await decideCycle(s, ctx, hist, seen, true);
       ctx.quote = undefined;
     }

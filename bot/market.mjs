@@ -7,12 +7,12 @@ const BASE = "https://data-api.binance.vision/api/v3";
 const DAY = 86_400_000;
 const NOT_CRYPTO = new Set(["USDC", "FDUSD", "TUSD", "USDP", "DAI", "BUSD", "USD1", "USDE", "USDS", "XUSD", "RLUSD", "EUR", "EURI", "TRY", "BRL", "GBP", "AUD", "PAXG", "XAUT", "WBTC", "WBETH", "BNSOL"]);
 
-export async function topCoins(n) {
+export async function topCoins(n, minVolume = 0) {
   const rows = await getJson(`${BASE}/ticker/24hr?type=MINI`);
   return rows
     .filter((r) => r.symbol.endsWith("USDT"))
     .map((r) => ({ coin: r.symbol.slice(0, -4), v: Number(r.quoteVolume) }))
-    .filter((r) => /^[A-Z0-9]+$/.test(r.coin) && !NOT_CRYPTO.has(r.coin))
+    .filter((r) => /^[A-Z0-9]+$/.test(r.coin) && !NOT_CRYPTO.has(r.coin) && r.v >= minVolume)
     .sort((a, b) => b.v - a.v)
     .slice(0, n)
     .map((r) => r.coin);

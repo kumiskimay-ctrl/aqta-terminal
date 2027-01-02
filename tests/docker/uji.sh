@@ -60,7 +60,8 @@ sleep 10
 [ "$(docker inspect -f '{{.State.Running}}' "$(dc ps -q bot)")" = true ] || fail "bot mati saat koneksi putus"
 dc exec -T bot rm /data/OFFLINE
 wait_for '[ -z "$(json status.json "d[\"error\"]")" ]' 30 || fail "tidak pulih setelah koneksi kembali"
-dc exec -T bot grep -q "ERROR" /tmp/telegram.log || fail "galat tidak dikabarkan"
+# pesan galat dikirim setelah 3 putaran gagal berturut-turut; lamanya putaran saat putus tidak tetap
+wait_for 'dc exec -T bot grep -q "ERROR" /tmp/telegram.log' 30 || fail "galat tidak dikabarkan"
 dc exec -T bot grep -q "Pulih" /tmp/telegram.log || fail "pemulihan tidak dikabarkan"
 ok "koneksi terputus: bot tetap hidup, mengabari, lalu pulih"
 
